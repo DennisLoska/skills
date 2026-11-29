@@ -38,9 +38,9 @@ options:
                        ${ANTIGRAVITY_CONFIG:-$HOME/.gemini/config} plus any T3 Code instances under
                        ${T3_USERDATA_DIR:-$HOME/.t3/userdata}/providers/antigravity/*/config, sharing
                        the standalone root's profile binding on refresh)
-  --pm TRACKER         backlog tracker for deferred council findings: auto, github, linear, jira, or none
+  --pm TRACKER         backlog tracker for deferred council findings: github, auto, linear, jira, or none
                        (also --pm=TRACKER; default: previous binding, else a one-time prompt on a TTY,
-                       else auto); rendered as backlog_tracker: in PROVIDERS.md
+                       else github); rendered as backlog_tracker: in PROVIDERS.md
   --verify             check installed target health (manifest, required files, instruction wiring,
                        and shared state) without modifying the destination
   --doctor             alias for --verify
@@ -75,11 +75,11 @@ valid_pm() {
 
 prompt_pm() {
   local answer=""
-  printf 'Backlog tracker [auto/github/linear/jira/none] (auto): ' >&2
+  printf 'Backlog tracker [github/auto/linear/jira/none] (github): ' >&2
   IFS= read -r answer || answer=""
   answer="${answer#"${answer%%[![:space:]]*}"}"
   answer="${answer%"${answer##*[![:space:]]}"}"
-  [ -n "$answer" ] || answer=auto
+  [ -n "$answer" ] || answer=github
   valid_pm "$answer" || unknown_pm "$answer"
   pm_arg="$answer"
 }
@@ -1756,7 +1756,7 @@ PROFILE_ROWS="$(PROFILE_WARN="$((1 - preflight_only))" validate_profile "$PROFIL
 
 # Backlog tracker: explicit --pm, else the recorded binding, else the default
 # a multi-target parent prompted for (internal HARNESS_PM_DEFAULT), else a
-# one-time prompt on an interactive stdin, else auto.
+# one-time prompt on an interactive stdin, else github.
 if [ "$pm_given" -eq 1 ]; then
   pm_value="$pm_arg"
 elif [ "$prev_pm_present" -eq 1 ]; then
@@ -1769,7 +1769,7 @@ elif [ "$preflight_only" -eq 0 ] && [ -t 0 ]; then
   prompt_pm
   pm_value="$pm_arg"
 else
-  pm_value=auto
+  pm_value=github
 fi
 
 # Select by ladder order, even if the table rows were written out of order.

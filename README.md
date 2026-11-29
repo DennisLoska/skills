@@ -91,16 +91,16 @@ Exit code `0` confirms a complete, healthy installation.
 | `--profile <name>` | Shipped profile: `tri` (default), `quad`, `opencode-go`, `codex`, `antigravity`, `claude`. | `tri` |
 | `--providers <list>` | Compose the fixed policy with selected connection preferences: `antigravity`, `codex`, `claude`, `opencode`. | None |
 | `--profile-file <path>` | Bind to a custom external profile file. Recorded in manifest and preserved on updates. | None |
-| `--pm <tracker>` | Backlog tracker for findings the review captain defers: `auto`, `github` (`gh` CLI), `linear` or `jira` (via MCP), `none`. Recorded as `# pm <value>` and reused on refresh; interactive installs without a recorded value ask once. | `auto` |
+| `--pm <tracker>` | Backlog tracker for findings the review captain defers: `github` (`gh` CLI), `auto`, `linear` or `jira` (via MCP), `none`. Recorded as `# pm <value>` and reused on refresh; interactive installs without a recorded value ask once. | `github` |
 | `--verify`, `--doctor` | Non-destructive health check (checks manifests, files, symlinks, state). | - |
 | `--force` | Overwrite existing destination files and repair symlinked directories. | `false` |
 | `--prune` | Remove obsolete files recorded in earlier manifests while preserving user state. | `false` |
 | `-h`, `--help` | Print usage summary and exit. | - |
 
-**Backlog tracker (`--pm`):** the installer renders the choice as a trailing `## Project management` section (`backlog_tracker: <value>`) in the installed `PROVIDERS.md`. After a merge, `land` files one ticket per deferred council finding: `github` runs `gh issue create --label backlog` (retrying without the label if it is missing), `linear`/`jira` use your connected Linear or Jira MCP tools, `auto` picks Linear MCP, then Jira MCP, then an authenticated `gh` on a GitHub remote with issues enabled, else `none`. With `none` (or any filing failure) the deferred findings stay listed under `## Backlog` in the PR body.
+**Backlog tracker (`--pm`):** the installer renders the choice as a trailing `## Project management` section (`backlog_tracker: <value>`) in the installed `PROVIDERS.md`. Immediately after merge, `land` files one ticket per deferred council finding: `github` (default) checks open issues to avoid duplicates, honors any repo-level `AGENTS.md` backlog rules, and runs `gh issue create --label backlog` (retrying without missing labels); `linear`/`jira` use your connected Linear or Jira MCP tools; `auto` prefers an authenticated `gh` on a GitHub remote with issues enabled, then Linear MCP, then Jira MCP, else `none`; `none` or any filing failure leaves deferred findings listed under `## Backlog` in the PR body.
 
 ```sh
-./install.sh --profile quad --target all --pm linear
+./install.sh --profile quad --target all --pm github
 ```
 
 **Updating to latest version:**

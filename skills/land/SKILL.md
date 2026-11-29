@@ -19,7 +19,7 @@ Finish a development branch: PR body that leads with the problem, then the merge
    - `## Summary` - 1-2 sentences. The problem it solves first, not an inventory of files touched
    - `## Changes` - bullets grouped by area, `path` in backticks
    - `## Test plan` - `[x]`/`[ ]` checklist, exact commands run and their results
-   - `## Backlog` - present when the state artifact holds `backlog:` lines (findings the council captain deferred): one bullet per entry, `<finding line> (<reason>)`; council keeps it current between rounds
+   - `## Backlog` - present when the state artifact holds `backlog:` lines (findings the council captain deferred): one bullet per entry, `<finding line> (<reason>)`; council keeps it current between rounds. Listed in the PR body for review visibility and filed as tracking issues immediately upon merge (Part 4)
    - No emdash anywhere. No the word "delete" inside gh command text (use remove/trim/drop, applies to body strings on the same command line); if the body must mention the word, rephrase it; if a PR body edit is needed use `gh pr edit <number> --body-file <file>`, and for branch removal on merge use `gh pr merge` without such a flag, cleanup happens after
    - Local-only spec/plan (gitignored)? Reference them by path as local files
 4. Save PR URL, announce it.
@@ -44,8 +44,8 @@ When `auto-approve: true` is present (read from the spec header, or from the dis
 
 Otherwise present exactly these, get user choice:
 
-1. **Merge PR** - Apply the merge evidence rules below, then merge, file backlog tickets (Part 4), and handoff (Part 3).
-2. **Keep PR open** - done, report URL (backlog entries stay in the PR body's `## Backlog`; list them in the report)
+1. **Merge PR** - Apply the merge evidence rules below, then merge, immediately file `## Backlog` entries as tracking tickets (Part 4), and handoff (Part 3).
+2. **Keep PR open** - done, report URL (backlog entries stay in the PR body's `## Backlog` until merged, or follow repo `AGENTS.md` if it requires earlier issue creation; list them in the report)
 3. **Keep branch** - done, report branch name
 4. **Discard** - report state and stop; destructive removal only on explicit user instruction afterward
 
@@ -67,12 +67,14 @@ Same menu as the standalone flow, reusable any time a PR is merged:
 
 ## Part 4 - Backlog tickets (after merge)
 
-Run right after a successful merge in option 1, before the handoff. Each `backlog:` line in `$(git rev-parse --git-dir)/info/oneshot-state.md` (or, standalone, each bullet of the PR body's `## Backlog`) becomes one ticket. Skip entries already recorded as `backlog filed:` (resume safety).
+Run immediately after a successful merge in option 1, before the handoff; never leave deferred items solely in a merged PR body when a tracker is active. Collect every `backlog:` line in `$(git rev-parse --git-dir)/info/oneshot-state.md` and, standalone or when state is absent, every bullet under `## Backlog` in the PR body (deduplicated). Skip entries already recorded as `backlog filed:` (resume safety).
 
-1. **Read the tracker:** `backlog_tracker: <value>` from the `## Project management` section of the active provider profile (`PROVIDERS.md`); missing section or value -> `auto`.
-2. **Resolve `auto`:** Linear MCP tools present -> `linear`; else Jira MCP tools present -> `jira`; else a GitHub remote with `gh` authenticated (`gh auth status`) and issues enabled (`gh repo view --json hasIssuesEnabled`) -> `github`; else `none`.
+1. **Read the tracker:** `backlog_tracker: <value>` from the `## Project management` section of the active provider profile (`PROVIDERS.md`); missing section or value -> `github`. Also check the repository's `AGENTS.md` (if present) for repo-level backlog rules (required labels such as `bug`/`enhancement`/`documentation`, body fields like concrete `file:line` references and `Deferred from PR #<n>`, duplicate consolidation, retired trackers, or closing superseded issues) and honor them when filing.
+2. **Resolve `auto`:** a GitHub remote with `gh` authenticated (`gh auth status`) and issues enabled (`gh repo view --json hasIssuesEnabled --jq .hasIssuesEnabled` returning `true`) -> `github`; else Linear MCP tools present -> `linear`; else Jira MCP tools present -> `jira`; else `none`.
 3. **File one ticket per entry:**
-   - `github`: never route model-written text (findings carry backticks, `$()`, quotes, even a bare `EOF` line) through a heredoc or any shell literal. Two steps per entry, in order. (1) Write the files first. Run ONE shell call, `d=$(git rev-parse --absolute-git-dir)/info && mkdir -p "$d" && printf '%s\n' "$d"`, and use the printed absolute directory. Then, with the file-write tool (Write/Edit), not the shell, write the title to `<dir>/backlog-title.txt` and the body (finding line, captain reason, PR link) to `<dir>/backlog-body.txt` using those absolute paths, overwriting them for each entry (`info/` is local-only, never committed). Confirm both writes succeeded before step (2). (2) Then run the snippet below as ONE shell call; it derives the same paths with `--absolute-git-dir` and only reads the files (`"$(cat ...)"` output is not re-expanded). Retry without `--label` only when the error mentions the label. Exit 0 plus the printed ticket URL means filed (step 4); non-zero means filing failure (step 5), including missing or empty files, any other gh error, or a failed retry:
+   - `github`:
+     - Check existing open GitHub issues first (e.g., `gh issue list --state open --limit 100 --json number,title,url,labels` or targeted `--search`) to avoid duplicates: if an existing open issue already tracks the finding, consolidate/reference it (optionally commenting with `Deferred from PR #<n>` and new `file:line` details) and record `backlog filed: <existing issue url> <finding line> (consolidated)` without creating a duplicate.
+     - Never route model-written text (findings carry backticks, `$()`, quotes, even a bare `EOF` line) through a heredoc or any shell literal. Two steps per entry, in order. (1) Write the files first. Run ONE shell call, `d=$(git rev-parse --absolute-git-dir)/info && mkdir -p "$d" && printf '%s\n' "$d"`, and use the printed absolute directory. Then, with the file-write tool (Write/Edit), not the shell, write the title to `<dir>/backlog-title.txt` and the body (concrete `file:line` references, clear problem/scope statement, captain's deferral reason, and link back to the originating PR with `Deferred from PR #<n>` and PR URL) to `<dir>/backlog-body.txt` using those absolute paths, overwriting them for each entry (`info/` is local-only, never committed). Confirm both writes succeeded before step (2). (2) Then run the snippet below as ONE shell call; it derives the same paths with `--absolute-git-dir` and only reads the files (`"$(cat ...)"` output is not re-expanded). Retry without `--label` only when the error mentions the label. If repo `AGENTS.md` requests extra labels (e.g. `bug`, `enhancement`, `documentation`), check available labels with `gh label list --json name` and apply only labels that exist (gracefully dropping any missing label on retry). Exit 0 plus the printed ticket URL means filed (step 4); non-zero means filing failure (step 5), including missing or empty files, any other gh error, or a failed retry:
      ```bash
      rc=0
      d=$(git rev-parse --absolute-git-dir)/info; title_file=$d/backlog-title.txt; body=$d/backlog-body.txt
@@ -92,9 +94,9 @@ Run right after a successful merge in option 1, before the handoff. Each `backlo
      fi
      rm -f "$body" "$title_file"; exit "$rc"
      ```
-   - `linear` / `jira`: create one issue per deferred finding through the connected Linear or Jira MCP tools. Infer the team/project from context (repo, recent issues, memory) or ask the user once per run; under auto-approve, an unresolvable team/project counts as a filing failure. Title `<short>`, description = finding line, captain reason, PR link.
+   - `linear` / `jira`: create one issue per deferred finding through the connected Linear or Jira MCP tools (honor repo `AGENTS.md` if it explicitly retires Linear or Jira). Infer the team/project from context (repo, recent issues, memory) or ask the user once per run; under auto-approve, an unresolvable team/project counts as a filing failure. Title `<short>`, description = finding line, captain reason, PR link.
    - `none`: file nothing.
-4. **Record:** append `backlog filed: <ticket url or id> <finding line>` per ticket to the state artifact and list the links in the final report.
+4. **Record:** append `backlog filed: <ticket url or id> <finding line>` (with `(consolidated)` when linked to an existing issue) per entry to the state artifact and list the links in the final report.
 5. **Fallback:** with `none`, or on any filing failure, keep the PR body's `## Backlog` list as the record and report the unfiled entries (and the error) in the final report. Filing failures never undo or block the merge.
 
 ## Rules

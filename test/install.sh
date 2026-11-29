@@ -57,9 +57,9 @@ PINS
 
 # expected_profile <source> [tracker]: path of the PROVIDERS.md an install of
 # <source> renders: the source without trailing blank lines, then a trailing
-# "## Project management" section naming the backlog tracker (default auto).
+# "## Project management" section naming the backlog tracker (default github).
 expected_profile() {
-  local src="$1" pm="${2:-auto}" out
+  local src="$1" pm="${2:-github}" out
   out="$TMPROOT/expected-profile.$(printf '%s|%s' "$src" "$pm" | cksum | cut -d' ' -f1).md"
   awk '
     { line[NR] = $0; if ($0 !~ /^[[:space:]]*$/) last = NR }
@@ -2952,7 +2952,7 @@ rc=0
 OPENCODE_CONFIG="$TMPROOT/sp-pm-dest" "$INSTALL" --profile-file "$TMPROOT/sp.md" </dev/null >"$TMPROOT/sp-pm.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/sp-pm.out" >&2; fail "80c: ## Project management content is ignored by the validator"; }
 [ "$(grep -c '^## Project management$' "$TMPROOT/sp-pm-dest/PROVIDERS.md")" -eq 1 ] || fail "80c: an embedded ## Project management section is replaced, not duplicated"
-grep -qxF 'backlog_tracker: auto' "$TMPROOT/sp-pm-dest/PROVIDERS.md" || fail "80c: the rendered tracker comes from the install, not the source file"
+grep -qxF 'backlog_tracker: github' "$TMPROOT/sp-pm-dest/PROVIDERS.md" || fail "80c: the rendered tracker comes from the install, not the source file"
 pass "single-provider review rows are validated and ## Project management is ignored by the validator"
 
 # 80d. --pm records, renders and reuses the backlog tracker.
@@ -2969,7 +2969,8 @@ OPENCODE_CONFIG="$TMPROOT/pm-linear" "$INSTALL" --force --pm=github </dev/null >
 grep -qxF '# pm github' "$TMPROOT/pm-linear/.harness-manifest" || fail "80d: an explicit --pm replaces the recorded tracker"
 [ "$(grep -c '^## Project management$' "$TMPROOT/pm-linear/PROVIDERS.md")" -eq 1 ] || fail "80d: refresh renders exactly one ## Project management section"
 OPENCODE_CONFIG="$TMPROOT/pm-default" "$INSTALL" </dev/null >"$TMPROOT/pm-default.out" 2>&1 || fail "80d: default install exits 0"
-grep -qxF '# pm auto' "$TMPROOT/pm-default/.harness-manifest" || fail "80d: non-interactive installs default to auto"
+grep -qxF '# pm github' "$TMPROOT/pm-default/.harness-manifest" || fail "80d: non-interactive installs default to github"
+grep -qxF 'backlog_tracker: github' "$TMPROOT/pm-default/PROVIDERS.md" || fail "80d: a default install renders backlog_tracker: github"
 if grep -qF 'Backlog tracker [' "$TMPROOT/pm-default.out"; then fail "80d: non-interactive installs never prompt"; fi
 for pm_bad in trello GitHub ''; do
   rc=0
@@ -2983,6 +2984,7 @@ OPENCODE_CONFIG="$TMPROOT/pm-bad-dest" "$INSTALL" --pm=bogus </dev/null >/dev/nu
 [ "$rc" -eq 2 ] && grep -qxF 'install.sh: unknown --pm value: bogus (expected auto|github|linear|jira|none)' "$TMPROOT/pm-bad.err" || fail "80d: --pm=bogus exits 2 with the diagnostic"
 "$INSTALL" --help >"$TMPROOT/pm-help.out" 2>&1
 grep -qF -- '--pm TRACKER' "$TMPROOT/pm-help.out" || fail "80d: --help documents --pm"
+grep -qF 'else github' "$TMPROOT/pm-help.out" || { cat "$TMPROOT/pm-help.out" >&2; fail "80d: --help documents github as the non-interactive default"; }
 PM_ALL_HOME="$TMPROOT/pm-all-home"
 HOME="$PM_ALL_HOME" "$INSTALL" --target all --pm jira </dev/null >"$TMPROOT/pm-all.out" 2>&1 || { cat "$TMPROOT/pm-all.out" >&2; fail "80d: --target all --pm jira exits 0"; }
 for pm_root in .config/opencode .codex .gemini/config .claude; do
@@ -2996,25 +2998,32 @@ HOME="$PM_ALL_HOME" "$INSTALL" --verify </dev/null >"$TMPROOT/pm-all-verify.out"
 if script -qec true /dev/null >/dev/null 2>&1; then
   PM_TTY_DEST="$TMPROOT/pm-tty"
   printf 'linear\n' | OPENCODE_CONFIG="$PM_TTY_DEST" script -qec "$INSTALL" /dev/null >"$TMPROOT/pm-tty.out" 2>&1 || true
-  grep -qF 'Backlog tracker [auto/github/linear/jira/none] (auto):' "$TMPROOT/pm-tty.out" || { cat "$TMPROOT/pm-tty.out" >&2; fail "80d: an interactive install prompts once for the backlog tracker"; }
+  grep -qF 'Backlog tracker [github/auto/linear/jira/none] (github):' "$TMPROOT/pm-tty.out" || { cat "$TMPROOT/pm-tty.out" >&2; fail "80d: an interactive install prompts once for the backlog tracker"; }
   grep -qxF '# pm linear' "$PM_TTY_DEST/.harness-manifest" || fail "80d: the prompt answer is recorded"
   printf 'github\n' | OPENCODE_CONFIG="$PM_TTY_DEST" script -qec "$INSTALL --force" /dev/null >"$TMPROOT/pm-tty2.out" 2>&1 || true
   if grep -qF 'Backlog tracker [' "$TMPROOT/pm-tty2.out"; then fail "80d: a recorded tracker suppresses the prompt"; fi
   grep -qxF '# pm linear' "$PM_TTY_DEST/.harness-manifest" || fail "80d: an interactive refresh keeps the recorded tracker"
   pass "--pm prompts once on a TTY when no tracker is recorded"
+  # An empty answer accepts the documented github default.
+  PM_TTY_DEF="$TMPROOT/pm-tty-default"
+  printf '\n' | OPENCODE_CONFIG="$PM_TTY_DEF" script -qec "$INSTALL" /dev/null >"$TMPROOT/pm-tty-default.out" 2>&1 || true
+  grep -qF '(github):' "$TMPROOT/pm-tty-default.out" || { cat "$TMPROOT/pm-tty-default.out" >&2; fail "80d: the TTY prompt shows github as the default"; }
+  grep -qxF '# pm github' "$PM_TTY_DEF/.harness-manifest" || fail "80d: an empty TTY answer records the github default"
+  grep -qxF 'backlog_tracker: github' "$PM_TTY_DEF/PROVIDERS.md" || fail "80d: an empty TTY answer renders backlog_tracker: github"
+  pass "an empty TTY answer accepts the github default"
   # Mixed-state multi-target TTY run: the prompt answer is only a default for
   # roots without a recorded tracker; a recorded tracker is never overwritten.
   PM_MIX_OC="$TMPROOT/pm-mix-tty-oc"
   PM_MIX_CX="$TMPROOT/pm-mix-tty-codex"
   OPENCODE_CONFIG="$PM_MIX_OC" "$INSTALL" --pm linear </dev/null >"$TMPROOT/pm-mix-seed.out" 2>&1 || { cat "$TMPROOT/pm-mix-seed.out" >&2; fail "80d: seeding a linear root exits 0"; }
-  printf 'github\n' | OPENCODE_CONFIG="$PM_MIX_OC" CODEX_HOME="$PM_MIX_CX" script -qec "$INSTALL --force --target opencode,codex" /dev/null >"$TMPROOT/pm-mix-tty.out" 2>&1 || true
+  printf 'jira\n' | OPENCODE_CONFIG="$PM_MIX_OC" CODEX_HOME="$PM_MIX_CX" script -qec "$INSTALL --force --target opencode,codex" /dev/null >"$TMPROOT/pm-mix-tty.out" 2>&1 || true
   [ "$(grep -c 'Backlog tracker \[' "$TMPROOT/pm-mix-tty.out")" -eq 1 ] || { cat "$TMPROOT/pm-mix-tty.out" >&2; fail "80d: a mixed-state multi-target TTY run prompts exactly once"; }
   grep -qxF '# pm linear' "$PM_MIX_OC/.harness-manifest" || fail "80d: a multi-target prompt keeps a root's recorded tracker"
   grep -qxF 'backlog_tracker: linear' "$PM_MIX_OC/PROVIDERS.md" || fail "80d: a multi-target prompt keeps the recorded root's rendered tracker"
-  # The answer differs from the child default (auto), so this pins the
+  # The answer differs from the child default (github), so this pins the
   # parent-to-child hand-off of the prompt answer.
-  grep -qxF '# pm github' "$PM_MIX_CX/.harness-manifest" || fail "80d: a multi-target prompt answer is handed to the unrecorded root"
-  grep -qxF 'backlog_tracker: github' "$PM_MIX_CX/PROVIDERS.md" || fail "80d: a multi-target prompt answer renders on the unrecorded root"
+  grep -qxF '# pm jira' "$PM_MIX_CX/.harness-manifest" || fail "80d: a multi-target prompt answer is handed to the unrecorded root"
+  grep -qxF 'backlog_tracker: jira' "$PM_MIX_CX/PROVIDERS.md" || fail "80d: a multi-target prompt answer renders on the unrecorded root"
   pass "a multi-target TTY prompt only defaults unrecorded roots and keeps recorded trackers"
 fi
 # The parent-to-child default hand-off (HARNESS_PM_DEFAULT) never overrides a
@@ -3022,14 +3031,55 @@ fi
 PM_HO_OC="$TMPROOT/pm-handoff-oc"
 PM_HO_CX="$TMPROOT/pm-handoff-codex"
 OPENCODE_CONFIG="$PM_HO_OC" "$INSTALL" --pm linear </dev/null >"$TMPROOT/pm-handoff-seed.out" 2>&1 || { cat "$TMPROOT/pm-handoff-seed.out" >&2; fail "80d: seeding a linear root exits 0"; }
-HARNESS_PM_DEFAULT=github OPENCODE_CONFIG="$PM_HO_OC" CODEX_HOME="$PM_HO_CX" "$INSTALL" --force --target opencode,codex </dev/null >"$TMPROOT/pm-handoff.out" 2>&1 || { cat "$TMPROOT/pm-handoff.out" >&2; fail "80d: a mixed-state multi-target refresh exits 0"; }
+HARNESS_PM_DEFAULT=jira OPENCODE_CONFIG="$PM_HO_OC" CODEX_HOME="$PM_HO_CX" "$INSTALL" --force --target opencode,codex </dev/null >"$TMPROOT/pm-handoff.out" 2>&1 || { cat "$TMPROOT/pm-handoff.out" >&2; fail "80d: a mixed-state multi-target refresh exits 0"; }
 grep -qxF '# pm linear' "$PM_HO_OC/.harness-manifest" || fail "80d: the default hand-off keeps a recorded tracker"
-grep -qxF '# pm github' "$PM_HO_CX/.harness-manifest" || fail "80d: the default hand-off fills an unrecorded root"
-grep -qxF 'backlog_tracker: github' "$PM_HO_CX/PROVIDERS.md" || fail "80d: the default hand-off renders on the unrecorded root"
-HARNESS_PM_DEFAULT=github OPENCODE_CONFIG="$PM_HO_OC" CODEX_HOME="$PM_HO_CX" "$INSTALL" --force --target opencode,codex --pm none </dev/null >"$TMPROOT/pm-handoff2.out" 2>&1 || { cat "$TMPROOT/pm-handoff2.out" >&2; fail "80d: an explicit multi-target --pm exits 0"; }
+grep -qxF '# pm jira' "$PM_HO_CX/.harness-manifest" || fail "80d: the default hand-off fills an unrecorded root"
+grep -qxF 'backlog_tracker: jira' "$PM_HO_CX/PROVIDERS.md" || fail "80d: the default hand-off renders on the unrecorded root"
+HARNESS_PM_DEFAULT=jira OPENCODE_CONFIG="$PM_HO_OC" CODEX_HOME="$PM_HO_CX" "$INSTALL" --force --target opencode,codex --pm none </dev/null >"$TMPROOT/pm-handoff2.out" 2>&1 || { cat "$TMPROOT/pm-handoff2.out" >&2; fail "80d: an explicit multi-target --pm exits 0"; }
 grep -qxF '# pm none' "$PM_HO_OC/.harness-manifest" && grep -qxF '# pm none' "$PM_HO_CX/.harness-manifest" || fail "80d: an explicit --pm overrides every root"
 pass "the multi-target default hand-off fills only unrecorded roots and yields to an explicit --pm"
 pass "--pm records # pm, renders backlog_tracker:, reuses it on refresh, forwards it across targets, and rejects unknown values"
+
+# 80f. The GitHub-first default is documented where agents actually read it:
+# the land skill's ticket filing, the repo AGENTS.md contract and the README
+# table. A missing tracker now means github, and auto prefers GitHub first.
+LAND_SKILL="$ROOT/skills/land/SKILL.md"
+land_read="$(grep -F 'Read the tracker:' "$LAND_SKILL" || true)"
+case $land_read in
+  *'-> `github`'*) ;;
+  *) fail "80f: land reads a missing backlog_tracker as github";;
+esac
+land_auto="$(grep -F 'Resolve `auto`' "$LAND_SKILL" || true)"
+[ -n "$land_auto" ] || fail "80f: land documents how auto resolves"
+awk -v line="$land_auto" 'BEGIN {
+  g = index(line, "github"); l = index(line, "linear"); j = index(line, "jira")
+  exit !(g > 0 && l > g && j > g)
+}' || fail "80f: land resolves auto as github first, then linear, then jira"
+grep -qF 'gh issue list' "$LAND_SKILL" || fail "80f: land lists open issues to avoid duplicate tickets"
+grep -qi 'duplicate' "$LAND_SKILL" || fail "80f: land names the duplicate-ticket check"
+grep -qF -- '--label backlog' "$LAND_SKILL" || fail "80f: land names the backlog label"
+grep -qF 'gh issue create --title "$(cat "$title_file")" --body-file "$body"' "$LAND_SKILL" || fail "80f: land retries gh issue create without the backlog label"
+awk 'tolower($0) ~ /agents\.md/ && tolower($0) ~ /backlog/ { found = 1 } END { exit !found }' "$LAND_SKILL" || fail "80f: land honors repo-level AGENTS.md backlog rules"
+grep -qF 'default `github`' "$ROOT/AGENTS.md" || fail "80f: AGENTS.md names github as the --pm default"
+awk '
+  /^- \*\*Backlog:\*\*/ {
+    tail = substr($0, index($0, "`auto`"))
+    g = index(tail, "gh"); l = index(tail, "Linear MCP"); j = index(tail, "Jira MCP")
+    if (g > 0 && l > g && j > g) ok = 1
+  }
+  END { exit !ok }
+' "$ROOT/AGENTS.md" || fail "80f: AGENTS.md resolves auto as GitHub/gh first, then Linear MCP, then Jira MCP"
+readme_pm_default="$(awk -F '|' '/^\| `--pm <tracker>`/ { v = $(NF-1); gsub(/^[ \t]+|[ \t]+$/, "", v); print v }' "$ROOT/README.md")"
+[ "$readme_pm_default" = '`github`' ] || fail "80f: the README --pm table row lists github as the default (got '$readme_pm_default')"
+awk '
+  /Backlog tracker \(`--pm`\)/ {
+    tail = substr($0, index($0, "`auto`"))
+    g = index(tail, "gh"); l = index(tail, "Linear MCP"); j = index(tail, "Jira MCP")
+    if (g > 0 && l > g && j > g) ok = 1
+  }
+  END { exit !ok }
+' "$ROOT/README.md" || fail "80f: README resolves auto as GitHub/gh first, then Linear MCP, then Jira MCP"
+pass "the GitHub-first backlog default is documented in land, AGENTS.md and README"
 
 # 80e. All shipped profiles share the closed review policy and Codex-only
 # recovery. Provider preference can change the path, never the required model.

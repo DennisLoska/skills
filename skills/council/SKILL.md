@@ -108,7 +108,7 @@ No new findings. No praise.
 - Green tests are always required; the captain can never waive a red test run.
 - Every `accept`ed finding, red or yellow, is fixed before PASS in every mode; valid findings that need not block this PR are `defer`red to the backlog instead. Fixers address only `accept`ed findings. Deferred and rejected findings are never fixed in this PR.
 
-**Backlog:** for every `defer`, write `backlog: <finding line> (<reason>)` to the state artifact (dedupe across rounds), and add the same entry to a `## Backlog` section in the PR body (create the section if missing; edit the body with `gh pr edit <number> --body-file <file>` per the `land` PR rules). After merge, `land` files one ticket per entry according to `backlog_tracker`.
+**Backlog:** for every `defer`, write `backlog: <finding line> (<reason>)` to the state artifact (dedupe across rounds), and add the same entry to a `## Backlog` section in the PR body for review visibility (create the section if missing; edit the body with `gh pr edit <number> --body-file <file>` per the `land` PR rules). Immediately after merge, `land` files one tracking ticket per entry according to `backlog_tracker` (default `github` / GitHub Issues, checking open issues for duplicates and honoring repo `AGENTS.md` backlog rules).
 
 ## Verdict phase
 
