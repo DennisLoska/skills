@@ -3044,28 +3044,54 @@ pass "--pm records # pm, renders backlog_tracker:, reuses it on refresh, forward
 # the land skill's ticket filing, the repo AGENTS.md contract and the README
 # table. A missing tracker now means github, and auto prefers GitHub first.
 LAND_SKILL="$ROOT/skills/land/SKILL.md"
-land_read="$(grep -F 'Read the tracker:' "$LAND_SKILL" || true)"
+land_part4="$(awk '
+  /^## Part 4 / { in_p4 = 1 }
+  in_p4 && /^## / && !/^## Part 4 / { in_p4 = 0 }
+  in_p4 { print }
+' "$LAND_SKILL")"
+[ -n "$land_part4" ] || fail "80f: land has a Part 4 section"
+land_read="$(printf '%s\n' "$land_part4" | grep -F 'Read the tracker:' || true)"
 case $land_read in
   *'-> `github`'*) ;;
   *) fail "80f: land reads a missing backlog_tracker as github";;
 esac
-land_auto="$(grep -F 'Resolve `auto`' "$LAND_SKILL" || true)"
+land_auto="$(printf '%s\n' "$land_part4" | grep -F 'Resolve `auto`' || true)"
 [ -n "$land_auto" ] || fail "80f: land documents how auto resolves"
 awk -v line="$land_auto" 'BEGIN {
-  g = index(line, "github"); l = index(line, "linear"); j = index(line, "jira")
-  exit !(g > 0 && l > g && j > g)
+  p = index(line, "`auto`")
+  if (p > 0) {
+    tail = substr(line, p)
+    g = index(tail, "github"); l = index(tail, "linear"); j = index(tail, "jira")
+    if (g > 0 && l > g && j > l) ok = 1
+  }
+  exit !ok
 }' || fail "80f: land resolves auto as github first, then linear, then jira"
-grep -qF 'gh issue list' "$LAND_SKILL" || fail "80f: land lists open issues to avoid duplicate tickets"
-grep -qi 'duplicate' "$LAND_SKILL" || fail "80f: land names the duplicate-ticket check"
-grep -qF -- '--label backlog' "$LAND_SKILL" || fail "80f: land names the backlog label"
-grep -qF 'gh issue create --title "$(cat "$title_file")" --body-file "$body"' "$LAND_SKILL" || fail "80f: land retries gh issue create without the backlog label"
-awk 'tolower($0) ~ /agents\.md/ && tolower($0) ~ /backlog/ { found = 1 } END { exit !found }' "$LAND_SKILL" || fail "80f: land honors repo-level AGENTS.md backlog rules"
-grep -qF 'default `github`' "$ROOT/AGENTS.md" || fail "80f: AGENTS.md names github as the --pm default"
+printf '%s\n' "$land_part4" | grep -qF 'gh issue list' || fail "80f: land Part 4 lists open issues to avoid duplicate tickets"
+printf '%s\n' "$land_part4" | awk 'tolower($0) ~ /duplicate/ && tolower($0) ~ /consolidat/ { ok = 1 } END { exit !ok }' || fail "80f: land Part 4 describes duplicate consolidation"
+printf '%s\n' "$land_part4" | grep -qF '(consolidated)' || fail "80f: land Part 4 records (consolidated) on duplicate issues"
+printf '%s\n' "$land_part4" | grep -qF 'gh label list --limit 200 --json name' || fail "80f: land Part 4 inspects repo labels with --limit 200"
+printf '%s\n' "$land_part4" | grep -qF 'backlog-labels.txt' || fail "80f: land Part 4 reads resolved labels from backlog-labels.txt"
+printf '%s\n' "$land_part4" | grep -qF -- '--label backlog' || fail "80f: land Part 4 names the backlog label fallback"
+printf '%s\n' "$land_part4" | grep -qF 'gh issue create --title "$(cat "$title_file")" --body-file "$body" "${label_args[@]}" 2>&1)' || fail "80f: land Part 4 passes label_args to gh issue create"
+printf '%s\n' "$land_part4" | awk '
+  index($0, "gh issue create --title \"$(cat \"$title_file\")\" --body-file \"$body\" 2>&1)") > 0 &&
+  index($0, "--label") == 0 && index($0, "label_args") == 0 { ok = 1 }
+  END { exit !ok }
+' || fail "80f: land Part 4 retries gh issue create without --label"
+printf '%s\n' "$land_part4" | awk 'tolower($0) ~ /agents\.md/ && tolower($0) ~ /backlog/ { found = 1 } END { exit !found }' || fail "80f: land Part 4 honors repo-level AGENTS.md backlog rules"
+printf '%s\n' "$land_part4" | awk 'tolower($0) ~ /(pr open|option 2)/ && tolower($0) ~ /agents\.md/ { ok = 1 } END { exit !ok }' || fail "80f: land Part 4 permits earlier filing on PR open / option 2 when repo AGENTS.md requires it"
+awk '
+  /^- \*\*Project management:\*\*/ && index($0, "default `github`") > 0 { ok = 1 }
+  END { exit !ok }
+' "$ROOT/AGENTS.md" || fail "80f: AGENTS.md Project management line names github as the --pm default"
 awk '
   /^- \*\*Backlog:\*\*/ {
-    tail = substr($0, index($0, "`auto`"))
-    g = index(tail, "gh"); l = index(tail, "Linear MCP"); j = index(tail, "Jira MCP")
-    if (g > 0 && l > g && j > g) ok = 1
+    p = index($0, "`auto`")
+    if (p > 0) {
+      tail = substr($0, p)
+      g = index(tail, "gh"); l = index(tail, "Linear MCP"); j = index(tail, "Jira MCP")
+      if (g > 0 && l > g && j > l) ok = 1
+    }
   }
   END { exit !ok }
 ' "$ROOT/AGENTS.md" || fail "80f: AGENTS.md resolves auto as GitHub/gh first, then Linear MCP, then Jira MCP"
@@ -3073,9 +3099,12 @@ readme_pm_default="$(awk -F '|' '/^\| `--pm <tracker>`/ { v = $(NF-1); gsub(/^[ 
 [ "$readme_pm_default" = '`github`' ] || fail "80f: the README --pm table row lists github as the default (got '$readme_pm_default')"
 awk '
   /Backlog tracker \(`--pm`\)/ {
-    tail = substr($0, index($0, "`auto`"))
-    g = index(tail, "gh"); l = index(tail, "Linear MCP"); j = index(tail, "Jira MCP")
-    if (g > 0 && l > g && j > g) ok = 1
+    p = index($0, "`auto`")
+    if (p > 0) {
+      tail = substr($0, p)
+      g = index(tail, "gh"); l = index(tail, "Linear MCP"); j = index(tail, "Jira MCP")
+      if (g > 0 && l > g && j > l) ok = 1
+    }
   }
   END { exit !ok }
 ' "$ROOT/README.md" || fail "80f: README resolves auto as GitHub/gh first, then Linear MCP, then Jira MCP"
