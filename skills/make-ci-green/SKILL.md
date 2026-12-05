@@ -15,12 +15,26 @@ Watch a PR through CI checks and bot reviews. Fix real findings. Kill flakes wit
 
 These rules apply to both T3 Code reactive monitoring and the non-T3 CLI loop, with counters preserved across wakeups and polls:
 
-- Classify each failing or blocked item: check bot review findings against the code; dispatch `tester` to read failing CI logs and reproduce locally, returning failing check/test names and a first-error excerpt. Treat confirmed infrastructure failures (network timeouts, rate limits, runner failure) as flakes only with log evidence.
+- Before flake classification, route proven pre-start billing, spending-limit, included-minutes exhaustion and documented runner-service outage blocks to the External CI availability gate as `BLOCKED_EXTERNAL`, not flakes. Never rerun a confirmed billing block. A proven runner-service outage goes directly to that gate without a flake rerun; this rule takes precedence on both monitoring paths.
+- Classify other failing or blocked items: check bot review findings against the code; dispatch `tester` to read failing CI logs and reproduce locally, returning failing check/test names and a first-error excerpt. Treat confirmed infrastructure failures (network timeouts, rate limits, runner failure) as flakes only with log evidence and only when the external gate does not apply.
 - For real findings, dispatch a fresh implementation-seat fixer (`implementer`, or `implementer-deep` for hard clusters), limited to 2 files, and require tests before completion. Dispatch `tester` to verify tests/lint/typecheck/build locally. Push one conventional commit per finding cluster; CI reruns automatically on push.
 - For a flake, document the run and log line in one PR comment, then rerun that single failed check with `gh run rerun <run-id> --failed` once. If a second flake fails in the same check, escalate to the user; never make a third blind rerun. Preserve the per-check rerun count across wakeups and polls.
 - For a false bot finding, comment once with the claim, code evidence and requested clarification. Treat controversial findings as real and note the doubt in the comment.
 
 Counter `fix_rounds`: initialized at 0, incremented once per fix commit on either monitoring path. Stop at 3 with the STOP behavior in Exit.
+
+## External CI availability gate (no paid CI dependency)
+
+Do not require payment to GitHub or other hosted CI services just to complete an otherwise verified change. Distinguish CI execution from verification:
+
+- `ci_verdict: PASS head=<sha>`: actual remote checks are green on the exact final HEAD.
+- `ci_verdict: BLOCKED_EXTERNAL head=<sha>`: authoritative check/run details prove a billing, spending limit, included-minutes exhaustion, or explicitly documented runner-service outage prevented execution before the job started. A failed or partially executed test/build/security/review job is NOT eligible. A generic timeout, cancelled job, missing logs, unknown status, API listing failure, or suspected flake is NOT evidence.
+
+First derive an explicit expected job and matrix inventory from the full workflow definitions, reusable workflows, triggers and conditions for the PR event and final HEAD, plus required external checks from authoritative host configuration. Include downstream jobs blocked by dependencies and jobs that never emitted a check run. Reconcile this inventory against remote evidence and local verification receipts, not only the provider's returned check count. Every expected entry must have evidence of executed-green, proven pre-start external prevention, or legitimate non-applicability under its trigger/condition. An absent check is never presumed successful or externally blocked. Unresolved inventory discrepancies, undetermined dynamic matrix expansion, unexplained missing jobs and unknown required checks block.
+
+For BLOCKED_EXTERNAL, dispatch `tester` to inspect the full workflow and run an equivalent of every blocked job in that inventory, including all matrix variants, with the same runtime/configuration and required steps in a clean checkout of the exact final HEAD. Record the inventory and reconciliation, exact commands, versions, exit codes, test counts, and run/job URLs with the external failure excerpt in `oneshot-state.md` and the PR test plan. All jobs that did execute must be green, all bot findings resolved, and there must be no unknown or incomplete checks. If a mandatory security, integration, approval, platform-specific, or other check cannot be faithfully reproduced, stop rather than substitute a weaker test; no no-tests waiver.
+
+When all this evidence is present, return `CI BLOCKED_EXTERNAL at <sha>; local equivalents verified` and hand off to council/land. Keep the real remote status visible and never mark remote CI green. This is a local-verification substitute for a proven external execution blocker, not a waiver of verification or review. Re-evaluate on every changed HEAD. Do not spend money, blindly rerun a confirmed billing block, disable workflows, post fake check statuses, or change required checks. There is no required-check or branch-protection override. If the host refuses a normal expected-head merge, report that host-enforced blocker; use an approved free isolated self-hosted or independent CI arrangement if available instead of forcing a merge.
 
 ## T3 Code reactive monitoring
 
@@ -30,7 +44,7 @@ Only the parent thread owning the PR calls `watch_pull_request`; delegate_task c
 
 Finish any needed branch update and push before waiting. Immediately after a PR is created, taken over or pushed, call `link_pull_request` with the full PR URL as the next tool call; use `link_pull_requests` for multiple PRs. Resolve an existing PR URL before the push. Then use `watch_pull_request`, maintain one watcher per PR, and end the turn to await T3 Code's reactive wakeup. An existing watcher remains valid across pushes; do not create a duplicate.
 
-Never run a manual 30-second `gh pr checks` polling loop in T3 Code. On wakeup, inspect the new checks/comments and current remote HEAD, classify new information, fix confirmed findings within the existing caps, and watch again only when work still waits on checks or reviews. Preserve fix counters and the monitored head across wakeups. Green evidence must match the final head.
+Never run a manual 30-second `gh pr checks` polling loop in T3 Code. On wakeup, inspect the new checks/comments and current remote HEAD, classify new information, fix confirmed findings within the existing caps, and watch again only when work still waits on checks or reviews. Preserve fix counters and the monitored head across wakeups. Green evidence must match the final head. Once BLOCKED_EXTERNAL is established and same-head local equivalents pass, do not wait on that external execution blocker; unwatch and hand off.
 
 When `gh pr checks` or `gh pr view` hits GraphQL rate limits, use `gh api repos/{owner}/{repo}/commits/{sha}/check-runs` (`{owner}` and `{repo}` are `gh api` placeholders; `{sha}` is not a `gh` placeholder and must be substituted with the resolved remote head SHA, e.g. `commits/$sha/check-runs`) for checks and REST PR, review and comment endpoints for the remaining evidence. Resolve the current remote PR head before querying check runs; use `--paginate --slurp` to aggregate all pages and reconcile the flattened check-run count against `total_count`, and inspect combined commit statuses when required. Do not infer green from an empty or incomplete check-runs response.
 
@@ -43,7 +57,7 @@ Outside T3 Code, use the bounded CLI loop below.
 Apply Shared finding and flake handling, including classification, fixer routing, the single evidence-backed flake rerun and the 3-round fixer cap.
 
 ```
-while checks not green (bounded poll: run `gh pr checks <id>` in a loop with a 30-second wait, at most 10 minutes total; on timeout return `CI stalled at <sha>` and hand back to the controller):
+while checks not green and no qualifying BLOCKED_EXTERNAL receipt (bounded poll: run `gh pr checks <id>` in a loop with a 30-second wait, at most 10 minutes total; on timeout return `CI stalled at <sha>` and hand back to the controller):
   read state: gh pr checks <id>, gh pr view <id> --json reviews,labels
   apply Shared finding and flake handling to each failing/blocked item
   no new information since last poll -> re-poll at most 3 times with a short wait between attempts; after 3 polls with no change, return `CI stalled at <sha>` and hand back to the controller instead of waiting indefinitely.
@@ -59,6 +73,6 @@ while checks not green (bounded poll: run `gh pr checks <id>` in a loop with a 3
 
 ## Exit
 
-Green + no unresolved bot findings -> return `CI green at <sha>`, hand back to council flow. `fix_rounds` reaches 3 with checks still red -> STOP, report last failing log line, findings, what was tried.
+Green + no unresolved bot findings -> return `CI green at <sha>`, hand back to council flow. A fully evidenced BLOCKED_EXTERNAL receipt with equivalent same-head local verification -> return the distinct external-block status above and hand back to council flow. `fix_rounds` reaches 3 with actual checks still red -> STOP, report last failing log line, findings, what was tried.
 
 In T3 Code, when a watcher is active, call `unwatch_pull_request` before returning green to council or reporting a stop. Retain the watcher only when ending the turn to await its requested wakeup.

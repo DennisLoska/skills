@@ -251,6 +251,49 @@ require(phase7.count("Do not remove state when merely awaiting a watcher wakeup"
 for name, loop in (("T3", t3loop), ("non-T3", standalone)):
     contains(loop, ("Shared finding and flake handling",), f"{name} shared CI handling")
 
+contains(agents, ("CI `BLOCKED_EXTERNAL`: see `make-ci-green` and `land`.",),
+         "canonical external CI gate")
+external = ci.split("## External CI availability gate", 1)[1].split("## T3 Code reactive monitoring", 1)[0]
+shared = ci.split("## Shared finding and flake handling", 1)[1].split("## External CI availability gate", 1)[0]
+contains(shared, ("Before flake classification", "BLOCKED_EXTERNAL", "not flakes",
+                  "Never rerun a confirmed billing block", "without a flake rerun",
+                  "takes precedence on both monitoring paths"), "external gate precedes flake reruns")
+contains(external, (
+    "ci_verdict: BLOCKED_EXTERNAL head=<sha>",
+    "billing",
+    "spending limit",
+    "before the job started",
+    "every blocked job",
+    "exact final HEAD",
+    "no unknown or incomplete checks",
+    "never mark remote CI green",
+    "no required-check or branch-protection override",
+    "A failed or partially executed test/build/security/review job is NOT eligible",
+    "A generic timeout, cancelled job, missing logs, unknown status, API listing failure, or suspected flake is NOT evidence",
+    "expected job and matrix inventory", "reusable workflows, triggers and conditions",
+    "required external checks from authoritative host configuration",
+    "downstream jobs blocked by dependencies", "jobs that never emitted a check run",
+    "Reconcile this inventory against remote evidence and local verification receipts",
+    "An absent check is never presumed successful or externally blocked",
+    "Unresolved inventory discrepancies", "undetermined dynamic matrix expansion",
+    "unexplained missing jobs and unknown required checks block",
+    "all matrix variants", "same runtime/configuration and required steps",
+    "cannot be faithfully reproduced, stop rather than substitute a weaker test",
+    "no no-tests waiver", "All jobs that did execute must be green",
+    "Re-evaluate on every changed HEAD", "Do not spend money",
+    "disable workflows", "post fake check statuses", "change required checks",
+), "evidence-backed external CI policy")
+contains(phase65, ("BLOCKED_EXTERNAL", "same-head"), "oneshot external CI handoff")
+contains(phase7, ("BLOCKED_EXTERNAL", "normal expected-head merge"), "oneshot external CI landing")
+contains(section(oneshot, "## Phase 6: COUNCIL"), ("A stale receipt never satisfies the gate",
+                  "Every blocked local equivalent must be rerun on the final HEAD"), "external receipt freshness")
+contains(land, ("BLOCKED_EXTERNAL", "make-ci-green", "normal expected-head merge",
+                "no required-check or branch-protection override", "No admin/force merge",
+                "Label remote CI BLOCKED_EXTERNAL, never PASS", "No no-tests waiver",
+                "independently passed equivalent local verification for every blocked job",
+                "all executed checks green", "no unknown/incomplete statuses",
+                "current council evidence", "revalidate immediately before"), "land external CI gate")
+
 print("T3 PR linking and watcher contracts passed")
 print("T3 delegation and state contracts passed")
 PY

@@ -89,7 +89,7 @@ Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<prov
 
 - Land reads the effective last `council_verdict` in `$(git rev-parse --git-dir)/info/oneshot-state.md`: accept `council_verdict: PASS` in `mode=nominal`, `mode=degraded`, `mode=captain` or `mode=single`, or `council_verdict: SKIPPED` in `mode=unavailable` with recorded configured attempts/skips. Require `head=<sha>` matching local HEAD and remote PR head (`--match-head-commit <sha>`), same-head available review results, zero unresolved accepted findings and green actual verification (nominal alone retains the no-tests exception below). FAIL, stale/unknown verdicts and unresolved review failures block. Standalone uses the same recorded evidence.
 
-- `no-tests` is `provisional: no-tests`, never green tests except nominal mode with no suite, green build/lint and state `no-tests decision: proceed`.
+- `no-tests` is `provisional: no-tests`, never green tests except nominal mode with no suite, green build/lint and state `no-tests decision: proceed`. CI `BLOCKED_EXTERNAL`: see `make-ci-green` and `land`.
 - Fixers running tests use `implementer` (or `implementer-deep` for hard clusters), never `patch`.
 
 ## Council Contract
