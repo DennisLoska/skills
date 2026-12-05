@@ -1241,6 +1241,53 @@ verify_opencode_json() {
   ' </dev/null
 }
 
+# Claude Code cost settings owned by the harness (merged into settings.json,
+# never replacing the file): T3 Code starts every claudeAgent child as a
+# top-level session, which on a subscription defaults to 1-hour prompt-cache
+# writes (2x input price) although child turns are seconds apart.
+CLAUDE_COST_SETTINGS='promptCacheTtl="5m"'
+
+# claude_cost_settings MODE FILE: MODE apply merges the keys (following a
+# symlinked settings.json to its real file); MODE check exits 0 only when all
+# keys are already set. Needs python3; exits 3 when it is unavailable and 4
+# when the existing file is not a JSON object.
+claude_cost_settings() {
+  command -v python3 >/dev/null 2>&1 || return 3
+  python3 - "$1" "$2" <<'PY'
+import json, os, sys, tempfile
+mode, path = sys.argv[1], sys.argv[2]
+want = {"promptCacheTtl": "5m"}
+real = os.path.realpath(path)
+data = {}
+if os.path.exists(real):
+    try:
+        with open(real) as fh:
+            text = fh.read()
+        data = json.loads(text) if text.strip() else {}
+    except (OSError, ValueError):
+        sys.exit(4)
+    if not isinstance(data, dict):
+        sys.exit(4)
+changed = [k for k, v in want.items() if data.get(k) != v]
+if mode == "check":
+    sys.exit(1 if changed else 0)
+if not changed:
+    sys.exit(0)
+for k in changed:
+    old = json.dumps(data[k]) if k in data else "unset"
+    print(f"claude settings: {k} {old} -> {json.dumps(want[k])}")
+    data[k] = want[k]
+directory = os.path.dirname(real) or "."
+os.makedirs(directory, exist_ok=True)
+fd, tmp = tempfile.mkstemp(prefix=".settings.", dir=directory)
+with os.fdopen(fd, "w") as fh:
+    json.dump(data, fh, indent=2)
+    fh.write("\n")
+os.chmod(tmp, 0o644)
+os.replace(tmp, real)
+PY
+}
+
 verify_combined_instructions() {
   local doc="$1"
   grep -qF '# Cybernetic SDLC Harness' "$doc" &&
@@ -1607,6 +1654,14 @@ verify_target() {
       else
         printf '  [OK] instruction wiring: CLAUDE.md\n'
       fi
+      cs_rc=0
+      claude_cost_settings check "$DEST/settings.json" || cs_rc=$?
+      case "$cs_rc" in
+        0) printf '  [OK] claude cost settings: %s\n' "$CLAUDE_COST_SETTINGS" ;;
+        3) printf '  [WARN] python3 not found; cannot check %s/settings.json for %s\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+        4) printf '  [WARN] %s/settings.json is not a JSON object; set %s by hand\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+        *) printf '  [WARN] claude cost settings missing in %s/settings.json (%s); re-run install.sh --target claude\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+      esac
       ;;
   esac
   if [ ! -d "$DEST/state" ]; then
@@ -2598,6 +2653,17 @@ for i in "${!rels[@]}"; do
   cp -p "${srcs[$i]}" "$target"
   installed=$((installed + 1))
 done
+
+if [ "$TARGET_HOST" = "claude" ]; then
+  cs_rc=0
+  claude_cost_settings apply "$DEST/settings.json" || cs_rc=$?
+  case "$cs_rc" in
+    0) ;;
+    3) printf 'warning: python3 not found; set %s in %s/settings.json by hand\n' "$CLAUDE_COST_SETTINGS" "$DEST" >&2 ;;
+    4) printf 'warning: %s/settings.json is not a JSON object; left unchanged (set %s by hand)\n' "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
+    *) printf 'warning: could not update %s/settings.json (set %s by hand)\n' "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
+  esac
+fi
 
 if harness_sha="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null)"; then
   :

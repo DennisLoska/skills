@@ -1236,6 +1236,31 @@ grep -qxF 'permissions:' "$TMPROOT/claude-dest/agents/implementer.md" || fail "c
 grep -qxF 'permissions:' "$TMPROOT/claude-dest/agents/reviewer-a.md" || fail "claude reviewer-a preserves the permissions policy block"
 pass "--target claude installs skills, Claude subagent frontmatter, the permissions policy, and combined CLAUDE.md"
 
+# 64b. --target claude merges promptCacheTtl=5m into settings.json, keeping user keys and symlinks
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"promptCacheTtl":"5m"}, d' \
+  "$TMPROOT/claude-dest/settings.json" || fail "claude target writes promptCacheTtl=5m"
+mkdir -p "$TMPROOT/claude-cs/dotfiles"
+printf '{"theme":"dark","promptCacheTtl":"1h","env":{"FOO":"1"}}\n' >"$TMPROOT/claude-cs/dotfiles/settings.json"
+mkdir -p "$TMPROOT/claude-cs/dest"
+ln -s "$TMPROOT/claude-cs/dotfiles/settings.json" "$TMPROOT/claude-cs/dest/settings.json"
+rc=0
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --target claude >"$TMPROOT/claude-cs.out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || { cat "$TMPROOT/claude-cs.out" >&2; fail "--target claude install with existing settings exits 0"; }
+[ -L "$TMPROOT/claude-cs/dest/settings.json" ] || fail "claude cost settings keep a symlinked settings.json a symlink"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"theme":"dark","promptCacheTtl":"5m","env":{"FOO":"1"}}, d' \
+  "$TMPROOT/claude-cs/dotfiles/settings.json" || fail "claude cost settings merge into the symlink target and keep user keys"
+grep -qF 'claude settings: promptCacheTtl "1h" -> "5m"' "$TMPROOT/claude-cs.out" || fail "claude cost settings report the changed key"
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --verify --target claude >"$TMPROOT/claude-cs-verify.out" 2>&1 || true
+grep -qF '[OK] claude cost settings' "$TMPROOT/claude-cs-verify.out" || fail "--verify reports claude cost settings OK"
+rm -f "$TMPROOT/claude-cs/dest/settings.json"
+printf 'not json\n' >"$TMPROOT/claude-cs/dest/settings.json"
+rc=0
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-bad.out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || { cat "$TMPROOT/claude-cs-bad.out" >&2; fail "--target claude install with invalid settings.json exits 0"; }
+[ "$(cat "$TMPROOT/claude-cs/dest/settings.json")" = "not json" ] || fail "claude cost settings leave an invalid settings.json unchanged"
+grep -qF 'is not a JSON object' "$TMPROOT/claude-cs-bad.out" || fail "claude cost settings warn about an invalid settings.json"
+pass "--target claude merges promptCacheTtl into settings.json safely"
+
 # 65. --target all installs all four targets and --force --prune works across targets
 rc=0
 OPENCODE_CONFIG="$TMPROOT/all-oc" CODEX_HOME="$TMPROOT/all-codex" ANTIGRAVITY_CONFIG="$TMPROOT/all-agy" CLAUDE_CONFIG_DIR="$TMPROOT/all-claude" \
