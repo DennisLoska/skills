@@ -1243,79 +1243,141 @@ grep -qxF 'permissions:' "$TMPROOT/claude-dest/agents/implementer.md" || fail "c
 grep -qxF 'permissions:' "$TMPROOT/claude-dest/agents/reviewer-a.md" || fail "claude reviewer-a preserves the permissions policy block"
 pass "--target claude installs skills, Claude subagent frontmatter, the permissions policy, and combined CLAUDE.md"
 
-# 64b. --target claude merges promptCacheTtl=5m into settings.json, keeping user keys and symlinks
+# 64b. --target claude creates cost settings only when settings.json is absent.
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"promptCacheTtl":"5m"}, d' \
   "$TMPROOT/claude-dest/settings.json" || fail "claude target writes promptCacheTtl=5m"
 python3 -c 'import os,stat,sys; assert stat.S_IMODE(os.stat(sys.argv[1]).st_mode)==0o600' \
   "$TMPROOT/claude-dest/settings.json" || fail "new Claude settings.json is private (0600)"
-pass "new Claude settings.json is private (0600)"
-mkdir -p "$TMPROOT/claude-cs/dotfiles"
-printf '{"theme":"dark","promptCacheTtl":"1h","env":{"FOO":"1"}}\n' >"$TMPROOT/claude-cs/dotfiles/settings.json"
-chmod 600 "$TMPROOT/claude-cs/dotfiles/settings.json"
-mkdir -p "$TMPROOT/claude-cs/dest"
-ln -s "$TMPROOT/claude-cs/dotfiles/settings.json" "$TMPROOT/claude-cs/dest/settings.json"
-rc=0
-CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --target claude >"$TMPROOT/claude-cs.out" 2>&1 || rc=$?
-[ "$rc" -eq 0 ] || { cat "$TMPROOT/claude-cs.out" >&2; fail "--target claude install with existing settings exits 0"; }
-[ -L "$TMPROOT/claude-cs/dest/settings.json" ] || fail "claude cost settings keep a symlinked settings.json a symlink"
-python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"theme":"dark","promptCacheTtl":"5m","env":{"FOO":"1"}}, d' \
-  "$TMPROOT/claude-cs/dotfiles/settings.json" || fail "claude cost settings merge into the symlink target and keep user keys"
-python3 -c 'import os,stat,sys; assert stat.S_IMODE(os.stat(sys.argv[1]).st_mode)==0o600' \
-  "$TMPROOT/claude-cs/dotfiles/settings.json" || fail "claude cost settings preserve symlink target mode (0600)"
-pass "claude cost settings preserve symlink target mode (0600)"
-grep -qF 'claude settings: promptCacheTtl "1h" -> "5m"' "$TMPROOT/claude-cs.out" || fail "claude cost settings report the changed key"
-CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --verify --target claude >"$TMPROOT/claude-cs-verify.out" 2>&1 || true
-grep -qF '[OK] claude cost settings' "$TMPROOT/claude-cs-verify.out" || fail "--verify reports claude cost settings OK"
-rm -f "$TMPROOT/claude-cs/dest/settings.json"
-printf 'not json\n' >"$TMPROOT/claude-cs/dest/settings.json"
-rc=0
-CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-bad.out" 2>&1 || rc=$?
-[ "$rc" -eq 0 ] || { cat "$TMPROOT/claude-cs-bad.out" >&2; fail "--target claude install with invalid settings.json exits 0"; }
-[ "$(cat "$TMPROOT/claude-cs/dest/settings.json")" = "not json" ] || fail "claude cost settings leave an invalid settings.json unchanged"
-grep -qF 'is not a JSON object' "$TMPROOT/claude-cs-bad.out" || fail "claude cost settings warn about an invalid settings.json"
-pass "--target claude merges promptCacheTtl into settings.json safely"
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-dest" "$INSTALL" --verify --target claude >"$TMPROOT/claude-cs-verify.out" 2>&1 || fail "verify fresh Claude settings"
+grep -qF '[OK] claude cost settings' "$TMPROOT/claude-cs-verify.out" || fail "--verify reports new claude cost settings OK"
+pass "new Claude settings.json contains the key, is private (0600), and verifies"
 
-# Existing non-JSON or lossy numeric content is never rewritten.
-for invalid in empty whitespace nan infinity minus-infinity overflow precision underflow; do
-  case "$invalid" in
-    empty) : >"$TMPROOT/claude-cs-invalid.json" ;;
-    whitespace) printf ' \t\n  \n' >"$TMPROOT/claude-cs-invalid.json" ;;
-    nan) printf '{"a": NaN}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
-    infinity) printf '{"a": Infinity}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
-    minus-infinity) printf '{"a": -Infinity}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
-    overflow) printf '{"limit":1e400}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
-    precision) printf '{"limit":0.1234567890123456789}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
-    underflow) printf '{"limit":1e-400}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
+cs_dest="$TMPROOT/claude-dest"
+cs_file="$cs_dest/settings.json"
+cs_fixture="$TMPROOT/claude-cs-fixture.json"
+cs_hint='exists and was left unchanged; add "promptCacheTtl": "5m" by hand'
+cs_verify_hint='exists without promptCacheTtl "5m"; add it by hand'
+cs_install() {
+  CLAUDE_CONFIG_DIR="$cs_dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs.out" 2>&1 ||
+    { cat "$TMPROOT/claude-cs.out" >&2; fail "Claude settings reinstall exits 0"; }
+}
+cs_verify() {
+  CLAUDE_CONFIG_DIR="$cs_dest" "$INSTALL" --verify --target claude >"$TMPROOT/claude-cs-verify.out" 2>&1 ||
+    { cat "$TMPROOT/claude-cs-verify.out" >&2; fail "Claude settings verify exits 0"; }
+}
+cs_expect_hint() {
+  grep -qF "$cs_hint" "$TMPROOT/claude-cs.out" || fail "install hints to add the missing key by hand"
+  cs_verify
+  grep -F '[WARN]' "$TMPROOT/claude-cs-verify.out" | grep -qF "$cs_verify_hint" || fail "verify hints to add the missing key by hand"
+}
+cs_expect_ok() {
+  if grep -iF 'warning:' "$TMPROOT/claude-cs.out" | grep -qF 'settings.json'; then
+    fail "install does not warn when the key is already set"
+  fi
+  cs_verify
+  grep -qF '[OK] claude cost settings' "$TMPROOT/claude-cs-verify.out" || fail "verify accepts existing cost settings"
+}
+
+printf '{ "theme": "dark", "env": {"FOO":"1"} }\n' >"$cs_fixture"
+cp "$cs_fixture" "$cs_file"
+chmod 640 "$cs_file"
+cs_install
+cmp -s "$cs_fixture" "$cs_file" || fail "existing settings with missing key remain byte-identical"
+python3 -c 'import os,stat,sys; assert stat.S_IMODE(os.stat(sys.argv[1]).st_mode)==0o640' "$cs_file" || fail "existing settings mode stays unchanged"
+cs_expect_hint
+pass "existing settings with missing key stay unchanged and warn"
+
+printf '{ "promptCacheTtl": "5m", "theme": "dark" }\n' >"$cs_fixture"
+cp "$cs_fixture" "$cs_file"
+cs_install
+cs_expect_ok
+cmp -s "$cs_fixture" "$cs_file" || fail "existing settings with correct key remain byte-identical"
+pass "existing settings with correct key stay unchanged and verify"
+
+mkdir -p "$TMPROOT/claude-cs/dotfiles"
+cs_target="$TMPROOT/claude-cs/dotfiles/settings.json"
+cp "$cs_fixture" "$cs_target"
+rm -f "$cs_file"
+ln -s "$cs_target" "$cs_file"
+cs_install
+cs_expect_ok
+[ -L "$cs_file" ] && [ "$(readlink "$cs_file")" = "$cs_target" ] && cmp -s "$cs_fixture" "$cs_target" || fail "valid symlink and its target remain unchanged"
+pass "symlink to settings with correct key stays unchanged and verifies"
+
+for key_state in missing wrong; do
+  case "$key_state" in
+    missing) printf '{"theme":"dark"}\n' >"$cs_fixture" ;;
+    wrong) printf '{"theme":"dark","promptCacheTtl":"1h"}\n' >"$cs_fixture" ;;
   esac
-  cp "$TMPROOT/claude-cs-invalid.json" "$TMPROOT/claude-cs/dest/settings.json"
-  rc=0
-  CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-invalid.out" 2>&1 || rc=$?
-  [ "$rc" -eq 0 ] || { cat "$TMPROOT/claude-cs-invalid.out" >&2; fail "--target claude install with $invalid settings.json exits 0"; }
-  cmp -s "$TMPROOT/claude-cs-invalid.json" "$TMPROOT/claude-cs/dest/settings.json" || fail "claude cost settings leave $invalid settings.json byte-for-byte unchanged"
-  grep -qF 'is not a JSON object' "$TMPROOT/claude-cs-invalid.out" || fail "claude cost settings warn about $invalid settings.json"
-  [ -z "$(find "$TMPROOT/claude-cs/dest" -maxdepth 1 -name '.settings.*' -print)" ] || fail "claude cost settings leave no temporary file for $invalid settings.json"
+  cp "$cs_fixture" "$cs_target"
+  cs_install
+  cs_expect_hint
+  [ -L "$cs_file" ] && [ "$(readlink "$cs_file")" = "$cs_target" ] && cmp -s "$cs_fixture" "$cs_target" || fail "symlink and its target with $key_state key remain unchanged"
+  pass "symlink to settings with $key_state key stays unchanged and warns"
+done
+
+rm -f "$cs_file"
+cs_verify
+grep -F '[WARN]' "$TMPROOT/claude-cs-verify.out" | grep -qF 're-run install.sh --target claude' || fail "verify warns to reinstall when settings are absent"
+[ ! -e "$cs_file" ] && [ ! -L "$cs_file" ] || fail "verify never creates missing settings"
+pass "verify missing settings warns to reinstall and never creates the file"
+
+# Existing invalid JSON is never rewritten.
+for invalid in malformed empty whitespace array nan infinity minus-infinity; do
+  case "$invalid" in
+    malformed) printf 'not json\n' >"$cs_fixture" ;;
+    empty) : >"$cs_fixture" ;;
+    whitespace) printf ' \t\n  \n' >"$cs_fixture" ;;
+    array) printf '[]\n' >"$cs_fixture" ;;
+    nan) printf '{"a": NaN}\n' >"$cs_fixture" ;;
+    infinity) printf '{"a": Infinity}\n' >"$cs_fixture" ;;
+    minus-infinity) printf '{"a": -Infinity}\n' >"$cs_fixture" ;;
+  esac
+  cp "$cs_fixture" "$cs_file"
+  cs_install
+  cmp -s "$cs_fixture" "$cs_file" || fail "claude cost settings leave $invalid settings.json byte-for-byte unchanged"
+  grep -qF 'is not a JSON object; left unchanged' "$TMPROOT/claude-cs.out" || fail "claude cost settings warn about $invalid settings.json"
+  cs_verify
+  grep -F '[WARN]' "$TMPROOT/claude-cs-verify.out" | grep -qF 'is not a JSON object' || fail "verify warns about $invalid settings.json"
   pass "claude cost settings reject $invalid settings.json safely"
 done
 
-# Round-trippable decimal and integer values must still permit a merge.
-printf '{"decimal":0.125,"integer":123456789012345678901234567890}\n' >"$TMPROOT/claude-cs/dest/settings.json"
-CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-numbers.out" 2>&1 || fail "--target claude merges settings with lossless numbers"
-python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))=={"decimal":0.125,"integer":123456789012345678901234567890,"promptCacheTtl":"5m"}' \
-  "$TMPROOT/claude-cs/dest/settings.json" || fail "claude cost settings retain round-trippable decimals and exact integers"
-pass "claude cost settings retain round-trippable decimals and exact integers"
+# Valid JSON with duplicate keys or numeric literals need not be round-trippable:
+# the installer never serializes existing files.
+for fixture in duplicates numbers; do
+  case "$fixture" in
+    duplicates) printf '{"theme":"dark","theme":"light"}\n' >"$cs_fixture" ;;
+    numbers) printf '{"overflow":1e400,"precise":0.1234567890123456789,"tiny":1e-400,"integer":123456789012345678901234567890}\n' >"$cs_fixture" ;;
+  esac
+  cp "$cs_fixture" "$cs_file"
+  cs_install
+  cs_expect_hint
+  cmp -s "$cs_fixture" "$cs_file" || fail "existing $fixture settings remain byte-identical"
+  pass "existing $fixture settings stay byte-identical"
+done
 
 # Broken and cyclic links must remain links, even when no target can be opened.
-rm -f "$TMPROOT/claude-cs/dest/settings.json"
-ln -s settings-missing "$TMPROOT/claude-cs/dest/settings.json"
-CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-link.out" 2>&1 || fail "--target claude install with dangling settings link exits 0"
-[ -L "$TMPROOT/claude-cs/dest/settings.json" ] && [ "$(readlink "$TMPROOT/claude-cs/dest/settings.json")" = settings-missing ] && [ ! -e "$TMPROOT/claude-cs/dest/settings-missing" ] || fail "claude cost settings leave dangling link and missing target unchanged"
+rm -f "$cs_file"
+ln -s settings-missing "$cs_file"
+CLAUDE_CONFIG_DIR="$cs_dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-link.out" 2>&1 || fail "--target claude install with dangling settings link exits 0"
+[ -L "$cs_file" ] && [ "$(readlink "$cs_file")" = settings-missing ] && [ ! -e "$cs_dest/settings-missing" ] || fail "claude cost settings leave dangling link and missing target unchanged"
 grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs-link.out" || fail "claude cost settings warn about a dangling symlink"
 pass "claude cost settings leave dangling links unchanged"
-rm -f "$TMPROOT/claude-cs/dest/settings.json"
-ln -s settings-cycle "$TMPROOT/claude-cs/dest/settings.json"
-ln -s settings.json "$TMPROOT/claude-cs/dest/settings-cycle"
-CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-link.out" 2>&1 || fail "--target claude install with cyclic settings links exits 0"
-[ -L "$TMPROOT/claude-cs/dest/settings.json" ] && [ "$(readlink "$TMPROOT/claude-cs/dest/settings.json")" = settings-cycle ] && [ -L "$TMPROOT/claude-cs/dest/settings-cycle" ] && [ "$(readlink "$TMPROOT/claude-cs/dest/settings-cycle")" = settings.json ] || fail "claude cost settings leave cyclic links unchanged"
+rm -f "$cs_file"
+printf '{"theme":"dark"}\n' >"$cs_fixture"
+cp "$cs_fixture" "$cs_dest/other.json"
+ln -s missing/../other.json "$cs_file"
+cs_install
+[ -L "$cs_file" ] && [ "$(readlink "$cs_file")" = missing/../other.json ] && [ ! -e "$cs_dest/missing" ] && cmp -s "$cs_fixture" "$cs_dest/other.json" || fail "dangling dotdot link and unrelated file remain unchanged"
+grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs.out" || fail "install warns about dangling dotdot link"
+cs_verify
+grep -F '[WARN]' "$TMPROOT/claude-cs-verify.out" | grep -qF 'is not a regular file or is a broken/cyclic symlink' || fail "verify warns about dangling dotdot link"
+pass "claude cost settings never normalize dangling dotdot links"
+rm -f "$cs_file"
+ln -s settings-cycle "$cs_file"
+ln -s settings.json "$cs_dest/settings-cycle"
+CLAUDE_CONFIG_DIR="$cs_dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-link.out" 2>&1 || fail "--target claude install with cyclic settings links exits 0"
+[ -L "$cs_file" ] && [ "$(readlink "$cs_file")" = settings-cycle ] && [ -L "$cs_dest/settings-cycle" ] && [ "$(readlink "$cs_dest/settings-cycle")" = settings.json ] || fail "claude cost settings leave cyclic links unchanged"
 grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs-link.out" || fail "claude cost settings warn about a cyclic symlink"
 pass "claude cost settings leave cyclic links unchanged"
 
@@ -1333,13 +1395,13 @@ except subprocess.TimeoutExpired:
     sys.exit(124)
 PY
 }
-rm -f "$TMPROOT/claude-cs/dest/settings.json" "$TMPROOT/claude-cs/dest/settings-cycle"
-mkfifo "$TMPROOT/claude-cs/dest/settings.json"
-CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" claude_settings_run_bounded "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-fifo.out" 2>&1 || fail "--target claude install completes with a FIFO settings.json"
-[ -p "$TMPROOT/claude-cs/dest/settings.json" ] || fail "claude cost settings leave FIFO unchanged"
+rm -f "$cs_file" "$cs_dest/settings-cycle"
+mkfifo "$cs_file"
+CLAUDE_CONFIG_DIR="$cs_dest" claude_settings_run_bounded "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-fifo.out" 2>&1 || fail "--target claude install completes with a FIFO settings.json"
+[ -p "$cs_file" ] || fail "claude cost settings leave FIFO unchanged"
 grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs-fifo.out" || fail "claude cost settings warn about a FIFO"
 pass "claude cost settings skip FIFO during install"
-CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" claude_settings_run_bounded "$INSTALL" --verify --target claude >"$TMPROOT/claude-cs-fifo-verify.out" 2>&1 || fail "--verify --target claude completes with a FIFO settings.json"
+CLAUDE_CONFIG_DIR="$cs_dest" claude_settings_run_bounded "$INSTALL" --verify --target claude >"$TMPROOT/claude-cs-fifo-verify.out" 2>&1 || fail "--verify --target claude completes with a FIFO settings.json"
 grep -qF '[WARN]' "$TMPROOT/claude-cs-fifo-verify.out" && grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs-fifo-verify.out" || fail "--verify warns about a FIFO settings.json"
 pass "claude cost settings skip FIFO during verify"
 

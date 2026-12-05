@@ -59,7 +59,7 @@ Select the command matching your environment and available AI subscriptions:
 
 #### Step 3: Register instructions (OpenCode only)
 - **Codex, Antigravity, and Claude Code**: **Zero configuration needed!** The installer writes to standard host locations (`AGENTS.md`, `rules/`, `CLAUDE.md`) which are auto-loaded by these platforms.
-- **Claude Code prompt-cache TTL**: `--target claude` also merges `"promptCacheTtl": "5m"` into `settings.json` (other keys and a symlinked file are kept; `--verify` checks it). T3 Code starts every `claudeAgent` child as a top-level session, which on a subscription defaults to 1-hour cache writes at 2x the input price, although a child's turns are seconds apart. The setting also applies to interactive Claude Code sessions; set the key back by hand if you prefer 1 hour there, and `--verify` will warn.
+- **Claude Code prompt-cache TTL**: `--target claude` creates `settings.json` with `"promptCacheTtl": "5m"` only when absent. It never edits an existing file; if the key is not already set to `"5m"`, install and `--verify` print a one-line hint to set it by hand. T3 Code starts every `claudeAgent` child as a top-level session, which on a subscription defaults to 1-hour cache writes at 2x the input price, although a child's turns are seconds apart. The setting also applies to interactive Claude Code sessions; set the key back by hand if you prefer 1 hour there, and `--verify` will warn.
 - **OpenCode V2**: OpenCode requires registering instructions in `~/.config/opencode/opencode.json`:
   ```jsonc
   {
