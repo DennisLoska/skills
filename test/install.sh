@@ -1239,8 +1239,12 @@ pass "--target claude installs skills, Claude subagent frontmatter, the permissi
 # 64b. --target claude merges promptCacheTtl=5m into settings.json, keeping user keys and symlinks
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"promptCacheTtl":"5m"}, d' \
   "$TMPROOT/claude-dest/settings.json" || fail "claude target writes promptCacheTtl=5m"
+python3 -c 'import os,stat,sys; assert stat.S_IMODE(os.stat(sys.argv[1]).st_mode)==0o600' \
+  "$TMPROOT/claude-dest/settings.json" || fail "new Claude settings.json is private (0600)"
+pass "new Claude settings.json is private (0600)"
 mkdir -p "$TMPROOT/claude-cs/dotfiles"
 printf '{"theme":"dark","promptCacheTtl":"1h","env":{"FOO":"1"}}\n' >"$TMPROOT/claude-cs/dotfiles/settings.json"
+chmod 600 "$TMPROOT/claude-cs/dotfiles/settings.json"
 mkdir -p "$TMPROOT/claude-cs/dest"
 ln -s "$TMPROOT/claude-cs/dotfiles/settings.json" "$TMPROOT/claude-cs/dest/settings.json"
 rc=0
@@ -1249,6 +1253,9 @@ CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --target claude >"$TMPROO
 [ -L "$TMPROOT/claude-cs/dest/settings.json" ] || fail "claude cost settings keep a symlinked settings.json a symlink"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"theme":"dark","promptCacheTtl":"5m","env":{"FOO":"1"}}, d' \
   "$TMPROOT/claude-cs/dotfiles/settings.json" || fail "claude cost settings merge into the symlink target and keep user keys"
+python3 -c 'import os,stat,sys; assert stat.S_IMODE(os.stat(sys.argv[1]).st_mode)==0o600' \
+  "$TMPROOT/claude-cs/dotfiles/settings.json" || fail "claude cost settings preserve symlink target mode (0600)"
+pass "claude cost settings preserve symlink target mode (0600)"
 grep -qF 'claude settings: promptCacheTtl "1h" -> "5m"' "$TMPROOT/claude-cs.out" || fail "claude cost settings report the changed key"
 CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --verify --target claude >"$TMPROOT/claude-cs-verify.out" 2>&1 || true
 grep -qF '[OK] claude cost settings' "$TMPROOT/claude-cs-verify.out" || fail "--verify reports claude cost settings OK"
@@ -1260,6 +1267,25 @@ CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >
 [ "$(cat "$TMPROOT/claude-cs/dest/settings.json")" = "not json" ] || fail "claude cost settings leave an invalid settings.json unchanged"
 grep -qF 'is not a JSON object' "$TMPROOT/claude-cs-bad.out" || fail "claude cost settings warn about an invalid settings.json"
 pass "--target claude merges promptCacheTtl into settings.json safely"
+
+# Existing non-JSON content is never treated as an empty object or rewritten.
+for invalid in empty whitespace nan infinity minus-infinity; do
+  case "$invalid" in
+    empty) : >"$TMPROOT/claude-cs-invalid.json" ;;
+    whitespace) printf ' \t\n  \n' >"$TMPROOT/claude-cs-invalid.json" ;;
+    nan) printf '{"a": NaN}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
+    infinity) printf '{"a": Infinity}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
+    minus-infinity) printf '{"a": -Infinity}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
+  esac
+  cp "$TMPROOT/claude-cs-invalid.json" "$TMPROOT/claude-cs/dest/settings.json"
+  rc=0
+  CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-invalid.out" 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || { cat "$TMPROOT/claude-cs-invalid.out" >&2; fail "--target claude install with $invalid settings.json exits 0"; }
+  cmp -s "$TMPROOT/claude-cs-invalid.json" "$TMPROOT/claude-cs/dest/settings.json" || fail "claude cost settings leave $invalid settings.json byte-for-byte unchanged"
+  grep -qF 'is not a JSON object' "$TMPROOT/claude-cs-invalid.out" || fail "claude cost settings warn about $invalid settings.json"
+  [ -z "$(find "$TMPROOT/claude-cs/dest" -maxdepth 1 -name '.settings.*' -print)" ] || fail "claude cost settings leave no temporary file for $invalid settings.json"
+  pass "claude cost settings reject $invalid settings.json safely"
+done
 
 # 65. --target all installs all four targets and --force --prune works across targets
 rc=0

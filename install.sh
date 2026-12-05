@@ -1254,16 +1254,21 @@ CLAUDE_COST_SETTINGS='promptCacheTtl="5m"'
 claude_cost_settings() {
   command -v python3 >/dev/null 2>&1 || return 3
   python3 - "$1" "$2" <<'PY'
-import json, os, sys, tempfile
+import json, os, stat, sys, tempfile
 mode, path = sys.argv[1], sys.argv[2]
 want = {"promptCacheTtl": "5m"}
 real = os.path.realpath(path)
 data = {}
+file_mode = 0o600
+
+def reject_constant(value):
+    raise ValueError(f"Invalid JSON constant: {value}")
+
 if os.path.exists(real):
     try:
+        file_mode = stat.S_IMODE(os.stat(real).st_mode)
         with open(real) as fh:
-            text = fh.read()
-        data = json.loads(text) if text.strip() else {}
+            data = json.load(fh, parse_constant=reject_constant)
     except (OSError, ValueError):
         sys.exit(4)
     if not isinstance(data, dict):
@@ -1283,7 +1288,7 @@ fd, tmp = tempfile.mkstemp(prefix=".settings.", dir=directory)
 with os.fdopen(fd, "w") as fh:
     json.dump(data, fh, indent=2)
     fh.write("\n")
-os.chmod(tmp, 0o644)
+os.chmod(tmp, file_mode)
 os.replace(tmp, real)
 PY
 }
