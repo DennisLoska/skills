@@ -21,7 +21,7 @@ Autonomous end-to-end SDLC: task -> spec -> plan -> implementation -> verificati
 
 **Visibility:** The whole pipeline runs in the main session. Announce every phase transition. Stream every subagent result back into main as it returns.
 
-**Context hygiene:** Main orchestrates. Main never writes implementation code inline. Per-task and per-round work is dispatched to fresh subagents through the AGENTS.md Dispatch Adapter. Never delegate a whole phase or the whole pipeline to one subagent.
+**Context hygiene:** Main orchestrates. Main never writes implementation code inline. Per-task and per-round work is dispatched to fresh subagents through the AGENTS.md Dispatch Adapter, except that accepted council findings may continue the authoring implementation thread when eligible under council Fixer continuity. Per-task review fixes, CI fixes, reviewers and captain rulings always use fresh dispatches. Never delegate a whole phase or the whole pipeline to one subagent.
 
 **Model routing:** Skills never hardcode models. Role rows, optional `## Quota pools`, and optional `## Backup ladder` live in the active provider profile (`PROVIDERS.md`); the `HARNESS.md` (`AGENTS.md`) Routing Rules (quota pools & ledger `<dest>/state/quota-ledger.tsv`, failure classes, soft cap & reserve, same-model alternate, balanced seat fallback, single-provider review, context-scoped effort ceiling, backup ladder walk, and budget stop & resume) and Dispatch Adapter govern how a role becomes a running subagent. On a usage-limit or 429-style provider error (`exhausted`, written to the quota ledger), an `unreachable` rung, a failed `transient` retry, or a soft-cap reserved pool, stop at the operational terminal boundary; otherwise re-dispatch the same role on the next eligible rung (same-model alternate first, then its ladder, sibling implementation hand-off, and `## Backup ladder`), announce it (`backup: <role> -> <provider>/<model>` on backup rungs), or stop with `budget stop: <role>` when no eligible non-review rung remains; unavailable review roles record attempted/skipped members and proceed with green verification. Routing-file note: the installed copy of the harness rules is `HARNESS.md`; `<dest>/AGENTS.md` is the user's own file and is never overwritten.
 
@@ -234,7 +234,7 @@ Once the feature branch or worktree is active (Phase 1 step 1, or Phase 3 step 2
 
 - **Gated autonomy:** 3 gates only, everything between runs without stopping
 - **Artifact-based resume:** state artifact + spec + plan on disk are the truth for resume
-- **Context-clean:** implementation only via fresh per-task subagents
+- **Context-clean:** implementation only via fresh per-task subagents, except eligible author-thread continuations for accepted council findings under council Fixer continuity
 - **Visible:** every phase change and subagent result announced in main
 - **TDD always:** failing test before production code, per task
 - **Consensus over single gatekeeper:** council on distinct models, a captain who rules but cannot waive real bugs, honest degradation

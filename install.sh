@@ -1246,30 +1246,51 @@ verify_opencode_json() {
 # top-level session, which on a subscription defaults to 1-hour prompt-cache
 # writes (2x input price) although child turns are seconds apart.
 CLAUDE_COST_SETTINGS='promptCacheTtl="5m"'
+# HARNESS_PYTHON overrides python3 (e.g. use a real interpreter instead of a shim).
 
 # claude_cost_settings MODE FILE: MODE apply merges the keys (following a
 # symlinked settings.json to its real file); MODE check exits 0 only when all
-# keys are already set. Needs python3; exits 3 when it is unavailable and 4
-# when the existing file is not a JSON object.
+# keys are already set. Needs python3; exits 3 when unavailable, 4 when the
+# existing file is not a losslessly mergeable JSON object, and 5 when the
+# existing path is not a regular file or is a broken/cyclic symlink.
 claude_cost_settings() {
-  command -v python3 >/dev/null 2>&1 || return 3
-  python3 - "$1" "$2" <<'PY'
-import json, os, stat, sys, tempfile
+  local python_bin="${HARNESS_PYTHON:-python3}"
+  command -v -- "$python_bin" >/dev/null 2>&1 || return 3
+  "$python_bin" - "$1" "$2" <<'PY'
+import decimal, json, math, os, stat, sys, tempfile
 mode, path = sys.argv[1], sys.argv[2]
 want = {"promptCacheTtl": "5m"}
-real = os.path.realpath(path)
+try:
+    real = os.path.realpath(path)
+except OSError:
+    sys.exit(5)
 data = {}
 file_mode = 0o600
 
 def reject_constant(value):
     raise ValueError(f"Invalid JSON constant: {value}")
 
-if os.path.exists(real):
+def lossless_float(literal):
+    value = float(literal)
+    if not math.isfinite(value) or decimal.Decimal(literal) != decimal.Decimal(repr(value)):
+        raise ValueError(f"Lossy JSON number: {literal}")
+    return value
+
+try:
+    target_stat = os.stat(real)
+except FileNotFoundError:
+    if os.path.islink(path):
+        sys.exit(5)
+except OSError:
+    sys.exit(5)
+else:
+    if not stat.S_ISREG(target_stat.st_mode):
+        sys.exit(5)
     try:
-        file_mode = stat.S_IMODE(os.stat(real).st_mode)
+        file_mode = stat.S_IMODE(target_stat.st_mode)
         with open(real) as fh:
-            data = json.load(fh, parse_constant=reject_constant)
-    except (OSError, ValueError):
+            data = json.load(fh, parse_constant=reject_constant, parse_float=lossless_float)
+    except (OSError, ValueError, decimal.DecimalException):
         sys.exit(4)
     if not isinstance(data, dict):
         sys.exit(4)
@@ -1663,8 +1684,9 @@ verify_target() {
       claude_cost_settings check "$DEST/settings.json" || cs_rc=$?
       case "$cs_rc" in
         0) printf '  [OK] claude cost settings: %s\n' "$CLAUDE_COST_SETTINGS" ;;
-        3) printf '  [WARN] python3 not found; cannot check %s/settings.json for %s\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+        3) printf '  [WARN] %s not found; cannot check %s/settings.json for %s\n' "${HARNESS_PYTHON:-python3}" "$DEST" "$CLAUDE_COST_SETTINGS" ;;
         4) printf '  [WARN] %s/settings.json is not a JSON object; set %s by hand\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+        5) printf '  [WARN] %s/settings.json is not a regular file or is a broken/cyclic symlink; set %s by hand\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
         *) printf '  [WARN] claude cost settings missing in %s/settings.json (%s); re-run install.sh --target claude\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
       esac
       ;;
@@ -2664,8 +2686,9 @@ if [ "$TARGET_HOST" = "claude" ]; then
   claude_cost_settings apply "$DEST/settings.json" || cs_rc=$?
   case "$cs_rc" in
     0) ;;
-    3) printf 'warning: python3 not found; set %s in %s/settings.json by hand\n' "$CLAUDE_COST_SETTINGS" "$DEST" >&2 ;;
+    3) printf 'warning: %s not found; set %s in %s/settings.json by hand\n' "${HARNESS_PYTHON:-python3}" "$CLAUDE_COST_SETTINGS" "$DEST" >&2 ;;
     4) printf 'warning: %s/settings.json is not a JSON object; left unchanged (set %s by hand)\n' "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
+    5) printf 'warning: %s/settings.json is not a regular file or is a broken/cyclic symlink; left unchanged (set %s by hand)\n' "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
     *) printf 'warning: could not update %s/settings.json (set %s by hand)\n' "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
   esac
 fi

@@ -5,6 +5,13 @@ set -euo pipefail
 export LC_ALL=C
 unset OPENCODE_CONFIG CODEX_HOME ANTIGRAVITY_CONFIG CLAUDE_CONFIG_DIR T3_USERDATA_DIR
 
+# Pin the real interpreter before tests replace HOME (which can break shims).
+if ! HARNESS_PYTHON="$(python3 -c 'import sys; print(sys.executable)')" || [ ! -x "$HARNESS_PYTHON" ]; then
+  printf 'FAIL: could not resolve the real python3 interpreter\n' >&2
+  exit 1
+fi
+export HARNESS_PYTHON
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INSTALL="$ROOT/install.sh"
 TMPROOT="${TMPDIR:-/tmp}/harness-install-test.$$"
@@ -1268,14 +1275,17 @@ CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >
 grep -qF 'is not a JSON object' "$TMPROOT/claude-cs-bad.out" || fail "claude cost settings warn about an invalid settings.json"
 pass "--target claude merges promptCacheTtl into settings.json safely"
 
-# Existing non-JSON content is never treated as an empty object or rewritten.
-for invalid in empty whitespace nan infinity minus-infinity; do
+# Existing non-JSON or lossy numeric content is never rewritten.
+for invalid in empty whitespace nan infinity minus-infinity overflow precision underflow; do
   case "$invalid" in
     empty) : >"$TMPROOT/claude-cs-invalid.json" ;;
     whitespace) printf ' \t\n  \n' >"$TMPROOT/claude-cs-invalid.json" ;;
     nan) printf '{"a": NaN}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
     infinity) printf '{"a": Infinity}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
     minus-infinity) printf '{"a": -Infinity}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
+    overflow) printf '{"limit":1e400}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
+    precision) printf '{"limit":0.1234567890123456789}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
+    underflow) printf '{"limit":1e-400}\n' >"$TMPROOT/claude-cs-invalid.json" ;;
   esac
   cp "$TMPROOT/claude-cs-invalid.json" "$TMPROOT/claude-cs/dest/settings.json"
   rc=0
@@ -1286,6 +1296,59 @@ for invalid in empty whitespace nan infinity minus-infinity; do
   [ -z "$(find "$TMPROOT/claude-cs/dest" -maxdepth 1 -name '.settings.*' -print)" ] || fail "claude cost settings leave no temporary file for $invalid settings.json"
   pass "claude cost settings reject $invalid settings.json safely"
 done
+
+# Round-trippable decimal and integer values must still permit a merge.
+printf '{"decimal":0.125,"integer":123456789012345678901234567890}\n' >"$TMPROOT/claude-cs/dest/settings.json"
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-numbers.out" 2>&1 || fail "--target claude merges settings with lossless numbers"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))=={"decimal":0.125,"integer":123456789012345678901234567890,"promptCacheTtl":"5m"}' \
+  "$TMPROOT/claude-cs/dest/settings.json" || fail "claude cost settings retain round-trippable decimals and exact integers"
+pass "claude cost settings retain round-trippable decimals and exact integers"
+
+# Broken and cyclic links must remain links, even when no target can be opened.
+rm -f "$TMPROOT/claude-cs/dest/settings.json"
+ln -s settings-missing "$TMPROOT/claude-cs/dest/settings.json"
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-link.out" 2>&1 || fail "--target claude install with dangling settings link exits 0"
+[ -L "$TMPROOT/claude-cs/dest/settings.json" ] && [ "$(readlink "$TMPROOT/claude-cs/dest/settings.json")" = settings-missing ] && [ ! -e "$TMPROOT/claude-cs/dest/settings-missing" ] || fail "claude cost settings leave dangling link and missing target unchanged"
+grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs-link.out" || fail "claude cost settings warn about a dangling symlink"
+pass "claude cost settings leave dangling links unchanged"
+rm -f "$TMPROOT/claude-cs/dest/settings.json"
+ln -s settings-cycle "$TMPROOT/claude-cs/dest/settings.json"
+ln -s settings.json "$TMPROOT/claude-cs/dest/settings-cycle"
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-link.out" 2>&1 || fail "--target claude install with cyclic settings links exits 0"
+[ -L "$TMPROOT/claude-cs/dest/settings.json" ] && [ "$(readlink "$TMPROOT/claude-cs/dest/settings.json")" = settings-cycle ] && [ -L "$TMPROOT/claude-cs/dest/settings-cycle" ] && [ "$(readlink "$TMPROOT/claude-cs/dest/settings-cycle")" = settings.json ] || fail "claude cost settings leave cyclic links unchanged"
+grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs-link.out" || fail "claude cost settings warn about a cyclic symlink"
+pass "claude cost settings leave cyclic links unchanged"
+
+# A FIFO with no writer must never be opened. Bound both commands and kill the
+# entire subprocess group on timeout (portable without GNU timeout).
+claude_settings_run_bounded() {
+  python3 - "$@" <<'PY'
+import os, signal, subprocess, sys
+p = subprocess.Popen(sys.argv[1:], start_new_session=True)
+try:
+    sys.exit(p.wait(timeout=30))
+except subprocess.TimeoutExpired:
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    sys.exit(124)
+PY
+}
+rm -f "$TMPROOT/claude-cs/dest/settings.json" "$TMPROOT/claude-cs/dest/settings-cycle"
+mkfifo "$TMPROOT/claude-cs/dest/settings.json"
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" claude_settings_run_bounded "$INSTALL" --force --target claude >"$TMPROOT/claude-cs-fifo.out" 2>&1 || fail "--target claude install completes with a FIFO settings.json"
+[ -p "$TMPROOT/claude-cs/dest/settings.json" ] || fail "claude cost settings leave FIFO unchanged"
+grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs-fifo.out" || fail "claude cost settings warn about a FIFO"
+pass "claude cost settings skip FIFO during install"
+CLAUDE_CONFIG_DIR="$TMPROOT/claude-cs/dest" claude_settings_run_bounded "$INSTALL" --verify --target claude >"$TMPROOT/claude-cs-fifo-verify.out" 2>&1 || fail "--verify --target claude completes with a FIFO settings.json"
+grep -qF '[WARN]' "$TMPROOT/claude-cs-fifo-verify.out" && grep -qF 'is not a regular file or is a broken/cyclic symlink' "$TMPROOT/claude-cs-fifo-verify.out" || fail "--verify warns about a FIFO settings.json"
+pass "claude cost settings skip FIFO during verify"
+
+# An unavailable interpreter is optional for Claude installs.
+rc=0
+HOME="$TMPROOT/claude-no-python-home" HARNESS_PYTHON="$TMPROOT/missing-python" \
+  "$INSTALL" --target claude >"$TMPROOT/claude-no-python.out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] && grep -qF "$TMPROOT/missing-python not found" "$TMPROOT/claude-no-python.out" || fail "--target claude warns and exits 0 with missing HARNESS_PYTHON"
+pass "--target claude warns and exits 0 with missing HARNESS_PYTHON"
 
 # 65. --target all installs all four targets and --force --prune works across targets
 rc=0
