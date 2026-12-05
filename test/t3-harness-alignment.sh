@@ -251,6 +251,23 @@ require(phase7.count("Do not remove state when merely awaiting a watcher wakeup"
 for name, loop in (("T3", t3loop), ("non-T3", standalone)):
     contains(loop, ("Shared finding and flake handling",), f"{name} shared CI handling")
 
+contains(agents, ("BLOCKED_EXTERNAL", "make-ci-green", "land"), "canonical external CI gate")
+contains(ci, (
+    "ci_verdict: BLOCKED_EXTERNAL head=<sha>",
+    "billing",
+    "spending limit",
+    "before the job started",
+    "every blocked job",
+    "exact final HEAD",
+    "no unknown or incomplete checks",
+    "never mark remote CI green",
+    "no required-check or branch-protection override",
+), "evidence-backed external CI policy")
+contains(phase65, ("BLOCKED_EXTERNAL", "same-head"), "oneshot external CI handoff")
+contains(phase7, ("BLOCKED_EXTERNAL", "normal expected-head merge"), "oneshot external CI landing")
+contains(land, ("BLOCKED_EXTERNAL", "make-ci-green", "normal expected-head merge",
+                "no required-check or branch-protection override"), "land external CI gate")
+
 print("T3 PR linking and watcher contracts passed")
 print("T3 delegation and state contracts passed")
 PY
