@@ -1241,6 +1241,65 @@ verify_opencode_json() {
   ' </dev/null
 }
 
+# Claude Code cost settings suggested by the harness: T3 Code starts every
+# claudeAgent child as a top-level session, which on a subscription defaults
+# to 1-hour prompt-cache writes (2x input price) although child turns are
+# seconds apart. Create settings.json only if absent; never edit an existing file.
+CLAUDE_COST_SETTINGS='promptCacheTtl="5m"'
+# HARNESS_PYTHON overrides python3 (e.g. use a real interpreter instead of a shim).
+
+# claude_cost_settings MODE FILE: apply creates an absent file exclusively;
+# both modes inspect an existing path read-only. Exit codes: 0 correct/created,
+# 1 absent (check), 2 creation failed, 3 interpreter unavailable, 4 unreadable
+# or invalid JSON object, 5 non-regular or inaccessible path (including
+# broken/cyclic symlinks), 6 existing object lacks the wanted settings.
+claude_cost_settings() {
+  local python_bin="${HARNESS_PYTHON:-python3}"
+  command -v -- "$python_bin" >/dev/null 2>&1 || return 3
+  "$python_bin" - "$1" "$2" <<'PY'
+import json, os, stat, sys
+mode, path = sys.argv[1], sys.argv[2]
+want = {"promptCacheTtl": "5m"}
+
+if not os.path.lexists(path):
+    if mode == "check":
+        sys.exit(1)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        pass  # Another process created the path; inspect it read-only.
+    except OSError:
+        sys.exit(2)
+    else:
+        try:
+            with os.fdopen(fd, "w") as fh:
+                json.dump(want, fh)
+                fh.write("\n")
+        except OSError:
+            sys.exit(2)
+        print(f'claude settings: created {path} with promptCacheTtl "5m"')
+        sys.exit(0)
+
+def reject_constant(value):
+    raise ValueError(f"Invalid JSON constant: {value}")
+
+try:
+    target_stat = os.stat(path)
+except OSError:
+    sys.exit(5)
+if not stat.S_ISREG(target_stat.st_mode):
+    sys.exit(5)
+try:
+    with open(path) as fh:
+        data = json.load(fh, parse_constant=reject_constant)
+except (OSError, ValueError):
+    sys.exit(4)
+if not isinstance(data, dict):
+    sys.exit(4)
+sys.exit(0 if all(data.get(k) == v for k, v in want.items()) else 6)
+PY
+}
+
 verify_combined_instructions() {
   local doc="$1"
   grep -qF '# Cybernetic SDLC Harness' "$doc" &&
@@ -1607,6 +1666,17 @@ verify_target() {
       else
         printf '  [OK] instruction wiring: CLAUDE.md\n'
       fi
+      cs_rc=0
+      claude_cost_settings check "$DEST/settings.json" || cs_rc=$?
+      case "$cs_rc" in
+        0) printf '  [OK] claude cost settings: %s\n' "$CLAUDE_COST_SETTINGS" ;;
+        3) printf '  [WARN] %s not found; cannot check %s/settings.json for %s\n' "${HARNESS_PYTHON:-python3}" "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+        4) printf '  [WARN] %s/settings.json is not a JSON object; set %s by hand\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+        5) printf '  [WARN] %s/settings.json is not a regular file or is a broken/cyclic symlink; set %s by hand\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+        6) printf '  [WARN] %s/settings.json exists without promptCacheTtl "5m"; add it by hand\n' "$DEST" ;;
+        1) printf '  [WARN] claude cost settings missing in %s/settings.json (%s); re-run install.sh --target claude\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+        *) printf '  [WARN] could not check %s/settings.json; set %s by hand\n' "$DEST" "$CLAUDE_COST_SETTINGS" ;;
+      esac
       ;;
   esac
   if [ ! -d "$DEST/state" ]; then
@@ -2598,6 +2668,19 @@ for i in "${!rels[@]}"; do
   cp -p "${srcs[$i]}" "$target"
   installed=$((installed + 1))
 done
+
+if [ "$TARGET_HOST" = "claude" ]; then
+  cs_rc=0
+  claude_cost_settings apply "$DEST/settings.json" || cs_rc=$?
+  case "$cs_rc" in
+    0) ;;
+    3) printf 'warning: %s not found; %s/settings.json left unchanged (set %s by hand)\n' "${HARNESS_PYTHON:-python3}" "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
+    4) printf 'warning: %s/settings.json is not a JSON object; left unchanged (set %s by hand)\n' "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
+    5) printf 'warning: %s/settings.json is not a regular file or is a broken/cyclic symlink; left unchanged (set %s by hand)\n' "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
+    6) printf 'warning: %s/settings.json exists and was left unchanged; add "promptCacheTtl": "5m" by hand to cut Claude child-session cache cost\n' "$DEST" >&2 ;;
+    *) printf 'warning: could not create %s/settings.json (set %s by hand)\n' "$DEST" "$CLAUDE_COST_SETTINGS" >&2 ;;
+  esac
+fi
 
 if harness_sha="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null)"; then
   :

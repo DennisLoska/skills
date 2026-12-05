@@ -62,9 +62,11 @@ contains(path1, (
 ), "Path 1")
 require(re.search(r"Never pass[^.]*modelSelection[^.]*top-level `provider`[^.]*`cwd`",
                   path1), "Path 1 must prohibit invented envelope keys")
-require("Never use `t3_thread_send`, `create_threads`, `t3_thread_launch`, "
-        "or `t3_thread_interrupt` on `childThreadId`" in path1,
-        "Path 1 must prohibit child-thread control")
+require("Never use `create_threads`, `t3_thread_launch`, or `t3_thread_interrupt` "
+        "on `childThreadId`; `t3_thread_send` only for council Fixer continuity" in path1,
+        "Path 1 must prohibit child-thread control except fixer continuity")
+require("first of a same-model fan-out (`timeoutMs: 20000`" in path1,
+        "Path 1 must stagger same-model fan-out for prompt-cache reuse")
 require("No scoped-file edits while shared-checkout reviewers run" in path1,
         "Path 1 must freeze shared review scope")
 
