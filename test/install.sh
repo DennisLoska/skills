@@ -3598,8 +3598,16 @@ runtime_require "$runtime_verify" \
   "background tasks and servers covered"
 
 runtime_require "$runtime_verify" \
+  'Stop run-owned background tasks, file watchers, and temporary dev/test servers' \
+  "background task and server teardown enforced"
+
+runtime_require "$runtime_verify" \
   'Prefer non-daemon or one-shot build invocations' \
   "non-daemon build preference"
+
+runtime_require "$runtime_verify" \
+  'execute its scoped project-native stop/shutdown command and verify shutdown' \
+  "build daemon teardown enforced"
 
 runtime_require "$runtime_verify" \
   'Never stop an unrelated or shared daemon serving another active run.' \
@@ -3608,6 +3616,18 @@ runtime_require "$runtime_verify" \
 runtime_require "$runtime_verify" \
   '**Virtual devices, device sessions & browser preview tabs**' \
   "virtual devices and interactive sessions covered"
+
+runtime_require "$runtime_verify" \
+  'Release run-owned virtual-device/emulator/simulator leases via repo-declared release/cleanup hooks' \
+  "virtual-device lease release enforced"
+
+runtime_require "$runtime_verify" \
+  'Close device sessions' \
+  "device session closure enforced"
+
+runtime_require "$runtime_verify" \
+  'browser preview tabs' \
+  "browser preview tab closure enforced"
 
 runtime_require "$runtime_verify" \
   'Leave physical devices, unrelated sessions, and pre-existing tabs untouched.' \
@@ -3800,6 +3820,14 @@ runtime_require "$runtime_errors" \
   "active resource-producing children cancelled when appropriate"
 
 runtime_require "$runtime_errors" \
+  'persist resource handles as they acquire them so cancellation does not lose resource identities' \
+  "delegated seats persist handles before cancellation"
+
+runtime_require "$runtime_errors" \
+  'missing post-cancellation cleanup or handle evidence as a cleanup blocker (`Runtime cleanup: BLOCKED -`)' \
+  "missing cancellation evidence blocks cleanup"
+
+runtime_require "$runtime_errors" \
   'Preserve resumable state and emit the `Runtime cleanup:` line.' \
   "stop preserves state and reports cleanup"
 
@@ -3903,6 +3931,10 @@ runtime_agent_contract() {
   runtime_require "$1" \
     'before acquiring runtime resources' \
     "$2 establishes ownership before acquisition"
+
+  runtime_require "$1" \
+    'persist resource handles as they are acquired so cancellation or failure does not lose resource identities' \
+    "$2 persists resource handles on acquisition"
 
   runtime_require "$1" \
     'Prefer non-daemon or one-shot builds in non-interactive runs' \

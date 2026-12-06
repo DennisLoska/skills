@@ -214,7 +214,7 @@ Once the feature branch or worktree is active (Phase 1 step 1, or Phase 3 step 2
 
 ## Error Handling
 
-Every actual stop or abort returning control to the user (round-3 FAIL, unfixable debug stop, budget stop, user interrupt, or unrecoverable error) must execute `verify`'s final cleanup gate. Cancel active resource-producing delegated children first via `task_cancel` where appropriate, respecting task ownership and the host's cancellation mechanism; reconcile their resource records and verify remaining resources independently. Preserve resumable state and emit the `Runtime cleanup:` line. If cleanup cannot be verified, report the separate cleanup blocker without broadening teardown or marking the run complete. Authorized asynchronous wakeup waits are not stops.
+Every actual stop or abort returning control to the user (round-3 FAIL, unfixable debug stop, budget stop, user interrupt, or unrecoverable error) must execute `verify`'s final cleanup gate. Delegated seats must persist resource handles as they acquire them so cancellation does not lose resource identities. Cancel active resource-producing delegated children first via `task_cancel` where appropriate, respecting task ownership and the host's cancellation mechanism; reconcile their resource records and verify remaining resources independently, treating missing post-cancellation cleanup or handle evidence as a cleanup blocker (`Runtime cleanup: BLOCKED -`). Preserve resumable state and emit the `Runtime cleanup:` line. If cleanup cannot be verified, report the separate cleanup blocker without broadening teardown or marking the run complete. Authorized asynchronous wakeup waits are not stops.
 
 | Symptom | Route | Action |
 | --- | --- | --- |
