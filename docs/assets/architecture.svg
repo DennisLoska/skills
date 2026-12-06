@@ -1,191 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="800" viewBox="0 0 1520 800" role="img" aria-label="Three-layer cybernetic routing architecture: harness roles, provider profile slots, provider instances, wired by a dispatch adapter with four closed feedback loops">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" aria-labelledby="title desc">
+  <title id="title">Cybernetic SDLC Harness workflow</title>
+  <desc id="desc">Oneshot plans the change, delegates implementation, runs checks, and releases verification resources. CI and council review follow. Accepted findings return to implementation. On finish or abort, the harness checks runtime cleanup before handoff.</desc>
   <defs>
-    <linearGradient id="bgwash" x1="0" y1="0" x2="1520" y2="800" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0B1220"/>
-      <stop offset="0.5" stop-color="#0C1524"/>
-      <stop offset="1" stop-color="#0A101C"/>
-    </linearGradient>
-    <linearGradient id="edge1" x1="0" y1="70" x2="1320" y2="280" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2DD4BF" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#6366F1" stop-opacity="0.35"/>
-    </linearGradient>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#25364a"/>
     </marker>
-    <marker id="arrowLoop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#38BDF8"/>
+    <marker id="loop-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#a34716"/>
     </marker>
     <style>
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
-      .title { font-size: 15px; font-weight: 700; fill: #E2E8F0; }
-      .sub { font-size: 12px; fill: #94A3B8; }
-      .chip { font-size: 12px; fill: #E2E8F0; }
-      .seat { font-size: 10.5px; fill: #CBD5E1; }
-      .col { font-size: 10px; font-weight: 700; letter-spacing: 0.09em; fill: #64748B; }
-      .cell { font-size: 11.5px; fill: #E2E8F0; }
-      .cellMuted { font-size: 11.5px; fill: #94A3B8; }
-      .pname { font-size: 14px; font-weight: 700; fill: #E2E8F0; }
-      .pmeta { font-size: 10.5px; fill: #94A3B8; }
-      .pmodels { font-size: 10.5px; fill: #CBD5E1; }
-      .foot { font-size: 11.5px; fill: #94A3B8; }
+      text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; fill: #142337; }
+      .label { font-size: 17px; font-weight: 650; text-anchor: middle; }
+      .small { font-size: 14px; font-weight: 550; text-anchor: middle; }
+      .box { fill: #f5f8fb; stroke: #25364a; stroke-width: 2; rx: 10; }
+      .gate { fill: #e8f2f5; stroke: #1d5c70; stroke-width: 2; rx: 10; }
+      .human { fill: #fff4dc; stroke: #80530c; stroke-width: 2; rx: 10; }
+      .line { fill: none; stroke: #25364a; stroke-width: 2.5; marker-end: url(#arrow); }
+      .loop { fill: none; stroke: #a34716; stroke-width: 2.5; marker-end: url(#loop-arrow); }
     </style>
   </defs>
+  <rect width="960" height="500" fill="#ffffff"/>
+  <text x="48" y="52" font-size="13" font-weight="700" letter-spacing="1.5" fill="#526579">CYBERNETIC SDLC HARNESS</text>
+  <text x="48" y="82" font-size="25" font-weight="700">From request to reviewed change</text>
 
-  <rect width="1520" height="800" rx="22" fill="url(#bgwash)"/>
-  <rect x="0.75" y="0.75" width="1518.5" height="798.5" rx="21.25" fill="none" stroke="#1C2637" stroke-width="1.5"/>
+  <rect class="box" x="48" y="145" width="150" height="76"/>
+  <text class="label" x="123" y="177">Request</text>
+  <text class="small" x="123" y="200">spec + plan</text>
 
-  <!-- ============ LAYER 1: HARNESS ============ -->
-  <rect x="60" y="70" width="1260" height="210" rx="16" fill="#111C2E" stroke="url(#edge1)" stroke-width="1.5"/>
-  <text class="sans title" x="84" y="102">1 · HARNESS</text>
-  <text class="sans sub" x="196" y="102">provider-neutral · AGENTS.md + skills/ + agents/ · no model IDs anywhere</text>
+  <rect class="box" x="244" y="145" width="166" height="76"/>
+  <text class="label" x="327" y="177">Delegated work</text>
+  <text class="small" x="327" y="200">test → implement</text>
 
-  <g>
-    <rect x="84" y="118" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="180" y="139" text-anchor="middle">oneshot</text>
-    <rect x="288" y="118" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="384" y="139" text-anchor="middle">shape</text>
-    <rect x="492" y="118" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="588" y="139" text-anchor="middle">plan</text>
-    <rect x="696" y="118" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="792" y="139" text-anchor="middle">dispatch</text>
-    <rect x="900" y="118" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="996" y="139" text-anchor="middle">tdd</text>
-    <rect x="1104" y="118" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="1200" y="139" text-anchor="middle">debug</text>
+  <rect class="box" x="456" y="145" width="150" height="76"/>
+  <text class="label" x="531" y="177">Verify</text>
+  <text class="small" x="531" y="200">checks + cleanup</text>
 
-    <rect x="84" y="156" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="180" y="177" text-anchor="middle">verify</text>
-    <rect x="288" y="156" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="384" y="177" text-anchor="middle">council</text>
-    <rect x="492" y="156" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="588" y="177" text-anchor="middle">make-ci-green</text>
-    <rect x="696" y="156" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="792" y="177" text-anchor="middle">land</text>
-    <rect x="900" y="156" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="996" y="177" text-anchor="middle">domain-modeling</text>
-    <rect x="1104" y="156" width="192" height="32" rx="8" fill="#16233A" stroke="#2A3B57"/>
-    <text class="sans chip" x="1200" y="177" text-anchor="middle">codebase-design</text>
-  </g>
+  <rect class="box" x="652" y="145" width="130" height="76"/>
+  <text class="label" x="717" y="177">Pull request</text>
+  <text class="small" x="717" y="200">CI + bot feedback</text>
 
-  <text class="sans sub" x="84" y="218">9 dispatched roles (8 role-contract seats + task-reviewer) · reviewer-a ★ is the review captain · seats run on distinct models</text>
+  <rect class="gate" x="820" y="145" width="112" height="76"/>
+  <text class="label" x="876" y="177">Council</text>
+  <text class="small" x="876" y="200">fresh review</text>
 
-  <g>
-    <rect x="84" y="228" width="114" height="28" rx="7" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="mono seat" x="141" y="246" text-anchor="middle">scout</text>
-    <rect x="206" y="228" width="114" height="28" rx="7" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="mono seat" x="263" y="246" text-anchor="middle">tester</text>
-    <rect x="328" y="228" width="114" height="28" rx="7" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="mono seat" x="385" y="246" text-anchor="middle">implementer</text>
-    <rect x="450" y="228" width="114" height="28" rx="7" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="mono seat" x="507" y="246" text-anchor="middle">impl-deep</text>
-    <rect x="572" y="228" width="114" height="28" rx="7" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="mono seat" x="629" y="246" text-anchor="middle">patch</text>
-    <rect x="694" y="228" width="114" height="28" rx="7" fill="#142838" stroke="#25556E"/>
-    <text class="mono seat" x="751" y="246" text-anchor="middle">task-rev</text>
-    <rect x="816" y="228" width="114" height="28" rx="7" fill="#1A1B38" stroke="#3B3C6B"/>
-    <text class="mono seat" x="873" y="246" text-anchor="middle">reviewer-a ★</text>
-    <rect x="938" y="228" width="114" height="28" rx="7" fill="#1A1B38" stroke="#3B3C6B"/>
-    <text class="mono seat" x="995" y="246" text-anchor="middle">reviewer-b</text>
-    <rect x="1060" y="228" width="114" height="28" rx="7" fill="#1A1B38" stroke="#3B3C6B"/>
-    <text class="mono seat" x="1117" y="246" text-anchor="middle">reviewer-c</text>
-    <rect x="1182" y="228" width="114" height="28" rx="7" fill="#2A2210" stroke="#7A5C1E"/>
-    <text class="mono seat" x="1239" y="246" text-anchor="middle">captain ruling</text>
-  </g>
+  <path class="line" d="M198 183 H238"/>
+  <path class="line" d="M410 183 H450"/>
+  <path class="line" d="M606 183 H646"/>
+  <path class="line" d="M782 183 H814"/>
 
-  <!-- dispatch arrow -->
-  <line x1="690" y1="284" x2="690" y2="314" stroke="#94A3B8" stroke-width="1.75" marker-end="url(#arrow)"/>
-  <text class="sans sub" x="706" y="305">dispatch adapter resolves the role's rung, in ladder order</text>
+  <path class="loop" d="M876 221 V315 H327 V227"/>
+  <text class="small" x="602" y="304">Fix accepted findings and recheck the new commit</text>
 
-  <!-- ============ LAYER 2: PROFILE ============ -->
-  <rect x="60" y="322" width="1260" height="208" rx="16" fill="#111C2E" stroke="#2A3B57" stroke-width="1.5"/>
-  <text class="sans title" x="84" y="352">2 · QUAD PROFILE TARGET</text>
-  <text class="sans sub" x="266" y="352">PROVIDERS.md · primary → fallback → last-resort per role · validated before install writes</text>
+  <path class="line" d="M896 221 V389 H842"/>
+  <rect class="human" x="600" y="350" width="236" height="78"/>
+  <text class="label" x="718" y="383">Decide whether to merge</text>
+  <text class="small" x="718" y="407">reviewed head matches PR head</text>
 
-  <text class="sans col" x="84" y="378">ROLE</text>
-  <text class="sans col" x="224" y="378">PRIMARY</text>
-  <text class="sans col" x="600" y="378">FALLBACK</text>
-  <text class="sans col" x="960" y="378">LAST RESORT</text>
-  <line x1="84" y1="386" x2="1296" y2="386" stroke="#243450" stroke-width="1"/>
-
-  <g class="mono">
-    <text class="cell" x="84" y="406">implementer</text>
-    <text class="cell" x="224" y="406">antigravity / gemini-4-neon · high</text>
-    <text class="cellMuted" x="600" y="406">claudeAgent / claude-opus-5-5 · high</text>
-    <text class="cellMuted" x="960" y="406">codex / gpt-6.2-sol · high</text>
-
-    <text class="cell" x="84" y="426">impl-deep</text>
-    <text class="cell" x="224" y="426">claudeAgent / claude-fable-5-2 · high</text>
-    <text class="cellMuted" x="600" y="426">codex / gpt-6.2-sol · high</text>
-    <text class="cellMuted" x="960" y="426">antigravity / gemini-4-neon · high</text>
-
-    <text class="cell" x="84" y="446">tester</text>
-    <text class="cell" x="224" y="446">opencode / deepseek-v4.1-flash · high</text>
-    <text class="cellMuted" x="600" y="446">codex / gpt-6-luna · medium</text>
-    <text class="cellMuted" x="960" y="446">antigravity / gemini-4-hydrogen · medium</text>
-
-    <text class="cell" x="84" y="466">reviewer-a ★</text>
-    <text class="cell" x="224" y="466">claudeAgent / claude-opus-5-5 · xhigh</text>
-    <text class="cellMuted" x="600" y="466">codex / gpt-6.2-sol · xhigh</text>
-    <text class="cellMuted" x="960" y="466">antigravity / gemini-4-neon · xhigh</text>
-
-    <text class="cell" x="84" y="486">reviewer-c</text>
-    <text class="cell" x="224" y="486">antigravity / gemini-4-neon · xhigh</text>
-    <text class="cellMuted" x="600" y="486">claudeAgent / claude-opus-5-5 · xhigh</text>
-    <text class="cellMuted" x="960" y="486">codex / gpt-6.2-sol · xhigh</text>
-  </g>
-
-  <g>
-    <rect x="84" y="496" width="120" height="24" rx="6" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="mono sub" x="144" y="512" text-anchor="middle">## Quota pools</text>
-    <rect x="214" y="496" width="130" height="24" rx="6" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="mono sub" x="279" y="512" text-anchor="middle">## Backup ladder</text>
-    <rect x="354" y="496" width="180" height="24" rx="6" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="mono sub" x="444" y="512" text-anchor="middle">state/quota-ledger.tsv</text>
-  </g>
-  <text class="sans sub" x="550" y="512">shared buckets + soft caps · terminal operations · review backups · single-provider review · ledger</text>
-
-  <!-- delegate arrow -->
-  <line x1="690" y1="532" x2="690" y2="556" stroke="#94A3B8" stroke-width="1.75" marker-end="url(#arrow)"/>
-  <text class="sans sub" x="706" y="548">native pin on OpenCode, or T3 Code delegate_task(provider, model, effort)</text>
-
-  <!-- ============ LAYER 3: PROVIDER INSTANCES ============ -->
-  <rect x="60" y="558" width="1260" height="178" rx="16" fill="#111C2E" stroke="#2A3B57" stroke-width="1.5"/>
-  <text class="sans title" x="84" y="590">3 · PROVIDER INSTANCES</text>
-  <text class="sans sub" x="306" y="590">council: Opus (A ★) / Sol (B) / Neon (C) xhigh; other work ≤ high</text>
-
-  <g>
-    <rect x="84" y="604" width="290" height="100" rx="12" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="sans pname" x="104" y="630">Antigravity</text>
-    <text class="sans pmeta" x="104" y="648">google · thinking_level (council xhigh)</text>
-    <text class="mono pmodels" x="104" y="668">gemini-4-neon (driver / impl / C)</text>
-    <text class="mono pmodels" x="104" y="686">gemini-4-hydrogen (ops / compaction)</text>
-
-    <rect x="391" y="604" width="290" height="100" rx="12" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="sans pname" x="411" y="630">Codex</text>
-    <text class="sans pmeta" x="411" y="648">openai · reasoningEffort</text>
-    <text class="mono pmodels" x="411" y="668">gpt-6.2-astra (high) · gpt-6.2-sol</text>
-    <text class="mono pmodels" x="411" y="686">gpt-6-luna (operations fallback)</text>
-
-    <rect x="698" y="604" width="290" height="100" rx="12" fill="#0F2230" stroke="#1F4A56"/>
-    <text class="sans pname" x="718" y="630">OpenCode Go Plus</text>
-    <text class="sans pmeta" x="718" y="648">deepseek · variant ≤ high</text>
-    <text class="mono pmodels" x="718" y="668">deepseek-v4.1-flash (primary)</text>
-    <text class="mono pmodels" x="718" y="686">scout · tester · patch</text>
-
-    <rect x="1005" y="604" width="290" height="100" rx="12" fill="#0E1A2A" stroke="#3B4A63" stroke-dasharray="6 5"/>
-    <text class="sans pname" x="1025" y="630">Claude Code</text>
-    <text class="sans pmeta" x="1025" y="648">claudeAgent · effort (council xhigh)</text>
-    <text class="mono pmodels" x="1025" y="668">claude-fable-5-2 (deep / design / dr-lr)</text>
-    <text class="mono pmodels" x="1025" y="686">claude-opus-5-5 (impl fb / A ★)</text>
-  </g>
-
-  <!-- ============ FEEDBACK LOOP CHANNEL ============ -->
-  <path d="M 1320 700 L 1380 700 L 1380 176 L 1320 176"
-        fill="none" stroke="#38BDF8" stroke-width="1.75" stroke-dasharray="7 6"
-        opacity="0.8" marker-end="url(#arrowLoop)"/>
-  <text class="sans sub" transform="translate(1415 438) rotate(-90)" text-anchor="middle" fill="#38BDF8">L1 Task · L2 Council · L3 CI · L4 Meta</text>
-
-  <text class="sans foot" x="84" y="768">Hosts: OpenCode V2 · T3 Code · Codex · Antigravity · Claude Code</text>
-  <text class="sans foot" x="650" y="768">Operations: primary → fallback → terminal last-resort → stop · reviews: balanced backup ladder</text>
+  <path class="line" d="M600 389 H444"/>
+  <rect class="gate" x="48" y="350" width="390" height="78"/>
+  <text class="label" x="243" y="383">Runtime cleanup on finish or abort</text>
+  <text class="small" x="243" y="407">Release run-owned resources before handoff</text>
 </svg>
