@@ -38,7 +38,7 @@ This adapter is callable by the owning skill without invoking Phase 3 or executi
 Read the effective `risk_tier` using the canonical oneshot Risk Tiers policy before walking the role ladder. This gate applies to calls from shape, plan, codebase-design and domain-modeling.
 
 - `T1`: return to the owning driver's concise draft path without dispatching designer or planner.
-- `T2`: use the driver draft path for cohesive single-feature work; delegate for multi-module changes (including multiple independent modules), changes that alter module interfaces/seams, or changes requiring architectural decisions.
+- `T2`: delegate when the change spans multiple independent modules, alters module interfaces/seams, or requires architectural decisions. Use the concise driver draft path for cohesive single-feature work that meets none of those criteria, even when it touches multiple files or modules.
 - `T3`: use the full existing profile-driven draft procedure. Standalone and pre-upgrade runs retain this behavior.
 
 When the tier calls for delegation, an absent optional role retains the legacy driver drafting path. A present role must be dispatched through its configured ladder and explicitly named backups; there is no silent driver fallback on exhaustion. A tier-policy skip is not an unavailable rung or a budget event.

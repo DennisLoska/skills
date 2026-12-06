@@ -4,7 +4,7 @@ Use this template only for a T2 task review under the canonical Risk Tiers polic
 
 **Context-scoped effort ceiling:** This is a non-council `task-reviewer` dispatch. Request or inherit no effort above `high`. Resolve the explicit permitted rung from the active `PROVIDERS.md` using HARNESS.md's Dispatch Adapter. Do not inherit the driver model or widen the task-reviewer allowlist. Self-review is allowed; authorship is audit-only.
 
-**Dispatch:** A fresh read-only `task-reviewer`, not a council seat. In T3 Code use `delegate_task` with `role: "review"`, `mode: "async"`, `target: { providerInstanceId, model, options }`, `isolation: "shared"`, a fresh clientRequestId and a self-contained task. Save `taskId` and follow the dispatch skill's lifecycle. Never pass `modelSelection`, top-level `provider`, or `cwd`. Record configured unavailability as skipped; existing findings and deterministic verification remain required.
+**Dispatch:** A fresh read-only `task-reviewer`, not a council seat. Follow `HARNESS.md`'s Dispatch Adapter and the **Review transport and lifecycle** section of `dispatch/SKILL.md`. Where the selected adapter uses a dispatch envelope, use `role: "review"`, `mode: "async"`, `target: { providerInstanceId, model, options }`, `isolation: "shared"`, a fresh clientRequestId and a self-contained task. Follow the referenced lifecycle for initial reviews and fresh re-checks. Record configured unavailability as skipped; existing findings and deterministic verification remain required.
 
 Supply the reviewer with:
 
