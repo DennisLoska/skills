@@ -204,7 +204,7 @@ A clean or yellow-only result may PASS. Verify findings against actual code. Upg
 
 `backlog: <finding line> (auto-deferred: T2 task review)`
 
-Confirmed reds block. Resolve them with at most 1 fresh fixer + 1 fresh merged re-check. The re-check reviews the new integrated HEAD using the same merged prompt and a new task/request ID. A persistent red after that loop routes to debug or an explicit failed-task stop; never silently pass or start a second ordinary merged-review fix loop. A missing or unavailable re-check cannot erase a standing red.
+Confirmed reds block. Resolve them with at most 1 fresh fixer + 1 fresh merged re-check. The re-check reviews the new integrated HEAD using the same merged prompt and a new task/request ID. A persistent red after that loop routes to debug or an explicit failed-task stop; never silently pass or start a second ordinary merged-review fix loop. A missing or unavailable re-check cannot erase a standing red. An unexpected FAIL vote without red findings cannot be silently converted to PASS: an unexplained FAIL is a blocking review result; resolve it with evidence before task completion (or route to debug or an explicit failed-task stop).
 
 Run one merged review per task and omit the separate final task review. On configured reviewer unavailability, record the skip and retain existing findings and full deterministic verification.
 

@@ -1,6 +1,6 @@
 # Cybernetic SDLC Harness
 
-`oneshot` harness. `PROVIDERS.md` selects all dispatch models/options; this file owns contracts.
+`PROVIDERS.md` selects dispatch models/options; this file owns contracts.
 
 ## Context Hygiene and Subagent Routing
 
@@ -19,7 +19,7 @@
 ## Provider Profiles
 
 - **Location:** `PROVIDERS.md` beside `HARNESS.md` in `<dest>`, bound via `install.sh --profile <name>`, `--profile-file <path>`, or `--providers <list>`. Skills read active `PROVIDERS.md` (source `providers/<profile>.md`).
-- **Role vocabulary:** seats (`agents/*.md`): `scout`, `tester`, `implementer`, `implementer-deep`, `patch`, `reviewer-a` (review captain), `reviewer-b`, `reviewer-c`. Ad-hoc: `task-reviewer` (spec/quality), captain ruling; optional `designer`/`planner` need primary iff mentioned. Alternatives use delegate role `design`. Advisory (validated, optional, never rendered): `driver` (main session), `compaction`. Require nine dispatched primaries (eight seats + `task-reviewer`).
+- **Role vocabulary:** seats (`agents/*.md`): `scout`, `tester`, `implementer`, `implementer-deep`, `patch`, `reviewer-a` (review captain), `reviewer-b`, `reviewer-c`. Ad-hoc: `task-reviewer`, captain ruling; `designer`/`planner` need primary iff mentioned. Alternatives use role `design`. Advisory (validated, optional, not rendered): `driver`, `compaction`. Require nine dispatched primaries (eight seats + `task-reviewer`).
 - **Columns:** `role | rung | provider | model | effort | family | privacy`. `rung`: `primary`, `fallback`, `last-resort` (ladder order). `provider`: T3 Code instance id (standalone hosts dispatch only their own). `model`: catalog id (`^[A-Za-z0-9][A-Za-z0-9._/-]*$`). `effort`: provider `<option-id>=<value>` <= `high`, or `-` for a verified default <= `high` (council reviewer-a/b/c may use `xhigh`; `-` only in `effort` on dispatched rows, plus `provider`/`model`/`family` on advisory rows, never `rung`/`privacy`). `family`: lowercase (`^[a-z0-9][a-z0-9-]*$`; one across providers). `privacy`: `ok` or `trains` (privacy gate).
 - **Optional sections** (default pool `<provider>/<model>`, no reserve):
   - `## Quota pools`: `pool | provider | models | window | soft-cap | reserve`. `pool` (`^[a-z0-9][a-z0-9-]*$`, unique) names the bucket; `models` (`^[A-Za-z0-9*][A-Za-z0-9._/*-]*$`) globs `model` for `provider`; `window` (`^[1-9][0-9]*(h|d|w|mo)$`, e.g. `5h`) is the fallback cooldown; `soft-cap` (`-` or positive integer) caps run dispatches before reserving the pool for `reserve` (`-` or comma-separated roles).
@@ -84,7 +84,7 @@ Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<prov
 
 ### Permission rules
 
-- Agent `permissions:` lists evaluate last-match-wins (order is policy).
+- Agent `permissions:` lists are last-match-wins.
 - Read-only seats deny `bash`/`shell` broadly first, then allow narrow git only: `scout` allows `git log`; `reviewer-a`, `reviewer-b`, `reviewer-c` allow `git diff`, `git log`, `git show`.
 - `implementer`, `implementer-deep`, and `tester` allow `bash`/`shell` broadly, then deny destructive patterns (`rm -r*`, `git clean`, `git push`, `pkill`, `killall`) and secret readers (`<cmd> *<secret>*` for `cat`, `head`, `tail`, `less`, `strings`, `xxd`, `sed`, `awk`, `base64`, `od`, `paste`, `printenv`, `env`).
 - `patch` denies `bash` and `shell` broadly and edits files only.
@@ -117,7 +117,7 @@ Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<prov
 
   | mode | PASS condition |
   | --- | --- |
-  | `nominal` | >= 2/3 seats PASS, zero unresolved accepted findings, green tests (or the `T3`-only `no-tests` exception) |
+  | `nominal` | 3 healthy seats, >= 2/3 PASS, zero unresolved accepted findings, no unresolved dissenting FAIL (dissenting findings resolved via `defer`/`reject` ruling; no unexplained FAIL), green tests (or the `T3`-only `no-tests` exception) |
   | `degraded` | 2/2 healthy seats PASS (one seat lost), zero unresolved accepted findings, green tests |
   | `single` | 1 available configured reviewer final PASS, zero unresolved accepted findings, green actual checks; no no-tests exception |
   | `captain` | captain verdict PASS overriding FAIL votes (every finding behind a FAIL vote deferred or rejected), zero unresolved accepted findings, green tests (no `no-tests` exception) |
@@ -126,7 +126,7 @@ Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<prov
 
   `unavailable` records SKIPPED with zero reviewers and green actual verification, never PASS.
 - **Author metadata:** `author_families`/`author_models` identify the rungs (`implementer*`, `tester`, `patch`, CI/council fixers) producing branch commits recorded in state. Audit only; never eligibility or vote gates.
-- Reviewer never fixes during review; reviewers are fresh each round, fixers follow council Fixer continuity. The same model may author and review. Verify findings in code.
+- Reviewers never fix; fresh each round. Fixers follow council Fixer continuity. The same model may author and review. Verify findings in code.
 
 ## Unit Naming Map
 
