@@ -23,7 +23,7 @@ For **standalone Codex**, use the Codex target and profile.
 ./install.sh --target codex --verify
 ```
 
-Other standalone profiles are `opencode-go`, `antigravity`, and `claude`. For T3 Code, `--profile quad` adds Claude Code to the mix. Use `--providers` to select connections or `--profile-file` for custom routing. [Profiles](providers/) · [Skill and model routing](docs/skill-model-routing.md)
+All six shipped profiles and every `--providers` selection use the same model-routing policy. They record your preferred provider connections. Use `--target` to choose where to install and `--profile-file` to supply custom routing. [Profiles](providers/) · [Skill and model routing](docs/skill-model-routing.md)
 
 For OpenCode, append `~/.config/opencode/HARNESS.md` and `~/.config/opencode/PROVIDERS.md` to the `instructions` list in `~/.config/opencode/opencode.json`. The installer wires instructions for the other hosts. For Claude Code, it sets a five-minute prompt cache when creating settings and prints a hint if existing settings need an update.
 
@@ -39,7 +39,7 @@ Open your project and give your coding agent a request like this one.
 2. **Implement and verify.** For a behavior change, a tester first demonstrates the failure. An implementer makes the test pass. Task reviewers check the diff against the spec and for code quality. The agent runs the project checks and opens a PR.
 3. **Review and finish.** After CI and bot feedback, council reviewers inspect the branch. Their captain decides which findings need fixes, which belong in the backlog, and which to reject. Accepted fixes go through verification and fresh review, for up to three council rounds. Before merging, the harness checks that the verified commit still matches the PR head.
 
-4. **Clean up before handoff.** Each verification pass releases its temporary resources whether checks pass or fail. Local CI does the same before yielding to the PR watcher. On finish or abort, the harness uses project cleanup hooks where available to stop servers, tasks, and build daemons it started, release its device leases, and close its preview tabs. It reports the outcome in one line and keeps the run state if cleanup blocks handoff.
+4. **Clean up before handoff.** Each verification pass releases its temporary resources whether checks pass or fail. Local CI does the same before yielding to the PR watcher. On finish or abort, the harness uses project cleanup hooks where available to stop servers, tasks, and build daemons it started, release its device leases, and close device sessions and preview tabs it opened. Sessions and tabs you explicitly ask to keep stay open. It reports the outcome in one line and keeps the run state if cleanup blocks handoff.
 
 On this repository’s PR #45, two reviewers confirmed three fixes in round two. All nine local suites passed, and the harness checked the commit again before merging. [PR #45](https://github.com/DennisLoska/skills/pull/45)
 
