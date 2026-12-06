@@ -2480,10 +2480,18 @@ if grep -qF '[OK] opencode.json' "$TMPROOT/verify-dup-inst.out"; then
 fi
 grep -qF '[WARN] opencode.json' "$TMPROOT/verify-dup-inst.out" || fail "--verify warns when last duplicate top-level instructions key omits harness files"
 
+# Project-relative names and malformed home-prefixed absolute paths cannot
+# register global files for an arbitrary project.
+for prefix in './' "~/$VERIFY_DEST/"; do
+  printf '{"instructions": ["%sHARNESS.md", "%sPROVIDERS.md"]}\n' "$prefix" "$prefix" >"$VERIFY_DEST/opencode.json"
+  HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-global-paths.out" 2>&1
+  grep -qF '[WARN] opencode.json' "$TMPROOT/verify-global-paths.out" || fail "verify requires global paths"
+done
+
 # 76d. Validate string escapes and use the last top-level instructions value.
 json_regression_failures=0
 for invalid_escape in '\q' '\u123' '\u12xz'; do
-  printf '{"other": "%s", "instructions": ["HARNESS.md", "PROVIDERS.md"]}\n' "$invalid_escape" >"$VERIFY_DEST/opencode.json"
+  printf '{"other": "%s", "instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"]}\n' "$invalid_escape" >"$VERIFY_DEST/opencode.json"
   rc=0
   HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-invalid-escape.out" 2>&1 || rc=$?
   if grep -qF '[OK] opencode.json' "$TMPROOT/verify-invalid-escape.out" ||
@@ -2493,7 +2501,7 @@ for invalid_escape in '\q' '\u123' '\u12xz'; do
   fi
 done
 
-printf '%s\n' '{"instructions": "none", "instructions": ["HARNESS.md", "PROVIDERS.md"]}' >"$VERIFY_DEST/opencode.json"
+printf '%s\n' '{"instructions": "none", "instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"]}' >"$VERIFY_DEST/opencode.json"
 rc=0
 HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-dup-nonarray.out" 2>&1 || rc=$?
 if ! grep -qF '[OK] opencode.json includes HARNESS.md and PROVIDERS.md' "$TMPROOT/verify-dup-nonarray.out"; then
@@ -2503,13 +2511,13 @@ fi
 [ "$json_regression_failures" -eq 0 ] || fail "JSON parser regressions ($json_regression_failures failures)"
 pass "--verify rejects invalid JSON string escapes and accepts the effective last instructions array"
 
-printf '%s\n' '{"other": "\"\\\/\b\f\n\r\t\u00aF", "instructions": ["HARNESS.md", "PROVIDERS.md"]}' >"$VERIFY_DEST/opencode.json"
+printf '%s\n' '{"other": "\"\\\/\b\f\n\r\t\u00aF", "instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"]}' >"$VERIFY_DEST/opencode.json"
 rc=0
 HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-valid-escapes.out" 2>&1 || rc=$?
 grep -qF '[OK] opencode.json includes HARNESS.md and PROVIDERS.md' "$TMPROOT/verify-valid-escapes.out" || fail "--verify accepts all valid JSON string escapes"
 pass "--verify accepts all valid JSON string escapes"
 
-printf '%s\n' '{"instructions": ["HARNESS.md", "PROVIDERS.md"], "instructions": "none"}' >"$VERIFY_DEST/opencode.json"
+printf '%s\n' '{"instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"], "instructions": "none"}' >"$VERIFY_DEST/opencode.json"
 rc=0
 HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-last-nonarray.out" 2>&1 || rc=$?
 if grep -qF '[OK] opencode.json' "$TMPROOT/verify-last-nonarray.out"; then

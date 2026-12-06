@@ -1069,18 +1069,10 @@ NUM_RE = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
 
 
 def match_inst(value, name):
-    # Older installs accepted bare names during verification. During install
-    # only a global path works independently of the user's project.
-    if mode == "check":
-        legacy = value
-        while legacy.startswith("./"):
-            legacy = legacy[2:]
-        if legacy == name:
-            return True
     targets = {os.path.join(root, name) for root in (target_dest, target_raw)
                if os.path.isabs(root)}
     if value.startswith("~/"):
-        return any(os.path.join(home, value[2:]) in targets
+        return any(os.path.normpath(home + value[1:]) in targets
                    for home in (home_raw, home_canon) if home)
     return value in targets
 
@@ -1306,22 +1298,6 @@ def write_atomic(dest_path, content, file_mode, expect_stat=None):
                 os.unlink(tmp_path)
                 tmp_path = None
                 return "exists"
-            except OSError:
-                os.unlink(tmp_path)
-                tmp_path = None
-                fd2 = os.open(dest_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, file_mode)
-                fd2_owned = True
-                try:
-                    fh2 = os.fdopen(fd2, "w", encoding="utf-8", newline="")
-                    fd2_owned = False
-                    with fh2:
-                        fh2.write(content)
-                        fh2.flush()
-                        os.fsync(fh2.fileno())
-                finally:
-                    if fd2_owned:
-                        os.close(fd2)
-                return "created"
             os.unlink(tmp_path)
             tmp_path = None
             return "created"
@@ -1412,7 +1388,7 @@ if is_symlink:
 if status == "non_array":
     sys.exit(6)
 
-if not os.access(path, os.W_OK):
+if not (rst.st_mode & 0o222) or not os.access(path, os.W_OK):
     sys.exit(2)
 
 if status == "absent":
