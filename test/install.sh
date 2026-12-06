@@ -3566,6 +3566,10 @@ runtime_require "$runtime_verify" \
   "recorded resource identities"
 
 runtime_require "$runtime_verify" \
+  'outside the working tree under `$(git rev-parse --git-dir)/info/runtime-resources/`' \
+  "canonical uncommitted runtime handle persistence path"
+
+runtime_require "$runtime_verify" \
   'Discover project-native lifecycle and teardown hooks' \
   "project-native teardown discovery"
 
@@ -3638,6 +3642,14 @@ runtime_require "$runtime_verify" \
   "retained lease boundary"
 
 runtime_require "$runtime_verify" \
+  'backing resources required for that retained session or preview tab' \
+  "explicit retention covers required backing resources"
+
+runtime_require "$runtime_verify" \
+  'backing dev/test server' \
+  "explicit retention covers backing dev/test server"
+
+runtime_require "$runtime_verify" \
   '**Verification & one-line reporting**' \
   "scoped status checks and reporting covered"
 
@@ -3656,6 +3668,14 @@ runtime_require "$runtime_verify" \
 runtime_require "$runtime_verify" \
   'Reconcile run resource inventory and delegated-agent cleanup receipts.' \
   "final inventory reconciliation"
+
+runtime_require "$runtime_verify" \
+  'Stop/release all remaining run-owned resources' \
+  "final cleanup gate stops remaining run-owned resources"
+
+runtime_require "$runtime_verify" \
+  'Verify no unretained run-owned resources remain active' \
+  "final cleanup gate verifies no unretained resources remain"
 
 runtime_require "$runtime_verify" \
   'idempotent when already clean' \
@@ -3789,6 +3809,10 @@ runtime_require "$runtime_state" \
   "ownership records precede acquisition"
 
 runtime_require "$runtime_state" \
+  '$(git rev-parse --git-dir)/info/runtime-resources/' \
+  "state artifact specifies delegated runtime handle path"
+
+runtime_require "$runtime_state" \
   'never trust a stale PID or release a reassigned resource' \
   "resume revalidates resource identity"
 
@@ -3818,6 +3842,10 @@ runtime_require "$runtime_errors" \
 runtime_require "$runtime_errors" \
   'persist resource handles as they acquire them so cancellation does not lose resource identities' \
   "delegated seats persist handles before cancellation"
+
+runtime_require "$runtime_errors" \
+  '$(git rev-parse --git-dir)/info/runtime-resources/' \
+  "error handling specifies delegated runtime handle path"
 
 runtime_require "$runtime_errors" \
   'missing post-cancellation cleanup or handle evidence as a cleanup blocker (`Runtime cleanup: BLOCKED -`)' \
@@ -3933,12 +3961,24 @@ runtime_agent_contract() {
     "$2 persists resource handles on acquisition"
 
   runtime_require "$1" \
+    '$(git rev-parse --git-dir)/info/runtime-resources/' \
+    "$2 persists runtime handles under git-dir info/runtime-resources"
+
+  runtime_require "$1" \
     'Prefer non-daemon or one-shot builds in non-interactive runs' \
     "$2 prefers non-daemon builds"
 
   runtime_require "$1" \
     'including on task failure' \
     "$2 cleans up on task failure"
+
+  runtime_require "$1" \
+    'including on task failure or early refusal' \
+    "$2 cleans up on early refusal"
+
+  runtime_require "$1" \
+    'preserve the required refusal marker while still tearing down run-owned resources acquired so far and including a `Runtime cleanup:` line before returning' \
+    "$2 preserves refusal marker with cleanup report"
 
   runtime_require "$1" \
     'Tear down and verify run-owned resources no longer needed before returning' \
@@ -3964,6 +4004,49 @@ for runtime_seat in tester implementer implementer-deep; do
   )"
 
   runtime_agent_contract "$runtime_agent_body" "$runtime_seat"
+done
+
+runtime_tester_mode1="$(
+  awk '
+    /^### Mode 1:/ { found = 1; print; next }
+    found && /^##/ { exit }
+    found { print }
+  ' "$ROOT/agents/tester.md"
+)"
+
+runtime_require "$runtime_tester_mode1" \
+  'writing uncommitted per-task runtime handle records under `$(git rev-parse --git-dir)/info/runtime-resources/`' \
+  "tester Mode 1 exempts runtime handle records"
+
+runtime_require "$runtime_tester_mode1" \
+  'never modifies repository working-tree files' \
+  "tester Mode 1 keeps repository working tree clean"
+
+runtime_tester_mode2="$(
+  awk '
+    /^### Mode 2:/ { found = 1; print; next }
+    found && /^##/ { exit }
+    found { print }
+  ' "$ROOT/agents/tester.md"
+)"
+
+runtime_require "$runtime_tester_mode2" \
+  'Do not edit repository working-tree files or commit' \
+  "tester Mode 2 forbids working-tree edits"
+
+runtime_require "$runtime_tester_mode2" \
+  'writing uncommitted runtime handle records under `$(git rev-parse --git-dir)/info/runtime-resources/`' \
+  "tester Mode 2 exempts runtime handle records"
+
+for runtime_prompt in tester-prompt implementer-prompt; do
+  runtime_prompt_body="$(cat "$ROOT/skills/dispatch/$runtime_prompt.md")"
+  runtime_require "$runtime_prompt_body" \
+    '**Runtime cleanup:**' \
+    "$runtime_prompt reports runtime cleanup"
+  runtime_require "$runtime_prompt_body" \
+    '$(git rev-parse --git-dir)/info/runtime-resources/' \
+    "$runtime_prompt specifies uncommitted runtime handle path"
+  runtime_project_agnostic "$runtime_prompt_body" "$runtime_prompt"
 done
 
 pass "81c: resource-producing seats own and report runtime cleanup"

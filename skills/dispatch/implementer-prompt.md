@@ -50,6 +50,8 @@ dispatch through the AGENTS.md Dispatch Adapter: role `implementer` for standard
     5. Self-review (see below)
     6. Report back
 
+    Runtime resources: persist any acquired `runtime_resource:` handle records outside the working tree under `$(git rev-parse --git-dir)/info/runtime-resources/` (or a driver-supplied absolute path outside the working tree; never inside the working tree or committed) and tear down run-owned resources no longer needed before returning.
+
     Work from: [directory] (current checkout or worktree on the feature branch)
 
     **While you work:** If you encounter something unexpected or unclear, **ask questions**.
@@ -119,6 +121,7 @@ dispatch through the AGENTS.md Dispatch Adapter: role `implementer` for standard
     - What you tested and test results
     - Files changed
     - Self-review findings (if any)
+    - **Runtime cleanup:** verified cleanup evidence, explicitly retained resources, or BLOCKED with remaining owned handles ("none active" if no runtime resources remain)
     - Any issues or concerns (including any stated reason if a `tester` test was adjusted)
 
     Use DONE_WITH_CONCERNS if you completed the work but have doubts about correctness.
