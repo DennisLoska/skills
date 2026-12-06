@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" aria-labelledby="title desc">
   <title id="title">Cybernetic SDLC Harness workflow</title>
-  <desc id="desc">The oneshot controller moves from request and specification through planning, delegated implementation, verification, pull request, CI, and council review. Accepted findings loop back to implementation and verification. A separate human merge decision follows the review gate.</desc>
+  <desc id="desc">Oneshot plans the change, delegates implementation, runs checks, and releases verification resources. CI and council review follow. Accepted findings return to implementation. On finish or abort, the harness checks runtime cleanup before handoff.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L10,4 L0,8 Z" fill="#25364a"/>
@@ -33,7 +33,7 @@
 
   <rect class="box" x="456" y="145" width="150" height="76"/>
   <text class="label" x="531" y="177">Verify</text>
-  <text class="small" x="531" y="200">tests + checks</text>
+  <text class="small" x="531" y="200">checks + cleanup</text>
 
   <rect class="box" x="652" y="145" width="130" height="76"/>
   <text class="label" x="717" y="177">Pull request</text>
@@ -56,7 +56,8 @@
   <text class="label" x="718" y="383">Decide whether to merge</text>
   <text class="small" x="718" y="407">reviewed head matches PR head</text>
 
-  <rect x="48" y="364" width="390" height="64" rx="8" fill="#f7f8fa" stroke="#9aa8b6" stroke-width="1.5"/>
-  <text class="small" x="243" y="391">Deferred findings go to the backlog.</text>
-  <text class="small" x="243" y="414">Skipped reviews require green checks.</text>
+  <path class="line" d="M600 389 H444"/>
+  <rect class="gate" x="48" y="350" width="390" height="78"/>
+  <text class="label" x="243" y="383">Runtime cleanup on finish or abort</text>
+  <text class="small" x="243" y="407">Release run-owned resources before handoff</text>
 </svg>
