@@ -1046,199 +1046,371 @@ if [ -L "$MANIFEST" ] || { [ -e "$MANIFEST" ] && [ ! -f "$MANIFEST" ]; }; then
   exit 1
 fi
 
-verify_opencode_json() {
-  JSON_FILE="$1" TARGET_DEST="$DEST" TARGET_RAW="$DEST_STRIPPED" HOME_RAW="${HOME:-}" HOME_CANON="${HOME_PHYS:-}" awk '
-    function skip_ws(    c) {
-      while (pos <= len) {
-        c = substr(data, pos, 1)
-        if (c == " " || c == "\t" || c == "\n" || c == "\r") pos++
-        else break
-      }
-    }
-    function parse_string(    c, esc, hex, s) {
-      if (substr(data, pos, 1) != "\"") return ""
-      pos++
-      s = ""
-      while (pos <= len) {
-        c = substr(data, pos, 1)
-        if (c == "\\") {
-          pos++
-          if (pos > len) { bad = 1; return "" }
-          esc = substr(data, pos, 1)
-          if (esc == "u") {
-            hex = substr(data, pos + 1, 4)
-            if (length(hex) != 4 || hex !~ /^[0-9a-fA-F]+$/) { bad = 1; return "" }
-          } else if (esc != "\"" && esc != "\\" && esc != "/" &&
-                     esc != "b" && esc != "f" && esc != "n" && esc != "r" && esc != "t") {
-            bad = 1
-            return ""
-          }
-          s = s esc
-          pos++
-        } else if (c == "\"") {
-          pos++
-          return s
-        } else if (c == "\n" || c == "\r") {
-          bad = 1
-          return ""
-        } else {
-          s = s c
-          pos++
-        }
-      }
-      bad = 1
-      return ""
-    }
-    function match_inst(s, name,    s_raw, s_canon) {
-      while (substr(s, 1, 2) == "./") s = substr(s, 3)
-      if (s == name) return 1
-      if (s == target_dest "/" name || s == target_raw "/" name) return 1
-      if (substr(s, 1, 2) == "~/") {
-        if (home_raw != "") {
-          s_raw = home_raw substr(s, 2)
-          if (s_raw == target_dest "/" name || s_raw == target_raw "/" name) return 1
-        }
-        if (home_canon != "") {
-          s_canon = home_canon substr(s, 2)
-          if (s_canon == target_dest "/" name || s_canon == target_raw "/" name) return 1
-        }
-      }
-      return 0
-    }
-    function parse_value(in_inst,    c, s, rest) {
-      skip_ws()
-      if (pos > len) { bad = 1; return }
-      c = substr(data, pos, 1)
-      if (c == "{") {
-        if (in_inst) { bad = 1; return }
-        parse_object(0)
-      } else if (c == "[") {
-        if (in_inst) { bad = 1; return }
-        parse_array(0)
-      } else if (c == "\"") {
-        s = parse_string()
-        if (in_inst) {
-          if (match_inst(s, "HARNESS.md")) has_harness = 1
-          if (match_inst(s, "PROVIDERS.md")) has_providers = 1
-        }
-      } else if (substr(data, pos, 4) == "true") {
-        if (in_inst) bad = 1
-        pos += 4
-      } else if (substr(data, pos, 5) == "false") {
-        if (in_inst) bad = 1
-        pos += 5
-      } else if (substr(data, pos, 4) == "null") {
-        if (in_inst) bad = 1
-        pos += 4
-      } else if (c ~ /[-0-9]/) {
-        rest = substr(data, pos)
-        if (in_inst || !match(rest, /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/)) {
-          bad = 1
-          return
-        }
-        pos += RLENGTH
-      } else {
-        bad = 1
-      }
-    }
-    function parse_array(in_inst,    c) {
-      pos++
-      skip_ws()
-      if (pos <= len && substr(data, pos, 1) == "]") {
-        pos++
-        return
-      }
-      while (pos <= len && !bad) {
-        parse_value(in_inst ? 1 : 0)
-        if (bad) return
-        skip_ws()
-        c = substr(data, pos, 1)
-        if (c == ",") {
-          pos++
-        } else if (c == "]") {
-          pos++
-          return
-        } else {
-          bad = 1
-          return
-        }
-      }
-      bad = 1
-    }
-    function parse_object(is_top,    c, k) {
-      pos++
-      skip_ws()
-      if (pos <= len && substr(data, pos, 1) == "}") {
-        pos++
-        return
-      }
-      while (pos <= len && !bad) {
-        skip_ws()
-        if (substr(data, pos, 1) != "\"") { bad = 1; return }
-        k = parse_string()
-        if (bad) return
-        skip_ws()
-        if (substr(data, pos, 1) != ":") { bad = 1; return }
-        pos++
-        skip_ws()
-        if (is_top && k == "instructions") {
-          if (substr(data, pos, 1) == "[") {
-            found_inst = 1
-            has_harness = 0
-            has_providers = 0
-            parse_array(1)
-          } else {
-            found_inst = 0
-            parse_value(0)
-          }
-        } else {
-          parse_value(0)
-        }
-        if (bad) return
-        skip_ws()
-        c = substr(data, pos, 1)
-        if (c == ",") {
-          pos++
-        } else if (c == "}") {
-          pos++
-          return
-        } else {
-          bad = 1
-          return
-        }
-      }
-      bad = 1
-    }
-    BEGIN {
-      jf = ENVIRON["JSON_FILE"]
-      target_dest = ENVIRON["TARGET_DEST"]
-      target_raw = ENVIRON["TARGET_RAW"]
-      home_raw = ENVIRON["HOME_RAW"]
-      home_canon = ENVIRON["HOME_CANON"]
-      sub(/\/+$/, "", home_raw)
-      sub(/\/+$/, "", home_canon)
-      data = ""
-      while ((getline line < jf) > 0) {
-        data = data line "\n"
-      }
-      close(jf)
-      pos = 1
-      len = length(data)
-      found_inst = 0
-      has_harness = 0
-      has_providers = 0
-      skip_ws()
-      if (pos > len || substr(data, pos, 1) != "{") {
-        exit 1
-      }
-      parse_object(1)
-      skip_ws()
-      if (bad || pos <= len || !found_inst || !has_harness || !has_providers) {
-        exit 1
-      }
-      exit 0
-    }
-  ' </dev/null
+# opencode_instructions MODE FILE: wire HARNESS.md and PROVIDERS.md into
+# user-owned OpenCode config (opencode.json or opencode.jsonc) without touching
+# unrelated keys, comments, or trailing commas. Never rewrites symlinks,
+# non-regular files, malformed configs, or non-array instructions values.
+# Exit codes: 0 wired/updated/created, 1 absent (check), 2 write/create failed,
+# 3 interpreter unavailable, 4 unreadable or invalid JSON/JSONC object,
+# 5 non-regular or broken/cyclic symlink, 6 missing entries or non-array
+# instructions, 7 symlinked config missing entries (apply, left unchanged).
+opencode_instructions() {
+  local python_bin="${HARNESS_PYTHON:-python3}"
+  command -v -- "$python_bin" >/dev/null 2>&1 || return 3
+  "$python_bin" - "$1" "$2" "$DEST" "$DEST_STRIPPED" "${HOME:-}" "${HOME_PHYS:-}" <<'PY'
+import json, os, re, stat, sys, tempfile
+
+mode, path, target_dest, target_raw, home_raw, home_canon = sys.argv[1:7]
+home_raw = home_raw.rstrip("/")
+home_canon = home_canon.rstrip("/")
+want_files = ("HARNESS.md", "PROVIDERS.md")
+want_entries = [f"{target_dest}/{name}" for name in want_files]
+NUM_RE = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+
+
+def match_inst(value, name):
+    targets = {os.path.join(root, name) for root in (target_dest, target_raw)
+               if os.path.isabs(root)}
+    if value.startswith("~/"):
+        return any(os.path.normpath(home + value[1:]) in targets
+                   for home in (home_raw, home_canon) if home)
+    return value in targets
+
+
+class Parser:
+    def __init__(self, text):
+        self.text = text
+        self.n = len(text)
+        self.pos = 0
+
+    def skip_trivia(self):
+        t, n = self.text, self.n
+        while self.pos < n:
+            ch = t[self.pos]
+            if ch in " \t\n\r":
+                self.pos += 1
+            elif t.startswith("//", self.pos):
+                end = t.find("\n", self.pos + 2)
+                self.pos = n if end == -1 else end
+            elif t.startswith("/*", self.pos):
+                end = t.find("*/", self.pos + 2)
+                if end == -1:
+                    raise ValueError("unterminated block comment")
+                self.pos = end + 2
+            else:
+                break
+
+    def parse_string(self):
+        t, n = self.text, self.n
+        start = self.pos
+        if start >= n or t[start] != '"':
+            raise ValueError("expected string")
+        self.pos += 1
+        while self.pos < n:
+            ch = t[self.pos]
+            if ch == "\\":
+                self.pos += 2
+                continue
+            if ch == '"':
+                self.pos += 1
+                val = json.loads(t[start:self.pos])
+                return val, start, self.pos
+            if ord(ch) < 0x20:
+                raise ValueError("unescaped control character")
+            self.pos += 1
+        raise ValueError("unterminated string")
+
+    def parse_value(self, capture_array=False):
+        self.skip_trivia()
+        if self.pos >= self.n:
+            raise ValueError("unexpected EOF")
+        start = self.pos
+        ch = self.text[self.pos]
+        if ch == "{":
+            obj = self.parse_object(is_top=False)
+            return "object", obj, start, self.pos
+        if ch == "[":
+            arr = self.parse_array(capture_elements=capture_array)
+            return "array", arr, start, self.pos
+        if ch == '"':
+            val, s, e = self.parse_string()
+            return "string", val, s, e
+        for lit in ("true", "false", "null"):
+            if self.text.startswith(lit, self.pos):
+                self.pos += len(lit)
+                return "literal", lit, start, self.pos
+        m = NUM_RE.match(self.text, self.pos)
+        if m:
+            self.pos = m.end()
+            return "number", m.group(0), start, self.pos
+        raise ValueError("invalid JSON value")
+
+    def parse_array(self, capture_elements=False):
+        open_pos = self.pos
+        self.pos += 1
+        self.skip_trivia()
+        elements = []
+        if self.pos < self.n and self.text[self.pos] == "]":
+            close_pos = self.pos
+            self.pos += 1
+            return {"open": open_pos, "close": close_pos, "elements": elements, "trailing_comma": False}
+        while self.pos < self.n:
+            self.skip_trivia()
+            kind, val, s, e = self.parse_value()
+            if capture_elements:
+                elements.append((kind, val, s, e))
+            self.skip_trivia()
+            if self.pos >= self.n:
+                raise ValueError("unterminated array")
+            ch = self.text[self.pos]
+            if ch == ",":
+                self.pos += 1
+                self.skip_trivia()
+                if self.pos < self.n and self.text[self.pos] == "]":
+                    close_pos = self.pos
+                    self.pos += 1
+                    return {"open": open_pos, "close": close_pos, "elements": elements, "trailing_comma": True}
+            elif ch == "]":
+                close_pos = self.pos
+                self.pos += 1
+                return {"open": open_pos, "close": close_pos, "elements": elements, "trailing_comma": False}
+            else:
+                raise ValueError("expected , or ]")
+        raise ValueError("unterminated array")
+
+    def parse_object(self, is_top=False):
+        open_pos = self.pos
+        self.pos += 1
+        self.skip_trivia()
+        members = []
+        if self.pos < self.n and self.text[self.pos] == "}":
+            close_pos = self.pos
+            self.pos += 1
+            return {"open": open_pos, "close": close_pos, "members": members, "trailing_comma": False}
+        while self.pos < self.n:
+            self.skip_trivia()
+            if self.pos >= self.n or self.text[self.pos] != '"':
+                raise ValueError("expected object key")
+            key, ks, _ = self.parse_string()
+            self.skip_trivia()
+            if self.pos >= self.n or self.text[self.pos] != ":":
+                raise ValueError("expected :")
+            self.pos += 1
+            self.skip_trivia()
+            vkind, vval, vs, ve = self.parse_value(capture_array=(is_top and key == "instructions"))
+            if is_top:
+                members.append({"key": key, "kstart": ks, "vkind": vkind, "vval": vval, "vstart": vs, "vend": ve})
+            self.skip_trivia()
+            if self.pos >= self.n:
+                raise ValueError("unterminated object")
+            ch = self.text[self.pos]
+            if ch == ",":
+                self.pos += 1
+                self.skip_trivia()
+                if self.pos < self.n and self.text[self.pos] == "}":
+                    close_pos = self.pos
+                    self.pos += 1
+                    return {"open": open_pos, "close": close_pos, "members": members, "trailing_comma": True}
+            elif ch == "}":
+                close_pos = self.pos
+                self.pos += 1
+                return {"open": open_pos, "close": close_pos, "members": members, "trailing_comma": False}
+            else:
+                raise ValueError("expected , or }")
+        raise ValueError("unterminated object")
+
+
+def parse_root(text):
+    p = Parser(text)
+    p.skip_trivia()
+    if p.pos >= p.n or text[p.pos] != "{":
+        raise ValueError("root must be a JSON object")
+    root = p.parse_object(is_top=True)
+    p.skip_trivia()
+    if p.pos != p.n:
+        raise ValueError("trailing content after root object")
+    return root
+
+
+def inspect_root(root):
+    inst_members = [m for m in root["members"] if m["key"] == "instructions"]
+    if not inst_members:
+        return "absent", None, list(want_entries)
+    eff = inst_members[-1]
+    if eff["vkind"] != "array":
+        return "non_array", None, []
+    arr = eff["vval"]
+    if any(kind != "string" for kind, _, _, _ in arr["elements"]):
+        return "non_array", None, []
+    vals = [val for _, val, _, _ in arr["elements"]]
+    missing = [
+        entry
+        for name, entry in zip(want_files, want_entries)
+        if not any(match_inst(v, name) for v in vals)
+    ]
+    return ("ok" if not missing else "missing"), arr, missing
+
+
+def append_items(text, container, values):
+    # Splice just before the closing delimiter. Keep existing comments and
+    # whitespace intact, including any comment following the last value.
+    members = container.get("members")
+    elements = container.get("elements")
+    closing = container["close"]
+    trailing = container["trailing_comma"]
+    if (members or elements) and not trailing:
+        end = members[-1]["vend"] if members else elements[-1][3]
+        text = text[:end] + "," + text[end:]
+        closing += 1
+    addition = ", ".join(values) + ("," if trailing else "")
+    opening = container["open"]
+    if "\n" in text[opening:closing]:
+        start = text.rfind("\n", opening, closing) + 1
+        indent = text[start:closing]
+        if not indent.strip():
+            newline = "\r\n" if text[start-2:start] == "\r\n" else "\n"
+            return text[:start] + indent + "  " + addition + newline + text[start:]
+    gap = " " if closing > opening + 1 and not text[closing-1].isspace() else ""
+    return text[:closing] + gap + addition + text[closing:]
+
+
+def write_atomic(dest_path, content, file_mode, expect_stat=None):
+    parent = os.path.dirname(dest_path)
+    tmp_path = None
+    try:
+        fd, tmp_path = tempfile.mkstemp(prefix=".opencode-config.", suffix=".tmp", dir=parent)
+        fd_owned = True
+        try:
+            os.fchmod(fd, file_mode)
+            fh = os.fdopen(fd, "w", encoding="utf-8", newline="")
+            fd_owned = False
+            with fh:
+                fh.write(content)
+                fh.flush()
+                os.fsync(fh.fileno())
+        finally:
+            if fd_owned:
+                os.close(fd)
+        if expect_stat is None:
+            try:
+                os.link(tmp_path, dest_path)
+            except FileExistsError:
+                os.unlink(tmp_path)
+                tmp_path = None
+                return "exists"
+            os.unlink(tmp_path)
+            tmp_path = None
+            return "created"
+        cur = os.lstat(dest_path)
+        fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+        if not stat.S_ISREG(cur.st_mode) or any(getattr(cur, f) != getattr(expect_stat, f) for f in fields):
+            os.unlink(tmp_path)
+            tmp_path = None
+            return "changed"
+        os.replace(tmp_path, dest_path)
+        tmp_path = None
+        return "updated"
+    finally:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+
+if not os.path.lexists(path):
+    if mode == "check":
+        sys.exit(1)
+    fresh = (
+        "{\n"
+        '  "instructions": [\n'
+        f"    {json.dumps(want_entries[0])},\n"
+        f"    {json.dumps(want_entries[1])}\n"
+        "  ]\n"
+        "}\n"
+    )
+    try:
+        res = write_atomic(path, fresh, 0o600, expect_stat=None)
+    except FileExistsError:
+        res = "exists"
+    except OSError:
+        sys.exit(2)
+    if res == "created":
+        print(f"opencode config: created {path} with HARNESS.md and PROVIDERS.md")
+        sys.exit(0)
+
+try:
+    lst = os.lstat(path)
+except OSError:
+    sys.exit(5)
+
+is_symlink = stat.S_ISLNK(lst.st_mode)
+if is_symlink:
+    try:
+        st = os.stat(path)
+    except OSError:
+        sys.exit(5)
+    if not stat.S_ISREG(st.st_mode):
+        sys.exit(5)
+elif not stat.S_ISREG(lst.st_mode):
+    sys.exit(5)
+
+try:
+    open_flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+    if not is_symlink:
+        open_flags |= getattr(os, "O_NOFOLLOW", 0)
+    rfd = os.open(path, open_flags)
+    rfd_owned = True
+    try:
+        rst = os.fstat(rfd)
+        if not stat.S_ISREG(rst.st_mode):
+            sys.exit(5)
+        if not is_symlink and (rst.st_ino, rst.st_dev) != (lst.st_ino, lst.st_dev):
+            sys.exit(5)
+        fh = os.fdopen(rfd, "r", encoding="utf-8", newline="")
+        rfd_owned = False
+        with fh:
+            text = fh.read()
+    finally:
+        if rfd_owned:
+            os.close(rfd)
+    root = parse_root(text)
+except (OSError, ValueError, RecursionError):
+    sys.exit(4)
+
+status, arr, missing = inspect_root(root)
+if status == "ok":
+    sys.exit(0)
+if mode == "check":
+    sys.exit(6)
+if is_symlink:
+    sys.exit(7)
+if status == "non_array":
+    sys.exit(6)
+
+if not (rst.st_mode & 0o222) or not os.access(path, os.W_OK):
+    sys.exit(2)
+
+if status == "absent":
+    new_text = append_items(text, root, ['"instructions": ' + json.dumps(missing)])
+else:
+    new_text = append_items(text, arr, [json.dumps(entry) for entry in missing])
+try:
+    check_status, _, _ = inspect_root(parse_root(new_text))
+except (ValueError, RecursionError):
+    sys.exit(2)
+if check_status != "ok":
+    sys.exit(2)
+
+try:
+    res = write_atomic(path, new_text, stat.S_IMODE(lst.st_mode), expect_stat=lst)
+except OSError:
+    sys.exit(2)
+if res != "updated":
+    sys.exit(2)
+print(f"opencode config: updated {path} with HARNESS.md and PROVIDERS.md")
+sys.exit(0)
+PY
 }
 
 # Claude Code cost settings suggested by the harness: T3 Code starts every
@@ -1619,15 +1791,20 @@ verify_target() {
   done
   case "$TARGET_HOST" in
     opencode)
-      if [ -f "$DEST/opencode.json" ]; then
-        if verify_opencode_json "$DEST/opencode.json"; then
-          printf '  [OK] opencode.json includes HARNESS.md and PROVIDERS.md\n'
-        else
-          printf '  [WARN] opencode.json is missing HARNESS.md or PROVIDERS.md in instructions; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions in %s/opencode.json\n' "$DEST" "$DEST" "$DEST"
-        fi
-      else
-        printf '  [WARN] opencode.json not found at %s/opencode.json; create it with {"instructions": ["%s/HARNESS.md", "%s/PROVIDERS.md"]} so OpenCode loads the harness\n' "$DEST" "$DEST" "$DEST"
+      oc_cfg_name="opencode.json"
+      if [ -e "$DEST/opencode.jsonc" ] || [ -L "$DEST/opencode.jsonc" ]; then
+        oc_cfg_name="opencode.jsonc"
       fi
+      oc_rc=0
+      opencode_instructions check "$DEST/$oc_cfg_name" || oc_rc=$?
+      case "$oc_rc" in
+        0) printf '  [OK] %s includes HARNESS.md and PROVIDERS.md\n' "$oc_cfg_name" ;;
+        1) printf '  [WARN] opencode.json not found at %s/opencode.json; create it with {"instructions": ["%s/HARNESS.md", "%s/PROVIDERS.md"]} so OpenCode loads the harness\n' "$DEST" "$DEST" "$DEST" ;;
+        3) printf '  [WARN] %s: %s not found; cannot check %s/%s for HARNESS.md and PROVIDERS.md\n' "$oc_cfg_name" "${HARNESS_PYTHON:-python3}" "$DEST" "$oc_cfg_name" ;;
+        4) printf '  [WARN] %s is not a valid JSON/JSONC object; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions in %s/%s\n' "$oc_cfg_name" "$DEST" "$DEST" "$DEST" "$oc_cfg_name" ;;
+        5) printf '  [WARN] %s is not a regular file or is a broken/cyclic symlink; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions in %s/%s\n' "$oc_cfg_name" "$DEST" "$DEST" "$DEST" "$oc_cfg_name" ;;
+        *) printf '  [WARN] %s is missing HARNESS.md or PROVIDERS.md in instructions; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions in %s/%s\n' "$oc_cfg_name" "$DEST" "$DEST" "$DEST" "$oc_cfg_name" ;;
+      esac
       ;;
     codex)
       if [ ! -f "$DEST/AGENTS.md" ]; then
@@ -2668,6 +2845,24 @@ for i in "${!rels[@]}"; do
   cp -p "${srcs[$i]}" "$target"
   installed=$((installed + 1))
 done
+
+if [ "$TARGET_HOST" = "opencode" ]; then
+  oc_cfg_name="opencode.json"
+  if [ -e "$DEST/opencode.jsonc" ] || [ -L "$DEST/opencode.jsonc" ]; then
+    oc_cfg_name="opencode.jsonc"
+  fi
+  oc_rc=0
+  opencode_instructions apply "$DEST/$oc_cfg_name" || oc_rc=$?
+  case "$oc_rc" in
+    0) ;;
+    3) printf 'warning: %s not found; %s/%s left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "${HARNESS_PYTHON:-python3}" "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
+    4) printf 'warning: %s/%s is not a valid JSON/JSONC object; left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
+    5) printf 'warning: %s/%s is not a regular file or is a broken/cyclic symlink; left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
+    6) printf 'warning: %s/%s has a non-array instructions value; left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
+    7) printf 'warning: %s/%s is a symlink and was left unchanged; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
+    *) printf 'warning: could not update %s/%s; left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
+  esac
+fi
 
 if [ "$TARGET_HOST" = "claude" ]; then
   cs_rc=0
