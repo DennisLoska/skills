@@ -3622,12 +3622,8 @@ runtime_require "$runtime_verify" \
   "virtual-device lease release enforced"
 
 runtime_require "$runtime_verify" \
-  'Close device sessions' \
-  "device session closure enforced"
-
-runtime_require "$runtime_verify" \
-  'browser preview tabs' \
-  "browser preview tab closure enforced"
+  'Close device sessions (such as `device_*` sessions) and browser preview tabs (such as `preview_*` tabs) opened by this run using their owning session/tab mechanism.' \
+  "device session and browser preview tab closure enforced"
 
 runtime_require "$runtime_verify" \
   'Leave physical devices, unrelated sessions, and pre-existing tabs untouched.' \
