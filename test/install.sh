@@ -3700,5 +3700,199 @@ runtime_project_agnostic "$runtime_verify_flags" "verify cleanup red flags"
 
 pass "81a: canonical runtime cleanup contract and harness limits"
 
+# 81b. Oneshot and land lifecycle bindings.
+runtime_oneshot="$ROOT/skills/oneshot/SKILL.md"
+runtime_land="$ROOT/skills/land/SKILL.md"
+
+runtime_phase4="$(runtime_section \
+  "$runtime_oneshot" '## Phase 4: VERIFY')"
+
+runtime_require "$runtime_phase4" \
+  "Complete \`verify\`'s verification exit gate on both pass and fail" \
+  "Phase 4 verification exit cleanup"
+
+runtime_require "$runtime_phase4" \
+  'require delegated cleanup evidence and reconcile driver-owned verification resources' \
+  "Phase 4 reconciles delegated and driver resources"
+
+runtime_require "$runtime_phase4" \
+  'Unresolved cleanup blocks progression.' \
+  "Phase 4 cleanup failure blocks progression"
+
+runtime_phase65="$(runtime_section \
+  "$runtime_oneshot" '## Phase 6.5: MAKE-CI-GREEN')"
+
+runtime_require "$runtime_phase65" \
+  "Complete \`verify\`'s verification exit gate for every finished local CI verification run" \
+  "Phase 6.5 cleans finished CI verification"
+
+runtime_require "$runtime_phase65" \
+  'before yielding to `watch_pull_request`' \
+  "Phase 6.5 cleanup precedes watcher wait"
+
+runtime_require "$runtime_phase65" \
+  'Keep active PR monitoring and running children intact during authorized asynchronous waits.' \
+  "Phase 6.5 preserves running children and monitoring"
+
+runtime_phase7="$(runtime_section \
+  "$runtime_oneshot" '## Phase 7: FINISH')"
+
+runtime_require "$runtime_phase7" \
+  "Apply \`verify\`'s final cleanup gate to every finish choice" \
+  "Phase 7 applies final gate to every choice"
+
+runtime_require "$runtime_phase7" \
+  'before any branch switch, HEAD detachment, or worktree removal' \
+  "Phase 7 teardown precedes workspace transitions"
+
+runtime_require "$runtime_phase7" \
+  'Require verified final cleanup evidence before recording completion memory or removing state.' \
+  "Phase 7 completion and state removal gated"
+
+runtime_require "$runtime_phase7" \
+  'An authorized merge awaiting checks or reviews is an asynchronous wait, not completion.' \
+  "Phase 7 preserves pending merge wait"
+
+runtime_require "$runtime_phase7" \
+  'Runtime cleanup: BLOCKED -' \
+  "Phase 7 reports cleanup blocker"
+
+runtime_state="$(runtime_section \
+  "$runtime_oneshot" '## State Artifact')"
+
+runtime_require "$runtime_state" \
+  '`runtime_resource:`' \
+  "lossless runtime ownership key"
+
+runtime_require "$runtime_state" \
+  '`runtime_cleanup:`' \
+  "lossless runtime cleanup evidence key"
+
+runtime_require "$runtime_state" \
+  'before acquiring resources' \
+  "ownership records precede acquisition"
+
+runtime_require "$runtime_state" \
+  'never trust a stale PID or release a reassigned resource' \
+  "resume revalidates resource identity"
+
+runtime_require "$runtime_state" \
+  'only after successful final cleanup and run completion' \
+  "state survives blocked cleanup"
+
+runtime_errors="$(runtime_section \
+  "$runtime_oneshot" '## Error Handling')"
+
+runtime_require "$runtime_errors" \
+  'Every actual stop or abort returning control to the user' \
+  "all stopped runs covered"
+
+runtime_require "$runtime_errors" \
+  'round-3 FAIL, unfixable debug stop, budget stop, user interrupt, or unrecoverable error' \
+  "explicit stop paths covered"
+
+runtime_require "$runtime_errors" \
+  "must execute \`verify\`'s final cleanup gate" \
+  "stop path final gate"
+
+runtime_require "$runtime_errors" \
+  'via `task_cancel` where appropriate' \
+  "active resource-producing children cancelled when appropriate"
+
+runtime_require "$runtime_errors" \
+  'Preserve resumable state and emit the `Runtime cleanup:` line.' \
+  "stop preserves state and reports cleanup"
+
+runtime_require "$runtime_errors" \
+  'Authorized asynchronous wakeup waits are not stops.' \
+  "stop gate excludes async waits"
+
+runtime_oneshot_flags="$(runtime_section \
+  "$runtime_oneshot" '## Red Flags - Never')"
+
+runtime_require "$runtime_oneshot_flags" \
+  'Claim finish or handoff with unverified required runtime cleanup' \
+  "oneshot cleanup red flag"
+
+runtime_require "$runtime_oneshot_flags" \
+  'Blanket-kill host processes or terminate resources without confirmed run ownership' \
+  "oneshot scoped teardown red flag"
+
+runtime_land2="$(runtime_section \
+  "$runtime_land" '## Part 2 - Finish options (oneshot Phase 7, Gate 3)')"
+
+runtime_require "$runtime_land2" \
+  "Every actual finish or stop must pass through \`verify\`'s final cleanup gate" \
+  "land finish cleanup gate"
+
+runtime_require "$runtime_land2" \
+  '`auto-approve` follows the same cleanup gate as the selected option' \
+  "auto-approve does not bypass cleanup"
+
+runtime_require "$runtime_land2" \
+  'Merge PR** - Apply the merge evidence rules below' \
+  "land retains merge evidence gate"
+
+runtime_require "$runtime_land2" \
+  'run the final cleanup gate before the Part 3 handoff' \
+  "merge completion cleanup"
+
+runtime_require "$runtime_land2" \
+  'Keep PR open** - run the final cleanup gate before reporting completion' \
+  "keep PR open cleanup"
+
+runtime_require "$runtime_land2" \
+  'Keep branch** - run the final cleanup gate before reporting completion' \
+  "keep branch cleanup"
+
+runtime_require "$runtime_land2" \
+  'Discard** - run the final cleanup gate before reporting stop' \
+  "discard cleanup"
+
+runtime_require "$runtime_land2" \
+  'before any explicitly authorized destructive worktree removal' \
+  "discard teardown precedes authorized removal"
+
+runtime_land3="$(runtime_section \
+  "$runtime_land" '## Part 3 - Next-feature handoff')"
+
+runtime_require "$runtime_land3" \
+  "After \`unwatch_pull_request\` where applicable, run \`verify\`'s final cleanup gate before switching branches, detaching HEAD, or removing a worktree." \
+  "land handoff ordering"
+
+runtime_require "$runtime_land3" \
+  'Do not transition the workspace if cleanup is blocked.' \
+  "blocked cleanup prevents workspace transition"
+
+runtime_require "$runtime_land3" \
+  'Include the `Runtime cleanup:` line in the handoff summary.' \
+  "handoff reports cleanup evidence"
+
+runtime_land_rules="$(runtime_section \
+  "$runtime_land" '## Rules')"
+
+runtime_require "$runtime_land_rules" \
+  "Require \`verify\`'s final cleanup gate before every completed or stopped handoff" \
+  "land rules bind final cleanup"
+
+runtime_require "$runtime_land_rules" \
+  'Cleanup never authorizes destructive git branch or worktree deletion on its own.' \
+  "cleanup does not grant deletion authorization"
+
+for runtime_checked_section in \
+  "$runtime_phase4" \
+  "$runtime_phase65" \
+  "$runtime_phase7" \
+  "$runtime_state" \
+  "$runtime_errors" \
+  "$runtime_oneshot_flags" \
+  "$runtime_land2" \
+  "$runtime_land3" \
+  "$runtime_land_rules"; do
+  runtime_project_agnostic "$runtime_checked_section" "lifecycle cleanup binding"
+done
+
+pass "81b: runtime cleanup across pipeline exits and land handoffs"
+
 printf 'all install tests passed (%d passed, 0 failed)\n' "$passed"
 

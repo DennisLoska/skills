@@ -40,18 +40,22 @@ For GraphQL-limited checks, inspect `gh api repos/{owner}/{repo}/commits/{sha}/c
 
 For any watched PR, call `unwatch_pull_request` before handback, stopping, or asking the user a question, and before the next-feature handoff. The async turn ending solely to await a requested watcher wakeup keeps the watcher active; it is not a completed handback. Outside T3 Code, retain the existing CLI check and merge flow.
 
-When `auto-approve: true` is present (read from the spec header, or from the dispatch prompt when oneshot passes it), skip the menu: default to Keep PR open, report the URL, and continue to the handoff without waiting.
+Every actual finish or stop must pass through `verify`'s final cleanup gate before reporting completion, stopping, or performing a workspace transition. Reconcile owned resources and delegated receipts while the current worktree is available, and include the `Runtime cleanup:` line in the report. If cleanup is blocked, preserve existing resumable state, report the specific resource and failure, and do not finalize the handoff. An authorized asynchronous wait retains active monitoring and children and only requires verification-exit cleanup for already-finished verification steps.
+
+When `auto-approve: true` is present (read from the spec header, or from the dispatch prompt when oneshot passes it), skip the menu: default to Keep PR open, report the URL after verified cleanup, and continue to the handoff without waiting. `auto-approve` follows the same cleanup gate as the selected option.
 
 Otherwise present exactly these, get user choice:
 
-1. **Merge PR** - Apply the merge evidence rules below, then merge, immediately file `## Backlog` entries as tracking tickets (Part 4), and handoff (Part 3).
-2. **Keep PR open** - done, report URL (backlog entries stay in the PR body's `## Backlog` until merged; a merge performed outside `land` does not file them automatically, so Part 4 must be run manually after an external merge; or, if the repository's `AGENTS.md` requires creating tracking issues earlier on PR open / Keep PR open, run Part 4 now, since Part 4 annotates filed PR-body bullets (`[filed: <ticket url or id>]`) alongside `backlog filed:` in state so a later merge skips already-filed items even after state cleanup; list them in the report)
-3. **Keep branch** - done, report branch name
-4. **Discard** - report state and stop; destructive removal only on explicit user instruction afterward
+1. **Merge PR** - Apply the merge evidence rules below, then merge, immediately file `## Backlog` entries as tracking tickets (Part 4), and run the final cleanup gate before the Part 3 handoff.
+2. **Keep PR open** - run the final cleanup gate before reporting completion and the URL (backlog entries stay in the PR body's `## Backlog` until merged; a merge performed outside `land` does not file them automatically, so Part 4 must be run manually after an external merge; or, if the repository's `AGENTS.md` requires creating tracking issues earlier on PR open / Keep PR open, run Part 4 now, since Part 4 annotates filed PR-body bullets (`[filed: <ticket url or id>]`) alongside `backlog filed:` in state so a later merge skips already-filed items even after state cleanup; list them in the report).
+3. **Keep branch** - run the final cleanup gate before reporting completion and the branch name.
+4. **Discard** - run the final cleanup gate before reporting stop and before any explicitly authorized destructive worktree removal; report state and stop; destructive removal only on explicit user instruction afterward.
 
 ## Part 3 - Next-feature handoff
 
 Before this handoff in T3 Code, call `unwatch_pull_request` for each PR monitored by this parent thread.
+
+After `unwatch_pull_request` where applicable, run `verify`'s final cleanup gate before switching branches, detaching HEAD, or removing a worktree. Reconcile any earlier cleanup receipt idempotently while project-native teardown hooks and worktree ownership context remain available. Do not transition the workspace if cleanup is blocked. Include the `Runtime cleanup:` line in the handoff summary.
 
 Same menu as the standalone flow, reusable any time a PR is merged:
 
@@ -117,3 +121,4 @@ Run immediately after a successful merge in option 1 (before the handoff), or on
 - Merge decisions respect the AGENTS.md PR format rules verbatim
 - Discard requires explicit user instruction in the current turn
 - Every `gh` command in this skill must be a real subcommand; verify with `gh <cmd> --help` before using a new one.
+- Require `verify`'s final cleanup gate before every completed or stopped handoff; an authorized asynchronous wait is not a completed handoff. Preserve ownership and cleanup evidence when teardown is blocked. Cleanup never authorizes destructive git branch or worktree deletion on its own.
