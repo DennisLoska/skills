@@ -43,6 +43,7 @@ Skip any step = lying, not verifying
 
 - Before launching or acquiring a runtime resource, establish ownership by the current session, worktree, or run and identify a scoped teardown or release mechanism.
 - Record sufficient identity to stop, release, and verify the resource (task handles, process identities, daemon instances, lease identifiers, device session identifiers, browser tab identifiers).
+- Persist `runtime_resource:` handle records outside the working tree under `$(git rev-parse --git-dir)/info/runtime-resources/` (one per-task/child file, e.g., `<task-id>.log`, or a driver-supplied absolute path outside the working tree; never inside the repository working tree and never committed or `git add -f`'d). Include run/session/worktree identity, resource class, handle/identity, and the scoped teardown and status-check mechanism before/upon acquisition, and on resume positively re-establish ownership and current identity before teardown (never trust a stale PID or release a reassigned resource).
 - Discover project-native lifecycle and teardown hooks from target-repository documentation, manifests, scripts, or build-tool configuration. Never assume a fixed OS, language, framework, or build tool.
 - Delegated seats own cleanup of resources they acquire; the driver owns final reconciliation and the final cleanup gate.
 - **Never** kill unrelated processes, system services, physical devices, or another worktree's/session's active resources or leases. Blanket kills (`pkill -f`, `killall`) are forbidden.
@@ -58,7 +59,7 @@ Skip any step = lying, not verifying
 | **Virtual devices, device sessions & browser preview tabs** | Release run-owned virtual-device/emulator/simulator leases via repo-declared release/cleanup hooks when present. Close device sessions (such as `device_*` sessions) and browser preview tabs (such as `preview_*` tabs) opened by this run using their owning session/tab mechanism. Leave physical devices, unrelated sessions, and pre-existing tabs untouched. |
 | **Verification & one-line reporting** | Confirm via scoped status checks that no unretained run-owned background tasks, temporary servers, build daemons, virtual-device leases, device sessions, or preview tabs remain, and emit a one-line `Runtime cleanup:` report in the finish/stop summary. |
 
-Explicit user retention: a device session or browser preview tab may remain open only when the user explicitly asked to keep it open. Record the retention in the `Runtime cleanup:` line; do not keep an underlying lease unless required for that explicitly retained session.
+Explicit user retention: a device session or browser preview tab may remain open only when the user explicitly asked to keep it open, together with any run-owned backing resources required for that retained session or preview tab to function (such as its backing dev/test server or underlying virtual-device lease). Name every retained resource in the `Runtime cleanup:` line, leaving unrelated resources subject to cleanup; do not keep an underlying lease unless required for that explicitly retained session, nor keep any other backing resource not required for an explicitly retained session or preview tab.
 
 ### Two Gates
 
@@ -71,7 +72,7 @@ Explicit user retention: a device session or browser preview tab may remain open
 
 2. **Final cleanup gate** (before any completed or stopped run returns control to the user):
    - Reconcile run resource inventory and delegated-agent cleanup receipts.
-   - Stop/release all remaining run-owned resources (except explicitly retained device sessions or preview tabs and any underlying lease required for their operation).
+   - Stop/release all remaining run-owned resources (except explicitly retained device sessions or preview tabs and any run-owned backing resources required for their operation, such as a backing server or underlying lease).
    - Verify no unretained run-owned resources remain active (idempotent when already clean).
    - Include a concise one-line confirmation in the finish or stop summary:
      - Clean: `Runtime cleanup: none active.` or `Runtime cleanup: stopped 1 temporary server and 1 build daemon; released 1 virtual-device lease.`
