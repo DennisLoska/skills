@@ -2192,8 +2192,8 @@ if grep -rnE 'opencode-go/|req/5h|#(low|medium|high|xhigh|max)\b|gpt-[0-9]|gemin
   cat "$TMPROOT/leak-74.out" >&2
   fail "AGENTS.md, skills/ and agents/ carry no model ids or host quota strings"
 fi
-# Draft handoff may name provider transports. The five lifecycle skills may
-# name T3 tools; provider names elsewhere and model IDs remain forbidden.
+# Draft handoff may name provider transports. The lifecycle skills and merged
+# review prompt may name T3 tools; provider names elsewhere and model IDs remain forbidden.
 if python3 - "$ROOT" >"$TMPROOT/host-74.out" <<'PYHOST'
 from pathlib import Path
 import re
@@ -2206,6 +2206,7 @@ transport_pattern = re.compile(
 )
 transport_docs = {
     'skills/dispatch/SKILL.md',
+    'skills/dispatch/merged-reviewer-prompt.md',
     'skills/oneshot/SKILL.md',
     'skills/council/SKILL.md',
     'skills/land/SKILL.md',

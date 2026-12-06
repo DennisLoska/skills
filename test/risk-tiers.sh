@@ -34,6 +34,10 @@ def section(text, heading):
 
 agents = read("AGENTS.md")
 oneshot = read("skills/oneshot/SKILL.md")
+dispatch = read("skills/dispatch/SKILL.md")
+shape = read("skills/shape/SKILL.md")
+plan = read("skills/plan/SKILL.md")
+draft = section(dispatch, "## Draft Delegation Adapter (shape/design/plan only)")
 
 require(len(agents.encode("utf-8")) < 23800,
         "AGENTS.md exceeds Risk Tiers byte budget")
@@ -217,6 +221,128 @@ contains(section(oneshot, "## Phase 7: FINISH"), (
     "`T3`",
     "mode=nominal",
 ), "final risk reporting")
+
+draft = section(dispatch, "## Draft Delegation Adapter (shape/design/plan only)")
+contains(draft, (
+    "risk_tier",
+    "T1",
+    "T2",
+    "T3",
+    "cohesive single-feature",
+    "module interfaces/seams",
+    "multiple independent modules",
+    "architectural decisions",
+    "before walking the role ladder",
+    "no silent driver fallback",
+    "legacy driver drafting path",
+    "codebase-design",
+    "domain-modeling",
+), "draft tier adapter")
+
+for skill, text, role in (
+    ("shape", shape, "designer"),
+    ("plan", plan, "planner"),
+):
+    handoff = section(text, "## Profile-driven draft handoff")
+    contains(handoff, (
+        "risk_tier",
+        "`T1`",
+        "`T2`",
+        "`T3`",
+        f"for `{role}` from the active `PROVIDERS.md`",
+        "Draft Delegation Adapter",
+        "legacy driver path",
+        "Worker recursion guard",
+        "canonical docs",
+    ), f"{skill} tier handoff")
+
+reviews = section(dispatch, "## Review Stages")
+contains(reviews, (
+    "### T1",
+    "### T2",
+    "### T3",
+    "task_review: skipped reason=risk-tier-T1 task=<task-id> head=<sha>",
+    "skip the final task review",
+    "merged-reviewer-prompt.md",
+    "yellow-only",
+    "backlog: <finding line> (auto-deferred: T2 task review)",
+    "at most 1 fresh fixer + 1 fresh merged re-check",
+    "persistent red",
+    "debug",
+    "Stage 1",
+    "Stage 2",
+    "separate, sequential",
+    "Never combine",
+    "final task review",
+    'role: "review"',
+    'mode: "async"',
+    "shared-checkout",
+), "tier task review")
+
+t1_reviews = reviews.split("### T1", 1)[1].split("### T2", 1)[0]
+t2_reviews = reviews.split("### T2", 1)[1].split("### T3", 1)[0]
+t3_reviews = reviews.split("### T3", 1)[1]
+
+contains(t1_reviews, (
+    "skip per-task",
+    "skip the final task review",
+    "risk-tier-T1",
+), "T1 task review skip")
+
+contains(t2_reviews, (
+    "merged-reviewer-prompt.md",
+    "auto-deferred: T2 task review",
+    "at most 1 fresh fixer + 1 fresh merged re-check",
+    "persistent red",
+    "omit the separate final task review",
+), "T2 review cap")
+
+contains(t3_reviews, (
+    "Stage 1",
+    "spec-reviewer-prompt.md",
+    "Stage 2",
+    "quality-reviewer-prompt.md",
+    "separate, sequential",
+    "Never combine",
+    "final task review",
+), "T3 review ordering")
+require(
+    t3_reviews.index("spec-reviewer-prompt.md")
+    < t3_reviews.index("quality-reviewer-prompt.md"),
+    "T3 spec review must precede quality review",
+)
+
+require(Path("skills/dispatch/merged-reviewer-prompt.md").is_file(),
+        "merged task reviewer prompt is missing")
+merged = read("skills/dispatch/merged-reviewer-prompt.md")
+contains(merged, (
+    "task-reviewer",
+    "`high`",
+    'role: "review"',
+    'mode: "async"',
+    'isolation: "shared"',
+    "fresh clientRequestId",
+    "tester-written",
+    "GLOSSARY.md",
+    "security",
+    "data integrity",
+    "spec compliance",
+    "code quality",
+    "FAIL only for red",
+    "yellow-only review returns PASS",
+    "path:line: emoji severity: problem. fix.",
+    "Tests status:",
+    "Never edit",
+), "merged reviewer prompt")
+
+templates = section(dispatch, "## Prompt Templates")
+contains(templates, (
+    "merged-reviewer-prompt.md",
+    "spec-reviewer-prompt.md",
+    "quality-reviewer-prompt.md",
+), "task reviewer templates")
+
+print("PASS: tier draft delegation and task review contracts")
 
 print("PASS: core Risk Tiers contracts")
 PY

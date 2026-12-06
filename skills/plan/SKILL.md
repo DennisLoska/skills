@@ -11,7 +11,7 @@ description: Use when you have a spec or requirements for a multi-step task, bef
 
 **Worker recursion guard:** If already executing a `designer` or `planner` draft brief, perform only the scoped read-only draft directly and return draft text + decisions. No repository edits, commits, execution, child delegation or recursive skill invocation; skip this skill's driver gates and downstream handoffs.
 
-After reading the approved spec and mapping relevant files, before decomposing tasks, the driver reads `../dispatch/SKILL.md` **Draft Delegation Adapter** and executes its procedure for `planner` from the active `PROVIDERS.md`. This is mandatory delegation when the role exists, not an advisory recommendation or a session switch. Ask the worker for a complete implementation-plan draft in this skill’s header and task format, exact paths, test/code steps, commands, expected results and commit points; no placeholders. Supply the relevant context and constraints; do not delegate conversation or the workflow. When the role is absent, retain this skill's existing legacy driver path.
+After reading the approved spec and mapping relevant files, before decomposing tasks, the driver reads `../dispatch/SKILL.md` **Draft Delegation Adapter** and executes its procedure for `planner` from the active `PROVIDERS.md`. The Draft Delegation Adapter first resolves the effective `risk_tier`: `T1` uses a concise driver-authored plan, `T2` delegates when the complexity threshold is met, and `T3` uses full profile-driven delegation. When the adapter says delegation is required and the role exists, it is mandatory, not an advisory recommendation or a session switch. A tier-directed driver draft or an absent role uses the legacy driver path; unavailable required configured rungs do not. When delegating, ask the worker for a complete implementation-plan draft in this skill’s header and task format, exact paths, test/code steps, commands, expected results and commit points; no placeholders. Supply the relevant context and constraints; do not delegate conversation or the workflow.
 
 The driver reads/applies the returned draft against canonical docs and owns conversation, approvals, artifact edits/commits, self-review and phase advancement. Plan returns to oneshot after drafting; the planner never invokes dispatch or executes its plan.
 
@@ -166,7 +166,7 @@ For standalone use only, offer the execution choice after saving the plan:
 
 **Dispatched chosen:**
 - **REQUIRED SKILL:** invoke the dispatch skill via the skill tool
-- Fresh subagent per task + two-stage review
+- Fresh subagent per task + full T3-equivalent two-stage review and final task review outside an active oneshot run; otherwise follow the effective risk tier.
 
 **Inline chosen:**
 - Execute in batches with a review checkpoint after each batch
