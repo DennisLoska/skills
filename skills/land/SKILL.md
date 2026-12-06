@@ -55,7 +55,7 @@ Otherwise present exactly these, get user choice:
 
 Before this handoff in T3 Code, call `unwatch_pull_request` for each PR monitored by this parent thread.
 
-After `unwatch_pull_request` where applicable, run `verify`'s final cleanup gate before switching branches, detaching HEAD, or removing a worktree. Reconcile any earlier cleanup receipt idempotently while project-native teardown hooks and worktree ownership context remain available. Do not transition the workspace if cleanup is blocked. Include the `Runtime cleanup:` line in the handoff summary.
+After `unwatch_pull_request` where applicable, run `verify`'s final cleanup gate before switching branches, detaching HEAD, or removing a worktree. Reconcile any earlier cleanup receipt idempotently while project-native teardown hooks and worktree ownership context remain available. Do not transition the workspace if cleanup is blocked. Before removing a linked worktree when explicitly retained runtime handle records exist, relocate those retained records to `$(git rev-parse --git-common-dir)/info/runtime-resources/<run-id>/` or end retention and stop/release the retained resources first; otherwise block worktree removal so retained resources never lose their ownership records. Include the `Runtime cleanup:` line in the handoff summary.
 
 Same menu as the standalone flow, reusable any time a PR is merged:
 
@@ -66,7 +66,7 @@ Same menu as the standalone flow, reusable any time a PR is merged:
    - Report: "Ready for next task on `<default branch>` at `<short-sha>`"
 2. **Linked git worktree (where `<default branch>` is already checked out in the main repository root):**
    - Do not run `git checkout <default>` inside the linked worktree if git reports `<default>` is already used by another worktree. Instead, fast-forward the default branch ref via `git fetch origin <default>:<default>` (or `git fetch origin <default>`).
-   - If the session is inside a temporary worktree the user asked to clean up, move the session back to the main checkout and remove the worktree (use the host's worktree tool when available, or `git worktree remove` from the main checkout), then prune the merged local branch if requested (`git branch -d <branch>`). Otherwise, detach HEAD at `origin/<default>` (`git checkout --detach origin/<default>`) so the merged feature branch is free and the worktree stays at the latest default commit.
+   - If the session is inside a temporary worktree the user asked to clean up, first verify no explicitly retained runtime handle records exist in that worktree's git directory (relocate them to `$(git rev-parse --git-common-dir)/info/runtime-resources/<run-id>/` or end retention and stop/release the retained resources first; otherwise block worktree removal), then move the session back to the main checkout and remove the worktree (use the host's worktree tool when available, or `git worktree remove` from the main checkout), then prune the merged local branch if requested (`git branch -d <branch>`). Otherwise, detach HEAD at `origin/<default>` (`git checkout --detach origin/<default>`) so the merged feature branch is free and the worktree stays at the latest default commit.
    - Report: "Ready for next task on `<default branch>` at `<short-sha>`"
 
 ## Part 4 - Backlog tickets (after merge)

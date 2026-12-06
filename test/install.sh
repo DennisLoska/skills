@@ -3578,6 +3578,14 @@ runtime_require "$runtime_verify" \
   "worktree isolation requires driver-supplied durable handle path"
 
 runtime_require "$runtime_verify" \
+  'Define `<run-id>` as the persisted `run_id:` from `oneshot-state.md`' \
+  "verify defines run-id from persisted oneshot-state run_id"
+
+runtime_require "$runtime_verify" \
+  'or a session-/worktree-scoped identifier (such as a session ID or timestamp-slug) during standalone `verify` runs' \
+  "verify defines standalone run-id fallback"
+
+runtime_require "$runtime_verify" \
   'Discover project-native lifecycle and teardown hooks' \
   "project-native teardown discovery"
 
@@ -3710,6 +3718,14 @@ runtime_require "$runtime_verify" \
   "final cleanup gate prunes reconciled per-run handle files"
 
 runtime_require "$runtime_verify" \
+  '$(git rev-parse --git-common-dir)/info/runtime-resources/<run-id>/' \
+  "final cleanup gate relocates retained records to git-common-dir before linked worktree removal"
+
+runtime_require "$runtime_verify" \
+  'or end retention and release the retained resources first (otherwise block worktree removal)' \
+  "final cleanup gate blocks linked worktree removal unless retained records are relocated or retention ended"
+
+runtime_require "$runtime_verify" \
   'Runtime cleanup: none active.' \
   "clean runtime report"
 
@@ -3768,8 +3784,19 @@ pass "81a: canonical runtime cleanup contract and harness limits"
 runtime_oneshot="$ROOT/skills/oneshot/SKILL.md"
 runtime_land="$ROOT/skills/land/SKILL.md"
 
+runtime_phase1="$(runtime_section \
+  "$runtime_oneshot" '## Phase 1: SHAPE')"
+
+runtime_require "$runtime_phase1" \
+  'generate a unique `run_id:`, and record it' \
+  "Phase 1 generates and records run_id in oneshot-state"
+
 runtime_phase4="$(runtime_section \
   "$runtime_oneshot" '## Phase 4: VERIFY')"
+
+runtime_require "$runtime_phase4" \
+  'passing `Runtime handle path:` (using the persisted `run_id:` from `oneshot-state.md`)' \
+  "Phase 4 passes Runtime handle path using persisted run_id"
 
 runtime_require "$runtime_phase4" \
   "Complete \`verify\`'s verification exit gate on both pass and fail" \
@@ -3785,6 +3812,10 @@ runtime_require "$runtime_phase4" \
 
 runtime_phase65="$(runtime_section \
   "$runtime_oneshot" '## Phase 6.5: MAKE-CI-GREEN')"
+
+runtime_require "$runtime_phase65" \
+  'Pass `Runtime handle path:` (using the persisted `run_id:` from `oneshot-state.md`)' \
+  "Phase 6.5 passes Runtime handle path using persisted run_id"
 
 runtime_require "$runtime_phase65" \
   "Complete \`verify\`'s verification exit gate for every finished local CI verification run" \
@@ -3825,8 +3856,20 @@ runtime_require "$runtime_phase7" \
   'info/runtime-resources/<run-id>/' \
   "Phase 7 prunes current run handle directory on verified completion"
 
+runtime_require "$runtime_phase7" \
+  '$(git rev-parse --git-common-dir)/info/runtime-resources/<run-id>/' \
+  "Phase 7 relocates retained handle records to git-common-dir before linked worktree removal"
+
+runtime_require "$runtime_phase7" \
+  'or end retention first before worktree removal' \
+  "Phase 7 requires relocation or ending retention before linked worktree removal"
+
 runtime_state="$(runtime_section \
   "$runtime_oneshot" '## State Artifact')"
+
+runtime_require "$runtime_state" \
+  '`primary_rungs`, `run_id`, `phase`' \
+  "lossless state keys include run_id"
 
 runtime_require "$runtime_state" \
   '`runtime_resource:`' \
@@ -3851,6 +3894,10 @@ runtime_require "$runtime_state" \
 runtime_require "$runtime_state" \
   'for isolated worktree dispatches with `isolation: "worktree"`, the driver MUST supply its own durable absolute handle path `<driver-git-dir>/info/runtime-resources/<run-id>/<task-id>.log`' \
   "state artifact requires driver-supplied durable handle path for worktree isolation"
+
+runtime_require "$runtime_state" \
+  'Use the persisted `run_id:` from `oneshot-state.md` as `<run-id>`, and pass `Runtime handle path:`' \
+  "state artifact defines run_id propagation to Runtime handle path"
 
 runtime_require "$runtime_state" \
   'never trust a stale PID or release a reassigned resource' \
@@ -3961,6 +4008,14 @@ runtime_require "$runtime_land3" \
   "blocked cleanup prevents workspace transition"
 
 runtime_require "$runtime_land3" \
+  '$(git rev-parse --git-common-dir)/info/runtime-resources/<run-id>/' \
+  "land handoff relocates retained handle records to git-common-dir before linked worktree removal"
+
+runtime_require "$runtime_land3" \
+  'or end retention and stop/release the retained resources first; otherwise block worktree removal' \
+  "land handoff blocks linked worktree removal unless retained records are relocated or retention ended"
+
+runtime_require "$runtime_land3" \
   'Include the `Runtime cleanup:` line in the handoff summary.' \
   "handoff reports cleanup evidence"
 
@@ -3976,6 +4031,7 @@ runtime_require "$runtime_land_rules" \
   "cleanup does not grant deletion authorization"
 
 for runtime_checked_section in \
+  "$runtime_phase1" \
   "$runtime_phase4" \
   "$runtime_phase65" \
   "$runtime_phase7" \
@@ -4007,6 +4063,14 @@ runtime_agent_contract() {
   runtime_require "$1" \
     '$(git rev-parse --git-dir)/info/runtime-resources/' \
     "$2 persists runtime handles under git-dir info/runtime-resources"
+
+  runtime_require "$1" \
+    '<run-id>/<task-id>.log' \
+    "$2 uses run-scoped per-task handle log path"
+
+  runtime_require "$1" \
+    'isolation: "worktree"' \
+    "$2 requires driver-supplied durable handle path under worktree isolation"
 
   runtime_require "$1" \
     'Prefer non-daemon or one-shot builds in non-interactive runs' \
