@@ -694,12 +694,13 @@ Step 0: run `git branch --show-current`; if it prints main or master, reply `wro
 - Permissions are last-match-wins: broad allows come first, narrow denies last, so the denies are the policy.
 - `too-big.`: the task exceeds the brief (scope discovered mid-task); reply exactly that plus one line why.
 - `needs-confirm.`: a destructive or ambiguous action needs the controller's confirmation before proceeding.
+- Early refusal cleanup: when returning early with any refusal marker (`too-big.`, `needs-confirm.`, `confidential-refused.`, `wrong-branch.`), preserve the required refusal marker while still tearing down any run-owned runtime resources acquired so far and including a `Runtime cleanup:` line before returning.
 
 ## Runtime & Process Cleanup
 
-- Before any resource-producing work, read and follow the Runtime & Process Cleanup contract in the `verify` skill before acquiring runtime resources: establish ownership by this run, record resource identities and scoped teardown mechanisms, persist resource handles as they are acquired so cancellation or failure does not lose resource identities, and respect existing permissions.
+- Before any resource-producing work, read and follow the Runtime & Process Cleanup contract in the `verify` skill before acquiring runtime resources: establish ownership by this run, record resource identities and scoped teardown mechanisms, persist resource handles as they are acquired so cancellation or failure does not lose resource identities by writing per-task `runtime_resource:` handle records outside the repository working tree under `$(git rev-parse --git-dir)/info/runtime-resources/` (e.g., `<task-id>.log`, or a driver-supplied absolute path outside the working tree; never inside the working tree and never committed), and respect existing permissions.
 - Prefer non-daemon or one-shot builds in non-interactive runs when supported by the project's build tool.
-- Tear down and verify run-owned resources no longer needed before returning, including on task failure; never terminate unrelated resources or use broader cleanup because a scoped hook fails.
+- Tear down and verify run-owned resources no longer needed before returning, including on task failure or early refusal (`too-big.`, `needs-confirm.`, `confidential-refused.`, `wrong-branch.`); when returning early with any refusal marker, preserve the required refusal marker while still tearing down run-owned resources acquired so far and including a `Runtime cleanup:` line before returning. Never terminate unrelated resources or use broader cleanup because a scoped hook fails.
 - In the receipt, report cleanup evidence and all remaining owned resource handles to the driver. Include ownership identities, reasons for any remaining resources, and scoped teardown/status-check mechanisms. Report unverified cleanup as blocked rather than claiming it succeeded.
 
 ## Receipt format

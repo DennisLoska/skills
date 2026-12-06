@@ -40,7 +40,10 @@ dispatch through the AGENTS.md Dispatch Adapter: role `tester` (seat model and e
        - **Files:** test file paths written
        - **Command:** exact test command run
        - **Result:** concise failure excerpt proving the tests fail for the right reason
+       - **Runtime cleanup:** verified cleanup evidence, explicitly retained resources, or BLOCKED with remaining owned handles ("none active" if no runtime resources remain)
        - **Notes:** any concerns or "none"
+
+    Runtime resources: persist any acquired `runtime_resource:` handle records outside the working tree under `$(git rev-parse --git-dir)/info/runtime-resources/` (or a driver-supplied absolute path outside the working tree; never inside the working tree or committed) and clean up verification/test-only resources before returning.
 
     Work from: [directory] (current checkout or worktree on the feature branch)
 ```
