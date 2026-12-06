@@ -3894,5 +3894,138 @@ done
 
 pass "81b: runtime cleanup across pipeline exits and land handoffs"
 
+# 81c. Resource-producing agent contracts and installer propagation.
+runtime_agent_contract() {
+  runtime_require "$1" \
+    'read and follow the Runtime & Process Cleanup contract in the `verify` skill' \
+    "$2 reads the canonical cleanup contract"
+
+  runtime_require "$1" \
+    'before acquiring runtime resources' \
+    "$2 establishes ownership before acquisition"
+
+  runtime_require "$1" \
+    'Prefer non-daemon or one-shot builds in non-interactive runs' \
+    "$2 prefers non-daemon builds"
+
+  runtime_require "$1" \
+    'including on task failure' \
+    "$2 cleans up on task failure"
+
+  runtime_require "$1" \
+    'Tear down and verify run-owned resources no longer needed before returning' \
+    "$2 verifies teardown before returning"
+
+  runtime_require "$1" \
+    'report cleanup evidence and all remaining owned resource handles to the driver' \
+    "$2 reports evidence and remaining ownership"
+
+  runtime_require "$1" \
+    'Runtime cleanup:' \
+    "$2 has a runtime cleanup receipt"
+
+  runtime_project_agnostic "$1" "$2 runtime cleanup contract"
+}
+
+for runtime_seat in tester implementer implementer-deep; do
+  runtime_agent_body="$(
+    awk '
+      /^## Runtime & Process Cleanup$/ { found = 1 }
+      found { print }
+    ' "$ROOT/agents/$runtime_seat.md"
+  )"
+
+  runtime_agent_contract "$runtime_agent_body" "$runtime_seat"
+done
+
+pass "81c: resource-producing seats own and report runtime cleanup"
+
+# 81d. Install source contracts into an isolated fixture.
+runtime_dest="$TMPROOT/runtime-cleanup-dest"
+runtime_install_home="$TMPROOT/runtime-cleanup-home"
+mkdir -p "$runtime_install_home"
+
+runtime_rc=0
+HOME="$runtime_install_home" \
+  OPENCODE_CONFIG="$runtime_dest" \
+  "$INSTALL" </dev/null \
+  >"$TMPROOT/runtime-cleanup-install.out" 2>&1 || runtime_rc=$?
+
+[ "$runtime_rc" -eq 0 ] || {
+  cat "$TMPROOT/runtime-cleanup-install.out" >&2
+  fail "81d: isolated runtime cleanup install exits 0"
+}
+
+cmp -s "$ROOT/AGENTS.md" "$runtime_dest/HARNESS.md" ||
+  fail "81d: installed HARNESS.md preserves the source contract"
+
+runtime_installed_harness="$(runtime_section \
+  "$runtime_dest/HARNESS.md" \
+  '## Context Hygiene and Subagent Routing')"
+
+runtime_require "$runtime_installed_harness" \
+  'Runtime & Process Cleanup contract at verification exit and every finish/stop' \
+  "installed harness cleanup binding"
+
+for runtime_skill in verify oneshot land; do
+  cmp -s \
+    "$ROOT/skills/$runtime_skill/SKILL.md" \
+    "$runtime_dest/skills/$runtime_skill/SKILL.md" ||
+    fail "81d: installed $runtime_skill skill preserves cleanup contract"
+done
+
+for runtime_seat in tester implementer implementer-deep; do
+  runtime_agent_body="$(
+    awk '
+      /^## Runtime & Process Cleanup$/ { found = 1 }
+      found { print }
+    ' "$runtime_dest/agents/$runtime_seat.md"
+  )"
+
+  runtime_agent_contract "$runtime_agent_body" "installed $runtime_seat"
+
+  # Provider-specific frontmatter can be rendered differently.
+  # Compare the operational body, not the rendered tool/model pins.
+  runtime_source_body="$(
+    awk '
+      /^## Runtime & Process Cleanup$/ { found = 1 }
+      found { print }
+    ' "$ROOT/agents/$runtime_seat.md"
+  )"
+
+  [ "$runtime_agent_body" = "$runtime_source_body" ] ||
+    fail "81d: installed $runtime_seat preserves the operational contract"
+done
+
+# Verify the Antigravity rule copy independently using ANTIGRAVITY_CONFIG.
+runtime_ag_dest="$TMPROOT/runtime-cleanup-antigravity"
+runtime_ag_oc="$TMPROOT/runtime-cleanup-antigravity-oc"
+
+runtime_rc=0
+OPENCODE_CONFIG="$runtime_ag_oc" \
+  ANTIGRAVITY_CONFIG="$runtime_ag_dest" \
+  "$INSTALL" --target antigravity </dev/null \
+  >"$TMPROOT/runtime-cleanup-antigravity.out" 2>&1 || runtime_rc=$?
+
+[ "$runtime_rc" -eq 0 ] || {
+  cat "$TMPROOT/runtime-cleanup-antigravity.out" >&2
+  fail "81d: isolated Antigravity install exits 0"
+}
+
+runtime_ag_rule="$runtime_ag_dest/rules/HARNESS.md"
+[ -f "$runtime_ag_rule" ] ||
+  fail "81d: Antigravity rule file exists at rules/HARNESS.md"
+
+grep -qF '# Cybernetic SDLC Harness' "$runtime_ag_rule" ||
+  fail "81d: Antigravity rule file carries harness header"
+
+grep -qF 'Runtime & Process Cleanup contract at verification exit and every finish/stop' "$runtime_ag_rule" ||
+  fail "81d: Antigravity rule output preserves cleanup binding"
+
+[ "$(wc -c <"$runtime_ag_rule")" -lt 24000 ] ||
+  fail "81d: Antigravity rule stays below 24000 bytes"
+
+pass "81d: installed cleanup contracts and Antigravity rule limit"
+
 printf 'all install tests passed (%d passed, 0 failed)\n' "$passed"
 

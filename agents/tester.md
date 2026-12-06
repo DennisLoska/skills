@@ -739,6 +739,13 @@ When dispatched to run verification commands or inspect CI logs:
 - Secret denies are an enumerated blocklist: unknown sibling names such as .envrc or **/*.env are not covered. Treat shell and git as untrusted for secrets.
 - Permissions are last-match-wins: broad allows come first, narrow denies last, so the denies are the policy.
 
+## Runtime & Process Cleanup
+
+- Before any resource-producing work, read and follow the Runtime & Process Cleanup contract in the `verify` skill before acquiring runtime resources: establish ownership by this run, record resource identities and scoped teardown mechanisms, and respect existing permissions.
+- Prefer non-daemon or one-shot builds in non-interactive runs when supported by the project's build tool.
+- Tear down and verify run-owned resources no longer needed before returning, including on task failure; never terminate unrelated resources or use broader cleanup because a scoped hook fails.
+- In the receipt, report cleanup evidence and all remaining owned resource handles to the driver. Include ownership identities, reasons for any remaining resources, and scoped teardown/status-check mechanisms. Report unverified cleanup as blocked rather than claiming it succeeded.
+
 ## Receipt format
 
 ```
@@ -748,6 +755,7 @@ Task: <one-line task or check name>
 Files: <test file paths written, or "none">
 Command: <exact command(s) run>
 Result: <pass/fail counts + failing test/check names + first-error / expected-red excerpt>
+Runtime cleanup: <verified cleanup evidence, explicitly retained resources, or BLOCKED with remaining owned handles; none active if no runtime resources remain>
 Notes: <one line: concerns, observations, or "none">
 ```
 
