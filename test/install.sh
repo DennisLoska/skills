@@ -2641,17 +2641,19 @@ cat >"$OC_FAULT_SITE/sitecustomize.py" <<'PYHOOK'
 import errno
 import os
 
+config_path = os.path.realpath(os.environ["TEST_OC_CONFIG"])
+
 if os.environ.get("TEST_OC_FAULT") == "writable":
     original_access = os.access
     def access(path, mode, *args, **kwargs):
-        if path == os.environ["TEST_OC_CONFIG"] and mode == os.W_OK:
+        if path == config_path and mode == os.W_OK:
             return True
         return original_access(path, mode, *args, **kwargs)
     os.access = access
 elif os.environ.get("TEST_OC_FAULT") == "link":
     original_link = os.link
     def link(src, dst, *args, **kwargs):
-        if dst == os.environ["TEST_OC_CONFIG"]:
+        if dst == config_path:
             raise OSError(errno.EOPNOTSUPP, "injected hard-link failure")
         return original_link(src, dst, *args, **kwargs)
     os.link = link
