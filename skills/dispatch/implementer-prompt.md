@@ -29,6 +29,7 @@ dispatch through the AGENTS.md Dispatch Adapter: role `implementer` for standard
     [Scene-setting: where this fits, dependencies, architectural context]
 
     Domain vocabulary: <glossary terms this task must honor, or "none">
+    Runtime handle path: <driver-supplied durable absolute path, e.g. <driver-git-dir>/info/runtime-resources/<run-id>/<task-id>.log (required for worktree isolation; otherwise default to $(git rev-parse --git-dir)/info/runtime-resources/<run-id>/<task-id>.log)>
 
     ## Before You Begin
 
@@ -50,7 +51,7 @@ dispatch through the AGENTS.md Dispatch Adapter: role `implementer` for standard
     5. Self-review (see below)
     6. Report back
 
-    Runtime resources: persist any acquired `runtime_resource:` handle records outside the working tree under `$(git rev-parse --git-dir)/info/runtime-resources/` (or a driver-supplied absolute path outside the working tree; never inside the working tree or committed) and tear down run-owned resources no longer needed before returning.
+    Runtime resources: persist any acquired `runtime_resource:` handle records outside the working tree at the driver-supplied `Runtime handle path` when provided (required under `isolation: "worktree"`; otherwise under `$(git rev-parse --git-dir)/info/runtime-resources/`, e.g., `<run-id>/<task-id>.log`; never inside the working tree or committed) and tear down run-owned resources no longer needed before returning.
 
     Work from: [directory] (current checkout or worktree on the feature branch)
 

@@ -3570,6 +3570,14 @@ runtime_require "$runtime_verify" \
   "canonical uncommitted runtime handle persistence path"
 
 runtime_require "$runtime_verify" \
+  '$(git rev-parse --git-dir)/info/runtime-resources/<run-id>/<task-id>.log' \
+  "per-run runtime handle file layout"
+
+runtime_require "$runtime_verify" \
+  'isolation: "worktree"' \
+  "worktree isolation requires driver-supplied durable handle path"
+
+runtime_require "$runtime_verify" \
   'Discover project-native lifecycle and teardown hooks' \
   "project-native teardown discovery"
 
@@ -3658,6 +3666,22 @@ runtime_require "$runtime_verify" \
   "verification exit gate covers pass and fail"
 
 runtime_require "$runtime_verify" \
+  'Stop verification-only dev/test servers and background tasks (except run-owned backing resources required for an explicitly retained device session or preview tab).' \
+  "verification exit gate stops verification-only servers with retention exception"
+
+runtime_require "$runtime_verify" \
+  'Stop applicable run-owned build daemons started for verification (except any run-owned backing resource required for an explicitly retained device session or preview tab).' \
+  "verification exit gate stops verification-only build daemons with retention exception"
+
+runtime_require "$runtime_verify" \
+  'Release verification-only virtual-device leases and close verification-only device sessions and preview tabs (subject to explicit user retention).' \
+  "verification exit gate releases verification-only devices and tabs"
+
+runtime_require "$runtime_verify" \
+  'Verify termination/release via scoped status checks and record cleanup evidence.' \
+  "verification exit gate verifies termination and records evidence"
+
+runtime_require "$runtime_verify" \
   'Do not advance past a passing verification gate while required cleanup is unverified.' \
   "unverified cleanup blocks verification progression"
 
@@ -3680,6 +3704,10 @@ runtime_require "$runtime_verify" \
 runtime_require "$runtime_verify" \
   'idempotent when already clean' \
   "idempotent final cleanup"
+
+runtime_require "$runtime_verify" \
+  'prune reconciled per-run handle files under `$(git rev-parse --git-dir)/info/runtime-resources/<run-id>/` after verified clean completion' \
+  "final cleanup gate prunes reconciled per-run handle files"
 
 runtime_require "$runtime_verify" \
   'Runtime cleanup: none active.' \
@@ -3793,6 +3821,10 @@ runtime_require "$runtime_phase7" \
   'Runtime cleanup: BLOCKED -' \
   "Phase 7 reports cleanup blocker"
 
+runtime_require "$runtime_phase7" \
+  'info/runtime-resources/<run-id>/' \
+  "Phase 7 prunes current run handle directory on verified completion"
+
 runtime_state="$(runtime_section \
   "$runtime_oneshot" '## State Artifact')"
 
@@ -3811,6 +3843,14 @@ runtime_require "$runtime_state" \
 runtime_require "$runtime_state" \
   '$(git rev-parse --git-dir)/info/runtime-resources/' \
   "state artifact specifies delegated runtime handle path"
+
+runtime_require "$runtime_state" \
+  'info/runtime-resources/<run-id>/' \
+  "state artifact scopes runtime handles per run"
+
+runtime_require "$runtime_state" \
+  'for isolated worktree dispatches with `isolation: "worktree"`, the driver MUST supply its own durable absolute handle path `<driver-git-dir>/info/runtime-resources/<run-id>/<task-id>.log`' \
+  "state artifact requires driver-supplied durable handle path for worktree isolation"
 
 runtime_require "$runtime_state" \
   'never trust a stale PID or release a reassigned resource' \
@@ -3846,6 +3886,10 @@ runtime_require "$runtime_errors" \
 runtime_require "$runtime_errors" \
   '$(git rev-parse --git-dir)/info/runtime-resources/' \
   "error handling specifies delegated runtime handle path"
+
+runtime_require "$runtime_errors" \
+  'for `isolation: "worktree"` dispatches, the driver MUST pass its own durable absolute handle path `<driver-git-dir>/info/runtime-resources/<run-id>/<task-id>.log`' \
+  "error handling requires driver-supplied durable handle path for worktree isolation"
 
 runtime_require "$runtime_errors" \
   'missing post-cancellation cleanup or handle evidence as a cleanup blocker (`Runtime cleanup: BLOCKED -`)' \
@@ -4004,6 +4048,10 @@ for runtime_seat in tester implementer implementer-deep; do
   )"
 
   runtime_agent_contract "$runtime_agent_body" "$runtime_seat"
+
+  if grep -Eq 'too-big\.[^[:cntrl:]]*reply exactly|reply exactly[^[:cntrl:]]*too-big\.' "$ROOT/agents/$runtime_seat.md"; then
+    fail "81c: $runtime_seat too-big refusal must not use reply exactly"
+  fi
 done
 
 runtime_tester_mode1="$(
@@ -4046,6 +4094,15 @@ for runtime_prompt in tester-prompt implementer-prompt; do
   runtime_require "$runtime_prompt_body" \
     '$(git rev-parse --git-dir)/info/runtime-resources/' \
     "$runtime_prompt specifies uncommitted runtime handle path"
+  runtime_require "$runtime_prompt_body" \
+    'Runtime handle path:' \
+    "$runtime_prompt includes runtime handle path placeholder"
+  runtime_require "$runtime_prompt_body" \
+    'worktree isolation' \
+    "$runtime_prompt documents worktree isolation handle path"
+  runtime_require "$runtime_prompt_body" \
+    'isolation: "worktree"' \
+    "$runtime_prompt requires driver-supplied handle path under worktree isolation"
   runtime_project_agnostic "$runtime_prompt_body" "$runtime_prompt"
 done
 
