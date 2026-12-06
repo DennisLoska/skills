@@ -197,6 +197,20 @@ contains(state, (
     "Never overwrite the state artifact with a truncated summary",
 ), "tier state and resume")
 
+receipt_context = "council_receipt_context: round=<n> tier=<T1|T2|T3> head=<sha>"
+legacy_delimiter = "council_receipt_legacy: tier=T3"
+contains(state, (
+    "lacks both tier keys and `council_receipt_context:` records",
+    f"appending `{legacy_delimiter}` after the existing records",
+    "Before initializing the tier keys",
+    "All new receipts require context",
+    "valid final round-3 verdict",
+    "never reuse lower-tier receipts after escalation",
+    receipt_context,
+    "every member, vote, captain ruling and verdict line",
+    "current round, effective tier and HEAD",
+), "oneshot legacy adoption and receipt binding")
+
 for heading in (
     "## Phase 1: SHAPE",
     "## Phase 2: PLAN",
@@ -240,6 +254,17 @@ contains(section(oneshot, "## Phase 7: FINISH"), (
     "mode=nominal",
 ), "final risk reporting")
 
+finish_gate = next(line for line in section(oneshot, "## Phase 7: FINISH").splitlines()
+                   if line.startswith("1. Read effective"))
+contains(finish_gate, (
+    receipt_context,
+    "final `council_verdict:` and its paired `council_member:`, `reviewer_vote:`, and captain ruling receipts",
+    "round, effective tier and HEAD must all match",
+    legacy_delimiter,
+    "valid final round-3 verdict",
+    "Never reuse lower-tier receipts after escalation",
+), "Phase 7 receipt validation and legacy compatibility")
+
 draft = section(dispatch, "## Draft Delegation Adapter (shape/design/plan only)")
 contains(draft, (
     "risk_tier",
@@ -260,6 +285,9 @@ contains(draft, (
     "`T2`: delegate when the change spans multiple independent modules, alters module interfaces/seams, or requires architectural decisions",
     "Use the concise driver draft path for cohesive single-feature work that meets none of those criteria, even when it touches multiple files or modules",
 ), "T2 draft complexity threshold")
+contains(section(draft, "### Risk-tier gate"), (
+    "Standalone runs outside an active oneshot run and pre-upgrade runs retain this behavior.",
+), "standalone draft T3 compatibility")
 
 for skill, text, role in (
     ("shape", shape, "designer"),
@@ -465,11 +493,22 @@ contains(rounds, (
 ), "council tier escalation")
 
 contains(section(council, "## Output format"), (
-    "Immediately precede every `council_member:`, `reviewer_vote:`, and `council_verdict:` record with `council_receipt_context: round=<n> tier=<T1|T2|T3> head=<sha>`",
+    f"Immediately precede every `council_member:`, `reviewer_vote:`, captain ruling (each `<finding-id>: accept | defer | reject: <reason>` line, `Captain verdict:`, and `captain overruled:` record), and `council_verdict:` record with `{receipt_context}`",
+    "Finding IDs are round-local: a historical ruling with the same ID is not a ruling on the current round's finding",
     "Record the lower-tier verdict and its context before changing `risk_tier`",
     "require matching round, tier and HEAD, not just the same SHA",
     "do not reuse or relabel earlier-round or lower-tier receipts after escalation, even at identical HEAD",
 ), "council round, tier and HEAD receipt binding")
+contains(section(council, "## Output format"), (
+    "lacks both tier keys and `council_receipt_context:` records",
+    "Before initializing the tier keys",
+    f"appending `{legacy_delimiter}` after the existing records",
+    "this delimiter covers only receipts already present before adoption",
+    "A valid legacy final verdict remains usable at its original round and HEAD",
+    "absence of the new context alone does not require another review or strand a completed round 3",
+    "Do not apply this exception to new receipts, to state with a history of `T1`/`T2`",
+    "All new receipts require context",
+), "council legacy round-3 compatibility")
 
 contains(section(council, "## No test suite"), (
     "`T3`",
@@ -536,6 +575,17 @@ contains(rules, (
     "SKIPPED",
     "final cleanup gate",
 ), "risk-tier land merge gate")
+contains(rules, (
+    receipt_context,
+    "immediately preceding the effective last `council_verdict:` and every paired `council_member:`, `reviewer_vote:` and captain ruling receipt",
+    "Require each context to match the final verdict's round, effective `risk_tier` and reviewed HEAD",
+    "Do not combine different rounds' receipts or use lower-tier receipts to satisfy an escalated tier",
+    legacy_delimiter,
+    "under the pre-upgrade same-HEAD review requirements at their original round when the effective tier is T3",
+    "including a valid final round-3 verdict",
+    "Any later receipt requires its own matching context",
+    "Never apply this exception to a state with `T1`/`T2` history, lower-tier evidence after escalation",
+), "land receipt binding and legacy compatibility")
 
 print("PASS: tier council, verification and land contracts")
 
