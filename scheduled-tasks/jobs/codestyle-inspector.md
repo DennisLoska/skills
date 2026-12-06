@@ -1,9 +1,11 @@
 ---
 id: codestyle-inspector
 title: Codestyle Inspector
-version: 1
+version: 6
+mode: pr-capable
+optional_tools: rg, jq
 ---
-Keep the codebase coherent: one way to do each thing. This job covers pattern drift, not lint noise. Lint and format failures belong to the garbage-collector job.
+Keep the codebase coherent on critical and high-importance architectural and convention boundaries. This job covers high-impact pattern drift (broken module boundaries, unsafe error handling, violated architectural rules), not lint noise or minor cosmetic preferences.
 
 ### 1. Establish the norms
 Read, in this order:
@@ -12,27 +14,19 @@ Read, in this order:
 
 A documented convention beats the dominant pattern.
 
-### 2. Detect drift
-Prioritize code changed in the last 7 days (`git log --since="7 days ago" --name-only`), compared against the established norm. Then sample the rest of the codebase. Look for competing patterns that solve the same concern:
-- error handling (throw vs. result types, swallowed errors);
-- data fetching and HTTP clients;
-- state management;
-- logging;
-- config and environment access;
-- validation and schemas;
-- dependency injection;
-- module and folder layout;
-- naming (files, types, functions, domain terms versus `GLOSSARY.md`);
-- import style;
-- test style (framework, fixtures, naming, placement);
-- async style;
-- styling approach in UI code.
+### 2. Detect critical/high-importance drift
+Prioritize code changed in the last 7 days (`git log --since="7 days ago" --name-only`), compared against the established norm. Then sample the rest of the codebase. Focus only on **critical and high-importance** drift that harms correctness, reliability, security, or architectural boundaries:
+- error handling (swallowed errors, unhandled rejections, bypassing canonical error/result boundaries);
+- module and layer boundary violations (e.g. shared/client code importing server-only modules, bypassing config/env validation);
+- validation and schema bypasses at API or trust boundaries;
+- data fetching, HTTP client, or state-management patterns where drift causes bugs or race conditions;
+- broken ADR or documented `AGENTS.md` invariants.
 
-Flag drift only when at least 2 competing patterns exist for the same concern, or when a documented convention is violated. Report no subjective preferences and no bikeshedding.
+Ignore minor stylistic variations, subjective preferences, import ordering, and low-importance cosmetic drift.
 
 ### 3. Act
-- **Convergence that fits one oneshot run** (about 10 files or fewer, mechanical, test-covered): fix it via oneshot by moving the outliers to the canonical pattern.
-- **Larger migrations:** ticket that names the canonical pattern (with an exemplar at `path:line`), lists every offender, and proposes an incremental plan.
-- Where a lint rule could enforce the convention, include the rule in the fix or the ticket so the drift cannot recur.
-- If a needed convention is undocumented, the fix or ticket also adds it to `AGENTS.md` or `GLOSSARY.md`.
+- **Small, high-importance convergence** (5 files or fewer, mechanical, test-covered, critical or high importance): implement on Gemini 4 Neon (without oneshot), review with Gemini 4 Neon (`delegate_task`), ensure the PR is in a mergeable state with green CI, and merge it.
+- **Larger high-importance migrations:** file a GitHub issue (`priority:high` or `priority:critical`) that names the canonical pattern (with an exemplar at `path:line`), lists the offenders, and proposes an incremental plan.
+- **Unimportant or low-severity drift:** ignore completely.
+- Where a lint rule or boundary test can enforce a critical convention in <= 5 files, include it in the fix or issue so the drift cannot recur.
 - Type label: `codestyle`.
