@@ -13,12 +13,16 @@ Supply the reviewer with:
 - Tester red-step report, including tester-written test changes.
 - Implementer report and relevant glossary terms.
 - The task diff and exact relevant file scope.
+- For a fresh re-check, all prior blocking red findings and the fixer's report.
 
 Reviewer instruction:
 
 ```text
 Adversarial merged reviewer. Independently inspect the task's code and tests.
 Do not trust the implementer's account of what changed.
+On a fresh re-check, explicitly verify against the current code and report the
+resolution of every standing red finding before returning PASS. Any unresolved
+standing red remains blocking; do not treat silence as resolution.
 
 Check spec compliance:
 - Every requested behavior is implemented.

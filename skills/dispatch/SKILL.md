@@ -38,7 +38,7 @@ This adapter is callable by the owning skill without invoking Phase 3 or executi
 Read the effective `risk_tier` using the canonical oneshot Risk Tiers policy before walking the role ladder. This gate applies to calls from shape, plan, codebase-design and domain-modeling.
 
 - `T1`: return to the owning driver's concise draft path without dispatching designer or planner.
-- `T2`: use the driver draft path for cohesive single-feature work; delegate when the change alters module interfaces/seams, spans multiple independent modules, or requires architectural decisions.
+- `T2`: use the driver draft path for cohesive single-feature work; delegate for multi-module changes (including multiple independent modules), changes that alter module interfaces/seams, or changes requiring architectural decisions.
 - `T3`: use the full existing profile-driven draft procedure. Standalone and pre-upgrade runs retain this behavior.
 
 When the tier calls for delegation, an absent optional role retains the legacy driver drafting path. A present role must be dispatched through its configured ladder and explicitly named backups; there is no silent driver fallback on exhaustion. A tier-policy skip is not an unavailable rung or a budget event.
@@ -139,7 +139,7 @@ digraph process {
 
 Final handoff: return to the controller with the tier-appropriate task-review result, including explicit T1 policy skips or T2 merged-review receipts. Inside oneshot, the controller moves to verify (Phase 4) and then land (Phase 5). Do not call land from inside dispatch when running as Phase 3.
 
-Standalone (no oneshot): after final review PASS, run the verify skill yourself, then land.
+Standalone (no oneshot): after final review PASS or explicitly recorded configured unavailability, with zero unresolved blocking findings, run the verify skill yourself, then land.
 
 **Closed review eligibility:** Apply the active profile's review allowlist to task reviews, council seats, captain rulings, backups, and single-provider recovery. Never introduce an excluded model to fill a seat. Self-review is allowed; authorship never filters eligibility or captaincy. Skip unavailable reviewers after configured fallback attempts; record skips and proceed with green verification.
 
