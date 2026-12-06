@@ -12,7 +12,7 @@
 
 ## Risk Tiers
 
-- Canonical policy: `skills/oneshot/SKILL.md`. New runs default to `T2`; standalone/legacy runs retain `T3`. Persist `risk_tier`; it is monotonic.
+- Canonical: `skills/oneshot/SKILL.md`. New runs default to `T2`; standalone skills honor active-run `risk_tier`; outside runs or in legacy state use `T3`. Persist tier; monotonic.
 - `T1`: inline drafts, skip task review, one council seat. `T2`: complexity-based drafts, merged task review, available council seats. Both: red-only, max one council round; accepted council red or unresolved FAIL escalates to `T3` before fix/re-review. `T3`: full rigor.
 - Auto-escalate critical surfaces; preserve findings and cumulative counters. Tiers never relax TDD, routing, effort, verification, same-HEAD merge or cleanup gates. Only `T3` nominal retains the narrow `no-tests` exception.
 
