@@ -4,7 +4,7 @@ The repository has exactly 12 skills. Skills define workflows, not standalone mo
 
 ## Risk Tiers and routing
 
-Risk Tiers control dispatch frequency and review ceremony, not provider model ladders, effort ceilings or review allowlists. T2 standard is the default for new oneshot runs. Standalone skills and legacy active runs retain T3-equivalent full rigor.
+Risk Tiers control dispatch frequency and review ceremony, not provider model ladders, effort ceilings or review allowlists. T2 standard is the default for new oneshot runs. Standalone skills honor the persisted `risk_tier` inside an active oneshot run and retain T3-equivalent full rigor only outside active runs or when legacy state lacks tier keys.
 
 - T1 fast uses driver-authored spec/plan drafts, explicitly skips task reviews, and selects one healthy configured council seat in A, B, C priority order. Remaining unselected seats record `reason=tier-limit-T1`.
 - T2 standard delegates drafts for multi-module/interface/architectural changes, uses one merged spec and quality task review at no more than high effort, and seats the available configured council reviewers.
