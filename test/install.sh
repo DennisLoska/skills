@@ -2482,7 +2482,7 @@ grep -qF '[WARN] opencode.json' "$TMPROOT/verify-dup-inst.out" || fail "--verify
 
 # Project-relative names and malformed home-prefixed absolute paths cannot
 # register global files for an arbitrary project.
-for prefix in './' "~/$VERIFY_DEST/"; do
+for prefix in '' './' "~/$VERIFY_DEST/"; do
   printf '{"instructions": ["%sHARNESS.md", "%sPROVIDERS.md"]}\n' "$prefix" "$prefix" >"$VERIFY_DEST/opencode.json"
   HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-global-paths.out" 2>&1
   grep -qF '[WARN] opencode.json' "$TMPROOT/verify-global-paths.out" || fail "verify requires global paths"
@@ -2634,7 +2634,39 @@ grep -qF 'non-array instructions value' "$TMPROOT/oc-nonarr.out" || fail "81b: n
 printf '{"theme": "dark"}\n' >"$OC_EXIST_HOME/.config/opencode/opencode.json"
 cp "$OC_EXIST_HOME/.config/opencode/opencode.json" "$TMPROOT/oc-ro.snap"
 chmod 0444 "$OC_EXIST_HOME/.config/opencode/opencode.json"
+# Simulate a privileged caller without requiring root in CI.
+OC_FAULT_SITE="$TMPROOT/oc-fault-site"
+mkdir -p "$OC_FAULT_SITE"
+cat >"$OC_FAULT_SITE/sitecustomize.py" <<'PYHOOK'
+import errno
+import os
+
+if os.environ.get("TEST_OC_FAULT") == "writable":
+    original_access = os.access
+    def access(path, mode, *args, **kwargs):
+        if path == os.environ["TEST_OC_CONFIG"] and mode == os.W_OK:
+            return True
+        return original_access(path, mode, *args, **kwargs)
+    os.access = access
+elif os.environ.get("TEST_OC_FAULT") == "link":
+    original_link = os.link
+    def link(src, dst, *args, **kwargs):
+        if dst == os.environ["TEST_OC_CONFIG"]:
+            raise OSError(errno.EOPNOTSUPP, "injected hard-link failure")
+        return original_link(src, dst, *args, **kwargs)
+    os.link = link
+PYHOOK
+OC_LINK_FAIL_HOME="$TMPROOT/oc-link-fail-home"
+OC_LINK_FAIL_CFG="$OC_LINK_FAIL_HOME/.config/opencode/opencode.json"
+HOME="$OC_LINK_FAIL_HOME" PYTHONPATH="$OC_FAULT_SITE" TEST_OC_FAULT=link TEST_OC_CONFIG="$OC_LINK_FAIL_CFG" \
+  "$INSTALL" --target opencode </dev/null >"$TMPROOT/oc-create-failed.out" 2>&1 || fail "install warns on failed atomic creation"
+grep -qF 'warning: could not update' "$TMPROOT/oc-create-failed.out" || fail "missing atomic creation warning"
+[ ! -e "$OC_LINK_FAIL_CFG" ] || fail "failed atomic creation left a config"
+[ -z "$(find "${OC_LINK_FAIL_CFG%/*}" -name '.opencode-config.*.tmp' -print)" ] || fail "failed atomic creation left a temp file"
+
+PYTHONPATH="$OC_FAULT_SITE" TEST_OC_FAULT=writable TEST_OC_CONFIG="$OC_EXIST_HOME/.config/opencode/opencode.json" \
 HOME="$OC_EXIST_HOME" "$INSTALL" --force </dev/null >"$TMPROOT/oc-ro.out" 2>&1 || fail "81b: read-only config does not fail install"
+grep -qF 'warning: could not update' "$TMPROOT/oc-ro.out" || fail "read-only config warns even when access reports writable"
 cmp -s "$TMPROOT/oc-ro.snap" "$OC_EXIST_HOME/.config/opencode/opencode.json" || fail "81b: read-only config remains intact"
 chmod 0644 "$OC_EXIST_HOME/.config/opencode/opencode.json"
 
