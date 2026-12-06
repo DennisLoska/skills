@@ -123,7 +123,7 @@ No new findings. No praise.
 **Limits on the captain (driver-enforced):**
 - A red finding that the driver confirms against real code as an in-scope correctness, security, or data-loss bug introduced by this diff can never be deferred or rejected. The driver overrides such a ruling to `accept`, writes `captain overruled: <finding-id>` to the state artifact, and treats the captain verdict as FAIL.
 - Green tests are always required; the captain can never waive a red test run.
-- Every `accept`ed finding, red or yellow, is fixed before PASS in every mode; valid findings that need not block this PR are `defer`red to the backlog instead. Fixers address only `accept`ed findings. Deferred and rejected findings are never fixed in this PR.
+- Every `accept`ed finding, red or yellow, is fixed before PASS in every mode; valid findings that need not block this PR are `defer`red to the backlog instead. Fixers address only `accept`ed findings. Findings whose effective ruling is deferred or rejected are never fixed in this PR. If a previously auto-deferred yellow is raised again and ruled `accept` in a post-escalation T3 round, that ruling supersedes the prior auto-deferral: fix the finding and reconcile it out of the active `backlog:` lines and PR `## Backlog` section before ticket filing (match the underlying finding, not the round-local ID). Preserve the historical review and ruling receipts, but never file a fixed finding as an open backlog ticket.
 
 **Backlog:** for every `defer`, write `backlog: <finding line> (<reason>)` to the state artifact (dedupe across rounds), and add the same entry to a `## Backlog` section in the PR body for review visibility (create the section if missing; edit the body with `gh pr edit <number> --body-file <file>` per the `land` PR rules). Immediately after merge, `land` files one tracking ticket per entry according to `backlog_tracker` (default `github` / GitHub Issues, checking open issues for duplicates and honoring repo `AGENTS.md` backlog rules).
 
@@ -135,13 +135,14 @@ Decide in this order, after applying driver overrules and receiving-side rigor:
 
 | mode | PASS condition |
 | --- | --- |
-| `nominal` | 3 healthy seats, >= 2/3 PASS, zero unresolved accepted findings, green tests (or the `T3`-only `no-tests` exception) |
+| `nominal` | 3 healthy seats, >= 2/3 PASS, zero unresolved accepted findings, no unresolved blocking seat FAIL (every finding behind any dissenting FAIL vote must be resolved via captain `defer`/`reject`, with no unexplained FAIL), green tests (or the `T3`-only `no-tests` exception) |
 | `degraded` | 2 healthy seats (one lost), 2/2 PASS, zero unresolved accepted findings, green tests |
 | `single` | 1 available configured reviewer final PASS, zero unresolved accepted findings, green actual checks; no no-tests exception |
 | `captain` | captain verdict PASS overriding FAIL votes: every finding is deferred or rejected, zero unresolved accepted findings, green tests (no `no-tests` exception) |
 
 - Captain mode is available in any round, with 2 or 3 healthy seats.
 - Accepted findings always block: any unresolved `accept` (red or yellow) makes the round FAIL, even when the seat votes pass; fix it and re-review.
+- An unresolved blocking seat FAIL makes the round FAIL even with a nominal PASS majority; apply the FAIL paths below (including escalation if still T1/T2 and the required ruling is available).
 - Zero reviewers records SKIPPED/unavailable, subject to the availability evidence and verification contract above. Actual review FAIL and unresolved accepted findings still block.
 
 T1/T2 require green actual checks in every mode, including `mode=nominal`. A clean or yellow-only PASS can satisfy round 1 without a captain ruling after valid yellow auto-deferrals. T1 uses `mode=single` for its selected reviewer and must retain that reviewer's real final PASS. T2 uses nominal, degraded, single or captain mode according to the existing verdict rules. Zero reviewers records SKIPPED/unavailable, never PASS; zero reviewers cannot erase an existing unresolved FAIL.
@@ -158,7 +159,7 @@ When a captain rejects or defers all reds, T2 may use the existing captain verdi
 
 Round 1 = the initial selected-seat review from the Request phase; rounds 2-3 = fix accepted findings, if any, then re-review. Never exceed 3 review batches; count them out loud.
 
-T1/T2 use max 1 round while their effective tier remains T1/T2. A round-1 PASS ends review. For an accepted red or unresolved real FAIL, record the canonical round-1 FAIL before dispatching any fixer, escalate `risk_tier` to T3 and append:
+T1/T2 use max 1 round while their effective tier remains T1/T2. A round-1 PASS ends review. If a required captain ruling is unavailable with unresolved findings or an unresolved real reviewer FAIL, record FAIL and stop before escalation or any fixer/re-review. Otherwise, for an accepted red or unresolved real FAIL, record the canonical round-1 FAIL before dispatching any fixer, escalate `risk_tier` to T3 and append:
 
 `risk_tier_escalation: from=T<1|2> to=T3 phase=6 reason="Accepted council red requires fresh review after fix" head=<sha>`
 
@@ -175,9 +176,9 @@ round N: parallel seat review -> merge -> captain ruling (unless skipped) -> ver
   PASS -> write canonical mode=single verdict when selected (never mode=captain), otherwise normal council_verdict; done
   SKIPPED/unavailable -> record all configured attempts/skips; require green actual verification and no unresolved review failures; done
   FAIL, N < 3:
-    if still T1/T2 and (accepted red or unresolved real reviewer FAIL): record FAIL, escalate to T3 before fixing or re-reviewing
-    else if still T1/T2 and required ruling unavailable with unresolved findings: record FAIL and unresolved findings, stop (never classify as verification-only or availability SKIPPED)
-    else if still T1/T2 and verification-only FAIL (red-tests or missing-tests, zero unresolved findings/FAIL votes): record FAIL and the verification blocker, return to verify/debug; do not escalate or dispatch another review round for verification-only FAIL; resume the same-HEAD verdict only with green actual checks at the current tier, never promote merely to unlock the T3 nominal no-tests exception; if repairs change HEAD, follow the changed-HEAD rule above
+    if required ruling unavailable with unresolved findings or unresolved real reviewer FAIL: record FAIL and unresolved findings/votes, stop before any fixer/re-review (never classify as verification-only or availability SKIPPED)
+    else if still T1/T2 and (accepted red or unresolved real reviewer FAIL): record FAIL, escalate to T3 before fixing or re-reviewing
+    else if verification-only FAIL (red-tests or missing-tests, zero unresolved findings/FAIL votes): record FAIL and the verification blocker, return to verify/debug; do not escalate or dispatch another review round for verification-only FAIL; resume the same-HEAD verdict only with green actual checks at the current tier, never promote merely to unlock the T3 nominal no-tests exception; if repairs change HEAD, follow the changed-HEAD rule above
     send each accepted-finding cluster to its author thread per Fixer continuity, else dispatch a fresh fixer from the implementation seats (`implementer`, or `implementer-deep` for hard clusters; one per accepted-finding cluster, max 2 files each; see `AGENTS.md` Review contracts); allow `patch` only for a 1-2 file edit with no test run
     fixers address accepted findings only and run tests before declaring done
     re-run verify skill checks (tests, lint, typecheck, build)
