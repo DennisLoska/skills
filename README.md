@@ -9,23 +9,19 @@ git clone https://github.com/DennisLoska/skills.git
 cd skills
 ```
 
-Use Bash 3.2 or newer. For **T3 Code**, install the default `tri` profile across its hosts and verify the installation.
+Use Bash 3.2 or newer. OpenCode registration also uses Python 3. Choose your host below.
 
-```bash
-./install.sh --target all
-./install.sh --target all --verify
-```
+| Host | Install | Verify |
+| --- | --- | --- |
+| T3 Code | `./install.sh --target all` | `./install.sh --target all --verify` |
+| Standalone OpenCode | `./install.sh --target opencode --profile opencode-go` | `./install.sh --target opencode --verify` |
+| Standalone Codex | `./install.sh --target codex --profile codex` | `./install.sh --target codex --verify` |
+| Standalone Claude Code | `./install.sh --target claude --profile claude` | `./install.sh --target claude --verify` |
+| Standalone Antigravity | `./install.sh --target antigravity --profile antigravity` | `./install.sh --target antigravity --verify` |
 
-For **standalone Codex**, use the Codex target and profile.
+`--target` selects where files install. All six shipped profiles and every `--providers` selection share the same model-routing policy and record your preferred provider connections (fallback availability depends on connected providers); pass `--profile-file` for custom routing. [Profiles](providers/) · [Skill and model routing](docs/skill-model-routing.md)
 
-```bash
-./install.sh --target codex --profile codex
-./install.sh --target codex --verify
-```
-
-All six shipped profiles and every `--providers` selection use the same model-routing policy. They record your preferred provider connections. Use `--target` to choose where to install and `--profile-file` to supply custom routing. [Profiles](providers/) · [Skill and model routing](docs/skill-model-routing.md)
-
-For OpenCode, append `~/.config/opencode/HARNESS.md` and `~/.config/opencode/PROVIDERS.md` to the `instructions` list in `~/.config/opencode/opencode.json`. The installer wires instructions for the other hosts. For Claude Code, it sets a five-minute prompt cache when creating settings and prints a hint if existing settings need an update.
+To refresh an existing installation, repeat its install command with `--force`. The installer registers harness instructions automatically for every host. For OpenCode, it creates `opencode.json` or updates an existing `opencode.json` / `opencode.jsonc` in the target root to add missing `HARNESS.md` and `PROVIDERS.md` entries while preserving your settings and comments; malformed, non-regular, or symlinked configs are left untouched with a warning. For Claude Code, it sets a five-minute prompt cache when creating `settings.json` and prints a hint if an existing file needs an update.
 
 ## Use it in a project
 
