@@ -176,7 +176,8 @@ round N: parallel seat review -> merge -> captain ruling (unless skipped) -> ver
   SKIPPED/unavailable -> record all configured attempts/skips; require green actual verification and no unresolved review failures; done
   FAIL, N < 3:
     if still T1/T2 and (accepted red or unresolved real reviewer FAIL): record FAIL, escalate to T3 before fixing or re-reviewing
-    else if still T1/T2: record FAIL and the verification blocker, return to verify/debug; do not escalate or dispatch another review round for verification-only FAIL (including red-tests or missing-tests); resume the same-HEAD verdict only with green actual checks at the current tier, never promote merely to unlock the T3 nominal no-tests exception; if repairs change HEAD, follow the changed-HEAD rule above
+    else if still T1/T2 and required ruling unavailable with unresolved findings: record FAIL and unresolved findings, stop (never classify as verification-only or availability SKIPPED)
+    else if still T1/T2 and verification-only FAIL (red-tests or missing-tests, zero unresolved findings/FAIL votes): record FAIL and the verification blocker, return to verify/debug; do not escalate or dispatch another review round for verification-only FAIL; resume the same-HEAD verdict only with green actual checks at the current tier, never promote merely to unlock the T3 nominal no-tests exception; if repairs change HEAD, follow the changed-HEAD rule above
     send each accepted-finding cluster to its author thread per Fixer continuity, else dispatch a fresh fixer from the implementation seats (`implementer`, or `implementer-deep` for hard clusters; one per accepted-finding cluster, max 2 files each; see `AGENTS.md` Review contracts); allow `patch` only for a 1-2 file edit with no test run
     fixers address accepted findings only and run tests before declaring done
     re-run verify skill checks (tests, lint, typecheck, build)
