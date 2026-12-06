@@ -1,63 +1,183 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="552" viewBox="0 0 700 552" role="img" aria-labelledby="title desc">
   <title id="title">Cybernetic SDLC Harness workflow</title>
-  <desc id="desc">Oneshot plans the change, delegates implementation, runs checks, and releases verification resources. CI and council review follow. Accepted findings return to implementation. On finish or abort, the harness checks runtime cleanup before handoff.</desc>
+  <desc id="desc">Oneshot turns a request into a spec and task plan, delegates red-to-green implementation to fresh subagents, runs project verification checks with temporary resource cleanup, opens a pull request for CI and bot feedback, and runs fresh council review with captain rulings. Accepted findings loop back to delegated work to fix and recheck the new commit. A branch decision allows optional merge when the reviewed head commit matches the PR head, followed by runtime cleanup on finish or abort before handoff.</desc>
   <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L10,4 L0,8 Z" fill="#25364a"/>
+    <marker id="arrow" viewBox="0 0 9 9" markerWidth="9" markerHeight="9" refX="4" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0.8 L8.8,4.5 L0,8.2 L2,4.5 Z" fill="#1f3850"/>
     </marker>
-    <marker id="loop-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L10,4 L0,8 Z" fill="#a34716"/>
+    <marker id="arrow-loop" viewBox="0 0 9 9" markerWidth="9" markerHeight="9" refX="4" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0.8 L8.8,4.5 L0,8.2 L2,4.5 Z" fill="#b84414"/>
     </marker>
     <style>
-      text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; fill: #142337; }
-      .label { font-size: 17px; font-weight: 650; text-anchor: middle; }
-      .small { font-size: 14px; font-weight: 550; text-anchor: middle; }
-      .box { fill: #f5f8fb; stroke: #25364a; stroke-width: 2; rx: 10; }
-      .gate { fill: #e8f2f5; stroke: #1d5c70; stroke-width: 2; rx: 10; }
-      .human { fill: #fff4dc; stroke: #80530c; stroke-width: 2; rx: 10; }
-      .line { fill: none; stroke: #25364a; stroke-width: 2.5; marker-end: url(#arrow); }
-      .loop { fill: none; stroke: #a34716; stroke-width: 2.5; marker-end: url(#loop-arrow); }
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #0f2133; }
+      .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1.3px; fill: #0e6270; }
+      .heading { font-size: 22px; font-weight: 700; fill: #0f2133; }
+      .legend { font-size: 11px; font-weight: 600; fill: #455a70; }
+      .step { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-anchor: end; fill: #52687e; }
+      .step-teal { fill: #0e6270; }
+      .step-amber { fill: #965308; }
+      .title { font-size: 16px; font-weight: 700; fill: #0f2133; }
+      .sub { font-size: 13px; font-weight: 500; fill: #3f556b; }
+      .sub-muted { font-size: 12.5px; font-weight: 400; fill: #4d6278; }
+      .sub-teal { font-size: 13px; font-weight: 500; fill: #29525e; }
+      .sub-amber { font-size: 13px; font-weight: 500; fill: #6e4514; }
+      .loop-title { font-size: 12.5px; font-weight: 700; text-anchor: middle; fill: #9c370d; }
+      .loop-sub { font-size: 12px; font-weight: 500; text-anchor: middle; fill: #69412e; }
+      .shadow { fill: #0f2133; fill-opacity: 0.05; }
+      .card { fill: #f7fafd; stroke: #29425b; stroke-width: 1.5; }
+      .card-teal { fill: #eaf5f7; stroke: #167484; stroke-width: 1.75; }
+      .card-amber { fill: #fef7e8; stroke: #b36a0e; stroke-width: 1.75; }
+      .icon-bg { fill: #e6eef6; }
+      .icon-bg-teal { fill: #d2ebef; }
+      .icon-bg-amber { fill: #f9e6be; }
+      .icon { fill: none; stroke: #1f3850; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .icon-teal { fill: none; stroke: #0e6270; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .icon-amber { fill: none; stroke: #965308; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .line { fill: none; stroke: #1f3850; stroke-width: 2; stroke-linecap: butt; marker-end: url(#arrow); }
+      .loop { fill: none; stroke: #b84414; stroke-width: 2.2; stroke-dasharray: 6 3.5; stroke-linecap: butt; marker-end: url(#arrow-loop); }
     </style>
   </defs>
-  <rect width="960" height="500" fill="#ffffff"/>
-  <text x="48" y="52" font-size="13" font-weight="700" letter-spacing="1.5" fill="#526579">CYBERNETIC SDLC HARNESS</text>
-  <text x="48" y="82" font-size="25" font-weight="700">From request to reviewed change</text>
 
-  <rect class="box" x="48" y="145" width="150" height="76"/>
-  <text class="label" x="123" y="177">Request</text>
-  <text class="small" x="123" y="200">spec + plan</text>
+  <!-- Canvas -->
+  <rect x="1" y="1" width="698" height="550" rx="14" fill="#fbfcfe" stroke="#dce5ef" stroke-width="1.25"/>
 
-  <rect class="box" x="244" y="145" width="166" height="76"/>
-  <text class="label" x="327" y="177">Delegated work</text>
-  <text class="small" x="327" y="200">test → implement</text>
+  <!-- Header -->
+  <text class="eyebrow" x="28" y="32">CYBERNETIC SDLC HARNESS</text>
+  <text class="heading" x="28" y="61">From request to reviewed change</text>
 
-  <rect class="box" x="456" y="145" width="150" height="76"/>
-  <text class="label" x="531" y="177">Verify</text>
-  <text class="small" x="531" y="200">checks + cleanup</text>
+  <!-- Compact legend -->
+  <g>
+    <rect x="392" y="23" width="10" height="10" rx="2.5" fill="#eaf5f7" stroke="#167484" stroke-width="1.3"/>
+    <text class="legend" x="407" y="32">Gate &amp; cleanup</text>
 
-  <rect class="box" x="652" y="145" width="130" height="76"/>
-  <text class="label" x="717" y="177">Pull request</text>
-  <text class="small" x="717" y="200">CI + bot feedback</text>
+    <rect x="514" y="23" width="10" height="10" rx="2.5" fill="#fef7e8" stroke="#b36a0e" stroke-width="1.3"/>
+    <text class="legend" x="529" y="32">Human</text>
 
-  <rect class="gate" x="820" y="145" width="112" height="76"/>
-  <text class="label" x="876" y="177">Council</text>
-  <text class="small" x="876" y="200">fresh review</text>
+    <line x1="588" y1="28" x2="610" y2="28" stroke="#b84414" stroke-width="2" stroke-dasharray="4 3"/>
+    <text class="legend" x="616" y="32">Fix loop</text>
+  </g>
 
-  <path class="line" d="M198 183 H238"/>
-  <path class="line" d="M410 183 H450"/>
-  <path class="line" d="M606 183 H646"/>
-  <path class="line" d="M782 183 H814"/>
+  <line x1="28" y1="77" x2="672" y2="77" stroke="#e2eaf2" stroke-width="1"/>
 
-  <path class="loop" d="M876 221 V315 H327 V227"/>
-  <text class="small" x="602" y="304">Fix accepted findings and recheck the new commit</text>
+  <!-- Row 1: 01 Request -> 02 Delegated work -> 03 Verify -->
+  <!-- Card 01: Request -->
+  <g>
+    <rect class="shadow" x="28" y="99" width="180" height="112" rx="11"/>
+    <rect class="card" x="28" y="96" width="180" height="112" rx="11"/>
+    <rect class="icon-bg" x="42" y="110" width="26" height="26" rx="7"/>
+    <path class="icon" d="M51 116.5 H57.5 L60.5 119.5 V129.5 H51 Z"/>
+    <path class="icon" d="M57 116.5 V120 H60.5"/>
+    <path class="icon" d="M53.5 123 H58 M53.5 126.5 H57"/>
+    <text class="step" x="194" y="127">01</text>
+    <text class="title" x="42" y="159">Request</text>
+    <text class="sub" x="42" y="179">Spec + task plan</text>
+    <text class="sub-muted" x="42" y="196">you approve each</text>
+  </g>
 
-  <path class="line" d="M896 221 V389 H842"/>
-  <rect class="human" x="600" y="350" width="236" height="78"/>
-  <text class="label" x="718" y="383">Decide whether to merge</text>
-  <text class="small" x="718" y="407">reviewed head matches PR head</text>
+  <!-- Card 02: Delegated work -->
+  <g>
+    <rect class="shadow" x="260" y="99" width="180" height="112" rx="11"/>
+    <rect class="card" x="260" y="96" width="180" height="112" rx="11"/>
+    <rect class="icon-bg" x="274" y="110" width="26" height="26" rx="7"/>
+    <circle class="icon" cx="282" cy="123" r="2.2"/>
+    <circle cx="292.5" cy="118" r="2.2" fill="none" stroke="#b84414" stroke-width="1.6"/>
+    <circle cx="292.5" cy="128" r="2.2" fill="none" stroke="#0e6270" stroke-width="1.6"/>
+    <path class="icon" d="M284.2 122 L290.3 118.8 M284.2 124 L290.3 127.2"/>
+    <text class="step" x="426" y="127">02</text>
+    <text class="title" x="274" y="159">Delegated work</text>
+    <text class="sub" x="274" y="179">Red test to green</text>
+    <text class="sub-muted" x="274" y="196">fresh subagents</text>
+  </g>
 
-  <path class="line" d="M600 389 H444"/>
-  <rect class="gate" x="48" y="350" width="390" height="78"/>
-  <text class="label" x="243" y="383">Runtime cleanup on finish or abort</text>
-  <text class="small" x="243" y="407">Release run-owned resources before handoff</text>
+  <!-- Card 03: Verify -->
+  <g>
+    <rect class="shadow" x="492" y="99" width="180" height="112" rx="11"/>
+    <rect class="card" x="492" y="96" width="180" height="112" rx="11"/>
+    <rect class="icon-bg-teal" x="506" y="110" width="26" height="26" rx="7"/>
+    <circle class="icon-teal" cx="519" cy="123" r="6.5"/>
+    <path class="icon-teal" d="M515.8 123.2 L518.1 125.5 L522.6 120.5"/>
+    <text class="step" x="658" y="127">03</text>
+    <text class="title" x="506" y="159">Verify</text>
+    <text class="sub" x="506" y="179">Project checks</text>
+    <text class="sub-teal" x="506" y="196">+ temp cleanup</text>
+  </g>
+
+  <!-- Row 1 horizontal connectors -->
+  <path class="line" d="M213 152 H250"/>
+  <path class="line" d="M445 152 H482"/>
+
+  <!-- Turn connector: 03 Verify -> 04 PR & CI -->
+  <path class="line" d="M582 213 V284"/>
+
+  <!-- Feedback loop: 05 Council -> 02 Delegated work -->
+  <path class="loop" d="M350 289 V218"/>
+  <g>
+    <rect x="130" y="229" width="208" height="44" rx="8" fill="#fff5ee" stroke="#dfa07d" stroke-width="1.25"/>
+    <text class="loop-title" x="234" y="247">Accepted findings</text>
+    <text class="loop-sub" x="234" y="263">fix &amp; recheck new commit</text>
+  </g>
+
+  <!-- Row 2 (right to left): 04 PR & CI -> 05 Council -> 06 Branch decision -->
+  <!-- Card 04: PR & CI -->
+  <g>
+    <rect class="shadow" x="492" y="297" width="180" height="112" rx="11"/>
+    <rect class="card" x="492" y="294" width="180" height="112" rx="11"/>
+    <rect class="icon-bg" x="506" y="308" width="26" height="26" rx="7"/>
+    <circle class="icon" cx="514.5" cy="316.5" r="2"/>
+    <circle class="icon" cx="514.5" cy="326.5" r="2"/>
+    <circle class="icon" cx="523.5" cy="326.5" r="2"/>
+    <path class="icon" d="M514.5 318.5 V324.5 M523.5 324.5 V319.5 C523.5 317.5 522 316.5 520 316.5 H518.5"/>
+    <text class="step" x="658" y="325">04</text>
+    <text class="title" x="506" y="357">PR &amp; CI</text>
+    <text class="sub" x="506" y="377">Open pull request</text>
+    <text class="sub-muted" x="506" y="394">CI + bot feedback</text>
+  </g>
+
+  <!-- Card 05: Council (Teal gate) -->
+  <g>
+    <rect class="shadow" x="260" y="297" width="180" height="112" rx="11"/>
+    <rect class="card-teal" x="260" y="294" width="180" height="112" rx="11"/>
+    <rect class="icon-bg-teal" x="274" y="308" width="26" height="26" rx="7"/>
+    <circle class="icon-teal" cx="287" cy="317" r="2.2"/>
+    <circle class="icon-teal" cx="281.5" cy="325.5" r="2.1"/>
+    <circle class="icon-teal" cx="292.5" cy="325.5" r="2.1"/>
+    <path class="icon-teal" d="M285.5 319 L282.8 323.5 M288.5 319 L291.2 323.5 M283.8 325.5 H290.2"/>
+    <text class="step step-teal" x="426" y="325">05 · GATE</text>
+    <text class="title" x="274" y="357">Council</text>
+    <text class="sub-teal" x="274" y="377">Fresh review</text>
+    <text class="sub-muted" x="274" y="394">captain ruling</text>
+  </g>
+
+  <!-- Card 06: Branch decision (Amber human gate) -->
+  <g>
+    <rect class="shadow" x="28" y="297" width="180" height="112" rx="11"/>
+    <rect class="card-amber" x="28" y="294" width="180" height="112" rx="11"/>
+    <rect class="icon-bg-amber" x="42" y="308" width="26" height="26" rx="7"/>
+    <circle class="icon-amber" cx="51" cy="326.5" r="2"/>
+    <circle class="icon-amber" cx="51" cy="316.5" r="2"/>
+    <circle class="icon-amber" cx="59.5" cy="316.5" r="2"/>
+    <path class="icon-amber" d="M51 318.5 V324.5 M51 323 C51 320.5 59.5 321.5 59.5 318.5"/>
+    <text class="step step-amber" x="194" y="325">06 · HUMAN</text>
+    <text class="title" x="42" y="357">Branch decision</text>
+    <text class="sub-amber" x="42" y="377">Optional merge</text>
+    <text class="sub-muted" x="42" y="394">head commit match</text>
+  </g>
+
+  <!-- Row 2 horizontal connectors (right to left) -->
+  <path class="line" d="M487 350 H450"/>
+  <path class="line" d="M255 350 H218"/>
+
+  <!-- Transition connector: 06 Branch decision -> Runtime cleanup -->
+  <path class="line" d="M118 411 V448"/>
+
+  <!-- Row 3: Runtime cleanup on finish or abort -->
+  <g>
+    <rect class="shadow" x="28" y="461" width="644" height="66" rx="11"/>
+    <rect class="card-teal" x="28" y="458" width="644" height="66" rx="11"/>
+    <rect class="icon-bg-teal" x="42" y="477" width="28" height="28" rx="7"/>
+    <path class="icon-teal" d="M56 484.5 V490.5"/>
+    <path class="icon-teal" d="M51.8 486.8 A6 6 0 1 0 60.2 486.8"/>
+    <text class="title" x="84" y="488">Runtime cleanup on finish or abort</text>
+    <text class="sub-teal" x="84" y="507">Release run-owned resources before handoff</text>
+  </g>
 </svg>
