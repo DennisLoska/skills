@@ -476,4 +476,109 @@ contains(rules, (
 ), "risk-tier land merge gate")
 
 print("PASS: tier council, verification and land contracts")
+
+readme = read("README.md")
+routing = read("docs/skill-model-routing.md")
+
+risk_docs = section(readme, "## Risk Tiers")
+contains(risk_docs, (
+    "T1",
+    "T2",
+    "T3",
+    "default",
+    "oneshot fast",
+    "oneshot standard",
+    "oneshot tier 3",
+    "one available reviewer",
+    "merged",
+    "red-only",
+    "auto-escalate",
+    "same-HEAD",
+    "cleanup",
+    "diagram",
+), "README Risk Tiers")
+
+routing_risk = section(routing, "## Risk Tiers and routing")
+contains(routing_risk, (
+    "T1",
+    "T2",
+    "T3",
+    "default",
+    "dispatch frequency",
+    "provider model ladders",
+    "effort ceilings",
+    "review allowlists",
+    "risk_tier",
+    "tier-limit-T1",
+    "no new verdict modes",
+), "Risk Tiers routing documentation")
+
+print("PASS: Risk Tiers user documentation")
 PY
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+mkdir -p "$tmp/home" "$tmp/xdg" "$tmp/codex"
+
+HOME="$tmp/home" \
+XDG_CONFIG_HOME="$tmp/xdg" \
+CODEX_HOME="$tmp/codex" \
+./install.sh --target codex --profile quad --pm none
+
+RISK_TEST_INSTALL_ROOT="$tmp" python3 - <<'PY'
+from pathlib import Path
+import os
+
+root = Path(os.environ["RISK_TEST_INSTALL_ROOT"])
+harnesses = list(root.rglob("HARNESS.md"))
+assert harnesses, "installed HARNESS.md missing"
+
+source = Path("AGENTS.md").read_bytes()
+for harness in harnesses:
+    installed = harness.read_bytes()
+    assert installed == source, (
+        f"installed harness differs from AGENTS.md: {harness}"
+    )
+    assert len(installed) < 24000, (
+        f"installed harness exceeds byte ceiling: {harness}"
+    )
+    assert len(installed.decode("utf-8").splitlines()) <= 150
+
+source_prompt = Path(
+    "skills/dispatch/merged-reviewer-prompt.md"
+).read_bytes()
+
+prompts = list(root.rglob("merged-reviewer-prompt.md"))
+assert prompts, "merged task-review prompt was not installed"
+
+for prompt in prompts:
+    assert prompt.read_bytes() == source_prompt, (
+        f"installed merged prompt differs from source: {prompt}"
+    )
+    installed_dispatch = prompt.parent / "SKILL.md"
+    assert installed_dispatch.is_file()
+    text = installed_dispatch.read_text(encoding="utf-8")
+    assert "merged-reviewer-prompt.md" in text
+    assert "risk-tier-T1" in text
+
+installed_controllers = [
+    path for path in root.rglob("SKILL.md")
+    if path.parent.name == "oneshot"
+]
+assert installed_controllers, "installed oneshot skill missing"
+
+for skill in installed_controllers:
+    text = skill.read_text(encoding="utf-8")
+    assert "## Risk Tiers" in text
+    assert "risk_tier_requested" in text
+    assert "risk_tier_escalation:" in text
+    assert "risk_tier_audit:" in text
+
+print("PASS: installed Risk Tiers harness and merged-review prompt")
+PY
+
+HOME="$tmp/home" \
+XDG_CONFIG_HOME="$tmp/xdg" \
+CODEX_HOME="$tmp/codex" \
+./install.sh --target codex --verify
