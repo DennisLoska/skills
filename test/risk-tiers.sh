@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset OPENCODE_CONFIG CODEX_HOME ANTIGRAVITY_CONFIG CLAUDE_CONFIG_DIR T3_USERDATA_DIR
 
 cd "$(dirname "$0")/.."
 
@@ -62,6 +63,12 @@ contains(section(agents, "## Risk Tiers"), (
     "standalone skills honor active-run `risk_tier`",
     "outside runs or in legacy state use `T3`",
 ), "standalone tier resolution")
+nominal_contract = next(line for line in section(agents, "## Council Contract").splitlines()
+                        if line.strip().startswith("| `nominal` |"))
+contains(nominal_contract, (
+    "no unresolved dissenting FAIL",
+    "no unexplained FAIL",
+), "harness nominal dissent gate")
 
 risk = section(oneshot, "## Risk Tiers")
 
@@ -186,6 +193,7 @@ contains(state, (
     "Never re-apply the `T2` default",
     "never downgrade",
     "legacy `T3`",
+    "initialize the missing keys as `risk_tier_requested: T3` and `risk_tier: T3`",
     "Never overwrite the state artifact with a truncated summary",
 ), "tier state and resume")
 
@@ -209,7 +217,17 @@ contains(section(oneshot, "## Phase 5: LAND - push and file the PR"), (
     "requested tier",
     "effective tier",
     "escalation events",
+    "include `## Backlog` in Phase 5 whenever `oneshot-state.md` already contains `backlog:` lines",
+    "including Phase 3 T2 auto-deferred yellows",
 ), "PR risk reporting")
+
+contains(council_phase, (
+    "escalating effective `risk_tier` to `T3` before fixing or re-review",
+    "run round 2 under `T3` with all configured available seats",
+    "If that 6.5 re-entry pushes further CI-repair commits, re-audit HEAD and escalate to `T3`",
+    "The first post-escalation round must review the full branch diff against its base, including the original lower-tier scope",
+    "Only if the run was already at `T3` and the entire prior branch scope already received full T3 review may the next round be a delta council round",
+), "Phase 6 post-escalation full review")
 
 contains(section(oneshot, "## Phase 7: FINISH"), (
     "Risk tier: <effective> (<name>)",
@@ -238,10 +256,16 @@ contains(draft, (
     "codebase-design",
     "domain-modeling",
 ), "draft tier adapter")
+contains(draft, (
+    "`T2`: delegate when the change spans multiple independent modules, alters module interfaces/seams, or requires architectural decisions",
+    "Use the concise driver draft path for cohesive single-feature work that meets none of those criteria, even when it touches multiple files or modules",
+), "T2 draft complexity threshold")
 
 for skill, text, role in (
     ("shape", shape, "designer"),
     ("plan", plan, "planner"),
+    ("codebase-design", read("skills/codebase-design/SKILL.md"), "designer"),
+    ("domain-modeling", read("skills/domain-modeling/SKILL.md"), "designer"),
 ):
     handoff = section(text, "## Profile-driven draft handoff")
     contains(handoff, (
@@ -295,6 +319,8 @@ contains(t2_reviews, (
     "at most 1 fresh fixer + 1 fresh merged re-check",
     "persistent red",
     "omit the separate final task review",
+    "An unexpected FAIL vote without red findings cannot be silently converted to PASS",
+    "an unexplained FAIL is a blocking review result; resolve it with evidence before task completion",
 ), "T2 review cap")
 
 contains(t3_reviews, (
@@ -333,7 +359,12 @@ contains(merged, (
     "path:line: emoji severity: problem. fix.",
     "Tests status:",
     "Never edit",
+    "For a fresh re-check, all prior blocking red findings and the fixer's report",
+    "resolution of every standing red finding before returning PASS",
+    "standing red remains blocking; do not treat silence as resolution",
 ), "merged reviewer prompt")
+require("T3 Code" not in merged and "delegate_task" not in merged,
+        "merged reviewer prompt must remain transport-neutral")
 
 templates = section(dispatch, "## Prompt Templates")
 contains(templates, (
@@ -360,6 +391,10 @@ contains(request, (
     "T2/T3",
     "all available configured seats",
     "reviewer_vote: PASS|FAIL reviewer=<provider/model> head=<sha>",
+    "Inside an active run (including standalone council invocation), require a valid diff-audit `risk_tier_audit:` receipt for the current HEAD before seating",
+    "an intake or plan audit alone is insufficient",
+    "If missing, invalid or stale, audit the branch diff against its base, append the canonical Phase 6 audit receipt",
+    "apply and record any required escalation before seating reviewers under the resulting effective tier",
 ), "tier council seating")
 
 merge = section(council, "## Merge phase")
@@ -381,6 +416,12 @@ contains(ruling, (
     "T3",
     "red/yellow",
     "captain overruled:",
+    "A required unavailable ruling retains FAIL and unresolved findings",
+    "treat an unexplained FAIL as unresolved, not as a vacuous PASS",
+    "If a previously auto-deferred yellow is raised again and ruled `accept` in a post-escalation T3 round, that ruling supersedes the prior auto-deferral",
+    "reconcile it out of the active `backlog:` lines and PR `## Backlog` section before ticket filing",
+    "match the underlying finding, not the round-local ID",
+    "Preserve the historical review and ruling receipts, but never file a fixed finding as an open backlog ticket",
 ), "tier council captain")
 
 verdict = section(council, "## Verdict phase")
@@ -391,6 +432,16 @@ contains(verdict, (
     "unresolved",
     "zero reviewers",
 ), "tier council verdict")
+nominal_verdict = next(line for line in verdict.splitlines()
+                       if line.startswith("| `nominal` |"))
+contains(nominal_verdict, (
+    "no unresolved blocking seat FAIL",
+    "every finding behind any dissenting FAIL vote must be resolved via captain `defer`/`reject`",
+    "no unexplained FAIL",
+), "nominal dissent gate")
+contains(verdict, (
+    "An unresolved blocking seat FAIL makes the round FAIL even with a nominal PASS majority",
+), "nominal majority is insufficient")
 
 rounds_heading = "## Round loop (max 3 review rounds total)"
 rounds = section(council, rounds_heading)
@@ -407,7 +458,18 @@ contains(rounds, (
     "Phase 6.5",
     "same-HEAD",
     "round-3 FAIL",
+    "If a required captain ruling is unavailable with unresolved findings or an unresolved real reviewer FAIL, record FAIL and stop before escalation or any fixer/re-review",
+    "never classify as verification-only or availability SKIPPED",
+    "verification-only FAIL (red-tests or missing-tests, zero unresolved findings/FAIL votes)",
+    "do not escalate or dispatch another review round for verification-only FAIL",
 ), "council tier escalation")
+
+contains(section(council, "## Output format"), (
+    "Immediately precede every `council_member:`, `reviewer_vote:`, and `council_verdict:` record with `council_receipt_context: round=<n> tier=<T1|T2|T3> head=<sha>`",
+    "Record the lower-tier verdict and its context before changing `risk_tier`",
+    "require matching round, tier and HEAD, not just the same SHA",
+    "do not reuse or relabel earlier-round or lower-tier receipts after escalation, even at identical HEAD",
+), "council round, tier and HEAD receipt binding")
 
 contains(section(council, "## No test suite"), (
     "`T3`",
@@ -519,11 +581,12 @@ PY
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-mkdir -p "$tmp/home" "$tmp/xdg" "$tmp/codex"
+mkdir -p "$tmp/home" "$tmp/xdg" "$tmp/codex" "$tmp/opencode"
 
 HOME="$tmp/home" \
 XDG_CONFIG_HOME="$tmp/xdg" \
 CODEX_HOME="$tmp/codex" \
+OPENCODE_CONFIG="$tmp/opencode" \
 ./install.sh --target codex --profile quad --pm none
 
 RISK_TEST_INSTALL_ROOT="$tmp" python3 - <<'PY'
@@ -531,6 +594,11 @@ from pathlib import Path
 import os
 
 root = Path(os.environ["RISK_TEST_INSTALL_ROOT"])
+state = root / "codex" / "state"
+assert state.is_dir(), "installed codex state directory missing"
+assert state.resolve() == (root.resolve() / "opencode" / "state"), (
+    f"installed codex state must resolve to isolated OpenCode state: {state.resolve()}"
+)
 harnesses = list(root.rglob("HARNESS.md"))
 assert harnesses, "installed HARNESS.md missing"
 
@@ -581,4 +649,5 @@ PY
 HOME="$tmp/home" \
 XDG_CONFIG_HOME="$tmp/xdg" \
 CODEX_HOME="$tmp/codex" \
+OPENCODE_CONFIG="$tmp/opencode" \
 ./install.sh --target codex --verify
