@@ -2,6 +2,20 @@
 
 The repository has exactly 12 skills. Skills define workflows, not standalone model assignments. The driver stays in its current session when a skill is invoked; the `driver` advisory row does not automatically switch it. Delegated roles resolve explicit rungs from the active `PROVIDERS.md` using AGENTS.md's Dispatch Adapter. This document describes the fixed policy of all six shipped profiles and all 15 generated provider combinations; source profiles and installer validation remain the executable routing authority.
 
+## Risk Tiers and routing
+
+Risk Tiers control dispatch frequency and review ceremony, not provider model ladders, effort ceilings or review allowlists. T2 standard is the default for new oneshot runs. Standalone skills honor the persisted `risk_tier` inside an active oneshot run and retain T3-equivalent full rigor only outside active runs or when legacy state lacks tier keys.
+
+- T1 fast uses driver-authored spec/plan drafts, explicitly skips task reviews, and selects one healthy configured council seat in A, B, C priority order. Remaining unselected seats record `reason=tier-limit-T1`.
+- T2 standard delegates drafts for multi-module/interface/architectural changes, uses one merged spec and quality task review at no more than high effort, and seats the available configured council reviewers.
+- T3 critical retains full configured draft delegation, sequential task review stages plus final review, and full available council review.
+
+T1/T2 use red-only review with yellow auto-deferral and one council round while their effective tier remains below T3. Accepted council reds or unresolved FAIL escalate to T3 before fresh review. All review rounds and dispatch budgets remain cumulative; there are no new verdict modes.
+
+The active run persists an immutable requested tier and monotonic `risk_tier`, together with escalation and audit receipts. Critical surfaces promote the tier without extra approval. The audit checks actual planned or changed behavior, not filenames alone.
+
+Every tier preserves profile allowlists, privacy and quota gates, explicit provider options, the non-council high ceiling, the council-only xhigh exception, actual checks, same-HEAD evidence and scoped runtime cleanup. Required draft delegation that exhausts its configured ladder still stops; an intentional tier skip is not provider unavailability.
+
 ## Context-scoped effort ceiling
 
 **Context-scoped effort ceiling:** Non-council work, including driver sessions, defaults, advisory/design work, task-reviewer, fixing and testing, must never request or inherit effort above `high`. Only runtime council reviewer-a/b/c seats and fresh captain rulings may use profile-configured `xhigh`; council is the only skill permitting above high, with maximum `xhigh`. `max`, `ultra`, `ultrathink`, `ultracode`, and equivalent higher levels are forbidden everywhere. Verify provider capabilities before dispatch; use explicit provider-native options from `PROVIDERS.md`. Models without `xhigh` support use explicit `high` in council. Unknown/unsafe defaults require an explicit safe option or an unreachable rung; non-council defaults must be verified at most `high`. Shared reviewer contracts do not grant task reviews the council exception. Invoking a skill never changes the driver session or its ceiling.
@@ -20,7 +34,7 @@ Non-council work uses explicit provider-native options at `low`, `medium`, or `h
 | `patch` | Deepseek V4.1 Flash, OpenCode Go | High; fallback GPT6 Luna (`medium`), then terminal Gemini 4 Hydrogen (`medium`); 1–2 file edits without test runs. |
 | `implementer` | Gemini 4 Neon (`gemini-4-neon`), Antigravity | `thinking_level=high`; Opus 5.5 (`claude-opus-5-5`) fallback on Claude Code (`effort=high`), then terminal Sol (`gpt-6.2-sol`) on Codex (`reasoningEffort=high`). |
 | `implementer-deep` | Fable 5.2, Claude Code | High; Sol fallback on Codex, then terminal Gemini 4 Neon on Antigravity. |
-| `task-reviewer` (ad-hoc) | Sol, Codex | High; Astra then Fable. Both task stages and final task review use this role. |
+| `task-reviewer` (ad-hoc) | Sol, Codex | High; Astra then Fable. T2 merged reviews and T3 sequential/final task reviews use this role; T1 skips task review. |
 | `reviewer-a` (preferred captain) | Opus 5.5, Claude Code | Xhigh; eligible review backups only from the three-model review set below. |
 | `reviewer-b` | Sol, Codex | Xhigh; same allowlist and active-model checks. |
 | `reviewer-c` | Gemini 4 Neon, Antigravity | Xhigh (`thinking_level=xhigh`); same allowlist and active-model checks. |
@@ -32,7 +46,7 @@ Fallback Gemini 4 Hydrogen uses Antigravity's explicit safe `thinking_level`; GP
 
 ## All 12 skills
 
-The recommended driver is Gemini 4 Neon (`high`), falling back to Sol (`high`), then Fable 5.2 (`high`). Design and planning drafts are delegated to Fable with Sol fallback and Gemini 4 Neon last resort; invoking a skill keeps the driver session and its gates in place.
+The recommended driver is Gemini 4 Neon (`high`), falling back to Sol (`high`), then Fable 5.2 (`high`). When the effective Risk Tier calls for draft delegation, design and planning drafts use Fable with Sol fallback and Gemini 4 Neon last resort; invoking a skill keeps the driver session and its gates in place.
 
 | Skill | In-session responsibility | Delegated seats/roles and primary models |
 | --- | --- | --- |
@@ -55,7 +69,7 @@ The recommended driver is Gemini 4 Neon (`high`), falling back to Sol (`high`), 
 
 The driver owns user conversation, approvals, canonical document application/self-review, commits and phase advancement. Oneshot invokes shape and plan once each; they own the draft handoffs. Domain/module guidance for the same draft is included in that brief, not duplicated. Draft-only authors are not automatically code authors; actual implementation authors are recorded for audit only.
 
-Only the nine original dispatched roles are required for old profiles. Optional roles require primary iff mentioned, with ordinary rung/effort validation. Profiles without them retain driver drafting and the legacy deep/implementation family ladder for design-it-twice. Present roles use only their profile ladders and explicitly named backups, never generic `*` backups or implementation siblings; exhaustion/unreachability stops rather than using the driver. All privacy, quotas and at-most-high rules apply. Every shipped/generated profile has Fable primary, Sol fallback, and Gemini 4 Neon last-resort for each, with no other backup.
+Only the nine original dispatched roles are required for old profiles. Optional roles require primary iff mentioned, with ordinary rung/effort validation. A policy-directed inline draft (T1 or non-complex T2) uses the driver even when the optional role is configured; it is not a routing failure. Profiles without the optional roles retain driver drafting and the legacy deep/implementation family ladder for design-it-twice. When the tier requires delegation and the role is present, use only its profile ladder and explicitly named backups, never generic `*` backups or implementation siblings; exhaustion/unreachability stops rather than falling back to driver drafting. All privacy, quotas and at-most-high rules apply. Every shipped/generated profile has Fable primary, Sol fallback, and Gemini 4 Neon last-resort for each, with no other backup.
 
 ## Closed review set and availability
 
@@ -67,7 +81,7 @@ Codex-only council permits Sol; Claude-only permits Opus; Antigravity-only permi
 
 Task reviews use configured task-reviewer ladders/backups without authorship exclusions. Record unavailable task reviews as skipped and proceed with green verification; actual findings remain required.
 
-Council tries configured members and quota/reachability fallbacks, skipping unavailable members. One available reviewer may PASS regardless of provider count, inside or outside oneshot. The sole reviewer is captain and returns a real final `reviewer_vote: PASS|FAIL reviewer=<provider/model> head=<sha>` after fresh rulings. Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<provider/model> head=<sha>`. Zero reviewers records `council_verdict: SKIPPED round=<n> mode=unavailable head=<sha>` with all configured attempts/skips and reasons, never PASS. Land accepts this skipped review with green actual verification and matching local/remote HEAD via `--match-head-commit`; no no-tests waiver for single/unavailable. Actual review FAIL and unresolved accepted findings still block. Authorship is audit-only; active model distinctness, allowlists, privacy, effort limits and three-round caps remain.
+Council tries the configured members required by the effective tier, then quota/reachability fallbacks. T1 intentionally caps seating at one healthy configured reviewer; T2/T3 try all available configured members. One available reviewer may PASS regardless of provider count, inside or outside oneshot. The sole reviewer is captain and returns a real final `reviewer_vote: PASS|FAIL reviewer=<provider/model> head=<sha>` after fresh rulings. Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<provider/model> head=<sha>`. Zero reviewers records `council_verdict: SKIPPED round=<n> mode=unavailable head=<sha>` with all configured attempts/skips and reasons, never PASS. Land accepts this skipped review with green actual verification and matching local/remote HEAD via `--match-head-commit`; no no-tests waiver for single/unavailable. Actual review FAIL and unresolved accepted findings still block. Authorship is audit-only; active model distinctness, allowlists, privacy, effort limits and three-round caps remain.
 
 ## Provider selection and portability
 

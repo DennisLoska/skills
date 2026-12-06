@@ -185,6 +185,7 @@ Compiled from recorded failure memories:
 
 ## Pipeline Integration
 
+- Resolve the effective `risk_tier` from active oneshot state, defaulting to legacy `T3` for standalone verification outside an active run or for legacy state. `T1`, `T2` and `T3` never relax deterministic verification, evidence freshness or runtime cleanup: run the same applicable test suite, lint, typecheck, build and project scripts. The `no-tests` provisional exception applies only to `T3` `mode=nominal`, under the existing HARNESS.md evidence conditions. T1/T2 require green actual verification. The verification exit gate applies on both pass and fail; unresolved cleanup remains a separate blocker.
 - Oneshot Phase 4 (and standalone `verify`) dispatches the `tester` seat as a script runner through the AGENTS.md Dispatch Adapter to run the test suite, lint, typecheck, build, and project scripts, then acts on its compressed pass/fail report (exit codes, pass/fail counts, failing test or check names, and first-error excerpts - never dumping full raw logs into the main session). Failures route to the debug skill. Never proceed on failures.
 - On every verification exit (pass or fail), complete the verification exit gate in Runtime & Process Cleanup. Require the tester's cleanup evidence and reconcile driver-owned verification resources before advancing or routing failures; unresolved cleanup is a separate blocker.
 - Council fix loops: after every fix round, re-run these checks via `tester` (tests, lint, typecheck, build) before re-review. This skill wins every argument with speed.

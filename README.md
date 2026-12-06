@@ -29,11 +29,13 @@ Open your project and give your coding agent a request like this one.
 
 > Use `oneshot` to add CSV export to the reports page. Keep the current filters in the exported data.
 
+The diagram below illustrates the full T3 critical review loop. Lower risk tiers retain the same verification and handoff gates with fewer review dispatches.
+
 ![From spec and plan through tests, cleanup, PR, and council review. Accepted fixes repeat verification. The run ends with a branch decision and runtime cleanup before handoff.](docs/assets/architecture.svg)
 
-1. **Shape and plan.** The agent writes a spec and breaks it into tasks. You approve each before implementation starts.
-2. **Implement and verify.** For a behavior change, a tester first demonstrates the failure. An implementer makes the test pass. Task reviewers check the diff against the spec and for code quality. The agent runs the project checks and opens a PR.
-3. **Review and finish.** After CI and bot feedback, council reviewers inspect the branch. Their captain decides which findings need fixes, which belong in the backlog, and which to reject. Accepted fixes go through verification and fresh review, for up to three council rounds. Before merging, the harness checks that the verified commit still matches the PR head.
+1. **Shape and plan.** The agent writes a spec and breaks it into tasks, using inline or delegated drafts according to the effective risk tier. You approve each before implementation starts.
+2. **Implement and verify.** For a behavior change, a tester first demonstrates the failure. An implementer makes the test pass. Task review follows the tier: skipped in T1, merged spec and quality review in T2, or separate spec and quality reviews plus final review in T3. The agent runs the project checks and opens a PR.
+3. **Review and finish.** After CI and bot feedback, council reviewers inspect the branch: one available reviewer in T1, or all available seats in T2 and T3. Their captain decides which findings need fixes, which belong in the backlog, and which to reject. T1 and T2 use one red-only round; accepted reds or unresolved FAIL votes escalate to T3, which permits up to three cumulative rounds. Accepted fixes go through verification and fresh review of the new HEAD. Before merging, the harness checks that the reviewed and verified commit still matches the PR head.
 
 4. **Clean up before handoff.** Each verification pass releases its temporary resources whether checks pass or fail. Local CI does the same before yielding to the PR watcher. On finish or abort, the harness uses project cleanup hooks where available to stop servers, tasks, and build daemons it started, release its device leases, and close device sessions and preview tabs it opened. Sessions and tabs you explicitly ask to keep stay open. It reports the outcome in one line and keeps the run state if cleanup blocks handoff.
 
@@ -43,9 +45,37 @@ Add `auto-approve` to the initial request to skip the three approval pauses. The
 
 If a model is unavailable, the harness tries eligible routes from the profile. It stops if a required worker has no route left. The council can proceed with one reviewer. If none are available, it records why review was skipped and requires checks to pass before merge.
 
+## Risk Tiers
+
+Choose the amount of review ceremony by specifying a tier in your `oneshot` request. If you do not specify one, T2 standard is the default.
+
+| Tier | Typical work | Drafts | Task reviews | Council |
+| --- | --- | --- | --- | --- |
+| **T1 fast** | Internal tools, dashboards, config, UI polish | Inline spec and plan | Skipped | One available reviewer; red-only, one round |
+| **T2 standard (default)** | Ordinary product features and integrations | Delegate when complex | One merged spec and quality review per task | All available seats; red-only, one round |
+| **T3 critical** | Auth, secrets, finance, irreversible migrations, public releases | Full delegated draft workflow | Separate spec and quality reviews, plus final review | Full available council; red and yellow findings, up to three rounds |
+
+Example requests:
+
+> Use oneshot fast to polish the internal reports dashboard.
+
+> Use oneshot standard to add CSV export to the reports page.
+
+> Use oneshot tier 3 to change account authorization rules.
+
+The tier words apply to the harness execution mode, not feature names. For example, asking for a fast checkout does not automatically select T1.
+
+T1 selects one available reviewer in configured seat priority order.
+
+Risk audits auto-escalate work that crosses critical boundaries. T1 and T2 also escalate to T3 when accepted council reds or unresolved FAIL votes require fresh review. Escalation never downgrades or resets an existing run's review or budget history.
+
+Every tier retains delegated implementation, TDD for behavior changes, actual verification, applicable CI checks, same-HEAD merge evidence and runtime cleanup. Lower tiers reduce ceremony, not correctness requirements. The diagram above shows the full T3 path.
+
+Rerun oneshot in the same worktree to resume. The selected tier and escalation history survive interrupts and budget stops. You may explicitly raise the tier on resume, never lower it.
+
 ## Project backlog
 
-The backlog tracker controls where deferred council findings become tickets after merge.
+The backlog tracker controls where deferred council findings and risk-tier auto-deferred task/council yellows become tickets after merge.
 
 | Installer option | Choices | Default |
 | --- | --- | --- |

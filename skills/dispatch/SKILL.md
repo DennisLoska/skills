@@ -9,11 +9,11 @@ description: Use when executing an implementation plan with independent tasks in
 
 **Context-scoped effort ceiling:** Non-council work, including driver sessions, defaults, advisory/design work, task-reviewer, fixing and testing, must never request or inherit effort above `high`. Only runtime council reviewer-a/b/c seats and fresh captain rulings may use profile-configured `xhigh`; council is the only skill permitting above high, with maximum `xhigh`. `max`, `ultra`, `ultrathink`, `ultracode`, and equivalent higher levels are forbidden everywhere. Verify provider capabilities before dispatch; use explicit provider-native options from `PROVIDERS.md`. Models without `xhigh` support use explicit `high` in council. Unknown/unsafe defaults require an explicit safe option or an unreachable rung; non-council defaults must be verified at most `high`. Shared reviewer contracts do not grant task reviews the council exception. Invoking a skill never changes the driver session or its ceiling.
 
-Execute a plan by dispatching a fresh subagent per task, with two-stage review after each: spec compliance review first, then code quality review.
+Execute a plan by dispatching a fresh subagent per task, with task review selected by the effective risk tier (full two-stage review in T3).
 
 **Why subagents:** delegate tasks to agents with isolated context. By precisely crafting their instructions and context, they stay focused and succeed at their task. They never inherit this session's context or history: construct exactly what they need. This also preserves the main session's context for coordination work.
 
-**Core principle:** fresh subagent per task + two-stage review (spec then quality) = high quality, fast iteration.
+**Core principle:** fresh subagent per task + tier-appropriate review = high quality, fast iteration.
 
 **Continuous execution:** do not pause to check in with the user between tasks. Execute all tasks from the plan without stopping. The only reasons to stop: BLOCKED status that cannot be resolved, ambiguity that genuinely prevents progress, or all tasks complete. "Should I continue?" prompts and progress summaries waste the user's time. They asked for the plan to run, so run it.
 
@@ -33,9 +33,21 @@ Before dispatching ANY subagent (`tester`, `implementer`, `implementer-deep`, `p
 
 This adapter is callable by the owning skill without invoking Phase 3 or executing a plan. Logical roles `designer` and `planner` are optional ad-hoc roles, not native agent files. A worker already executing either draft brief performs the scoped draft directly and returns; it MUST NOT re-dispatch, invoke the owning skill recursively, edit repository files, commit, execute a plan, or delegate children. This worker guard overrides artifact-writing and handoff instructions in any supplied skill text.
 
+### Risk-tier gate
+
+Read the effective `risk_tier` using the canonical oneshot Risk Tiers policy before walking the role ladder. This gate applies to calls from shape, plan, codebase-design and domain-modeling.
+
+- `T1`: return to the owning driver's concise draft path without dispatching designer or planner.
+- `T2`: delegate when the change spans multiple independent modules, alters module interfaces/seams, or requires architectural decisions. Use the concise driver draft path for cohesive single-feature work that meets none of those criteria, even when it touches multiple files or modules.
+- `T3`: use the full existing profile-driven draft procedure. Standalone runs outside an active oneshot run and pre-upgrade runs retain this behavior.
+
+When the tier calls for delegation, an absent optional role retains the legacy driver drafting path. A present role must be dispatched through its configured ladder and explicitly named backups; there is no silent driver fallback on exhaustion. A tier-policy skip is not an unavailable rung or a budget event.
+
+The tier changes whether delegation is required, not the allowed role/model routes, permissions, effort, worker recursion guard, or who owns canonical docs and approvals. Do not repeat a draft for the same design scope when another owning skill has provided it. An explicit design-alternatives request retains its applicable design-it-twice contract.
+
 Driver procedure for each requested draft:
 
-1. Load canonical `HARNESS.md` and `PROVIDERS.md` using Step 0 paths above. Look up the requested logical role. Absent role: return to the owning skill's legacy driver drafting path. Present role: drafting MUST be delegated; never silently substitute driver or implementation roles.
+1. After the Risk-tier gate selects delegation, load canonical `HARNESS.md` and `PROVIDERS.md` using Step 0 paths above. Look up the requested logical role. Absent role: return to the owning skill's legacy driver drafting path. Present role: drafting MUST be delegated; never silently substitute driver or implementation roles.
 2. Walk that role's primary/fallback/last-resort with the Dispatch Adapter and Routing Rules: check quota ledger and run counts, privacy, capabilities, explicit safe effort at most `high`; record success/failure and demote as prescribed. Same-model alternates and backups must explicitly name this role; `*` generic backups and implementation sibling hand-offs are ineligible. If none is eligible, stop with the role's budget/unreachable report; do not draft inline.
 3. **Scout first.** Before the first draft dispatch of a scope, dispatch `scout` (`role: "research"`, its own profile rungs) for a compressed `path:line` map of the code, docs and tests the draft touches, and put that map in the brief. The brief bounds exploration: start from the map; Read only files the map names, using offset/limit windows around the cited lines rather than whole files; no repo-wide searches or exploratory shell commands; when the map is not enough, return the specific gap as an open question instead of exploring (the driver answers it with another `scout`). Reason: design and planning rungs are the most expensive models, and every file they read is written to the prompt cache at their price and then re-read on every later turn.
 4. T3 Code: call `orchestrator_capabilities` once before the first dispatch, then `delegate_task` with `role: "design"` (role: design), `target: { providerInstanceId, model, options }` (`target.providerInstanceId`, `target.model`, `target.options`) resolved from the selected profile rung, `isolation: "shared"`, a self-contained `task` brief and fresh `clientRequestId`. Use `mode: "async"` by default so long drafts do not hit the 3-minute MCP call deadline; `mode: "wait"` is permitted only when this turn requires an immediate short result. Never pass `modelSelection`, top-level `provider`, or `cwd`. Apply the delegate lifecycle below. Native Path 3 (OpenCode general task, Claude general-purpose, Codex `spawn_agent`) retains explicit profile model/options and the existing host reachability and safe-default checks; these ad-hoc roles have no native seat pin or agent file.
@@ -59,7 +71,7 @@ digraph when_to_use {
 **Autonomous Subagent Isolation:**
 In the cybernetic harness, the driver orchestrates and NEVER writes implementation code inline. All implementation occurs via isolated subagents:
 - Fresh subagent per task, zero context pollution
-- Two-stage review after each task: spec compliance first, then code quality
+- Tier-appropriate review after each task: policy skip in T1, merged in T2, spec compliance then code quality in T3
 - Strict author-family tracking recorded per task commit
 - Subagents can ask questions before and during work
 
@@ -68,6 +80,8 @@ In the cybernetic harness, the driver orchestrates and NEVER writes implementati
 Work on a feature branch from a clean tree - either in the current checkout or inside a dedicated git worktree (created with the host's worktree tool when available, or `git worktree`). If the working tree is on `master` or `main`, create a feature branch or worktree before dispatching. Never develop on `master` or `main` without explicit user consent; `master`/`main` advances only via PR merge (the `land` skill handles that).
 
 ## The Process
+
+This diagram illustrates the full T3 two-stage task-review path. T1 bypasses task reviews; T2 uses the merged review path defined under Review Stages. Tester and implementer steps are unchanged.
 
 ```dot
 digraph process {
@@ -123,9 +137,9 @@ digraph process {
 }
 ```
 
-Final handoff: return to the controller with the final review verdict. Inside the oneshot pipeline, the controller moves to verify (Phase 4) and then land (Phase 5). Do not call land from inside dispatch when running as Phase 3 - oneshot owns the phase ordering.
+Final handoff: return to the controller with the tier-appropriate task-review result, including explicit T1 policy skips or T2 merged-review receipts. Inside oneshot, the controller moves to verify (Phase 4) and then land (Phase 5). Do not call land from inside dispatch when running as Phase 3.
 
-Standalone (no oneshot): after final review PASS, run the verify skill yourself, then land.
+Standalone (no oneshot): after final review PASS or explicitly recorded configured unavailability, with zero unresolved blocking findings, run the verify skill yourself, then land.
 
 **Closed review eligibility:** Apply the active profile's review allowlist to task reviews, council seats, captain rulings, backups, and single-provider recovery. Never introduce an excluded model to fill a seat. Self-review is allowed; authorship never filters eligibility or captaincy. Skip unavailable reviewers after configured fallback attempts; record skips and proceed with green verification.
 
@@ -140,7 +154,7 @@ Skills never hardcode model IDs. Route every subagent by role through the active
 
 On a usage-limit/429 error (`exhausted`, recorded in `<dest>/state/quota-ledger.tsv`), an `unreachable` rung, a failed `transient` retry, or a soft-cap reserved pool: stop at the operational terminal boundary; otherwise follow the AGENTS.md Routing Rules (quota pools & ledger, failure classes, soft cap & reserve, same-model alternate, and backup ladder walk) to re-dispatch the same role on the next eligible rung (a `## Backup ladder` row with the identical model on another eligible pool first, then the next rung of its ladder in the active provider profile), announce the demotion, and continue. Only without explicit last-resort, an implementation seat (`implementer`, `implementer-deep`) with no reachable ladder rung hands the task to the other implementation seat (`implementer-deep` <-> `implementer`, never revisiting an exhausted seat) before walking `## Backup ladder` (`backup: <role> -> <provider>/<model>`); when no eligible non-review rung remains after the backup ladder, stop and report `budget stop: <role>` with exhausted pools and `earliest resume` per AGENTS.md Routing Rules (budget stop & resume). After each task commit, the controller records the implementing rung's family (and the `tester` rung's family when `tester`-written tests are committed) for audit attribution (oneshot Phase 3, step 7).
 
-**Stage reviewers dispatch ad-hoc:** spec-reviewer and quality-reviewer use configured `task-reviewer` ladders/backups without authorship filters. Fresh context and explicit rung each time. Skip unavailable task reviewers after fallbacks, recording attempts/reasons; green verification and actual findings remain required.
+**Stage reviewers dispatch ad-hoc:** merged, spec, quality and final reviewers use configured `task-reviewer` ladders/backups without authorship filters. Fresh context and explicit rung each time. Skip unavailable task reviewers after fallbacks, recording attempts/reasons; green verification and actual findings remain required.
 
 **Seat matrix (route every test/implementation step through a named seat agent; models and effort levels per the active provider profile):**
 - Red step for a task with behaviour to test -> `tester` (writes failing tests in the working tree without committing), followed by `implementer` (green + refactor + commit).
@@ -154,7 +168,7 @@ Confidential briefs: when a task brief is marked confidential, only the AGENTS.m
 
 Implementer subagents report one of four statuses. Handle each appropriately:
 
-**DONE:** proceed to spec compliance review.
+**DONE:** proceed according to the active tier's Review Stages.
 
 **DONE_WITH_CONCERNS:** the implementer completed the work but flagged doubts. Read the concerns before proceeding. If they concern correctness or scope, address them before review. If they are observations (e.g. "this file is getting large"), note them and proceed to review.
 
@@ -170,14 +184,44 @@ Implementer subagents report one of four statuses. Handle each appropriately:
 
 ## Review Stages
 
-Both review stages dispatch fresh reviewer subagents that follow the council review contract. One owner: use the reviewer instruction block from `skills/council/SKILL.md` verbatim for each single reviewer (never invoke the council skill via the skill tool, which would start the full 3-seat branch loop), with the one-line finding format (`path:line: severity: problem. fix.`), and receiving-side rigor (confirm every finding against real code before dispatching fixes).
+Resolve the effective `risk_tier` before each task review and final review. If Phase 3 discovers a higher-risk surface, use the escalated tier for affected tasks before completing them. Standalone dispatch without active tier state retains T3 behavior.
+
+All selected task reviews use configured `task-reviewer` rungs at no more than high effort. Self-review is allowed. Never widen the profile allowlist. Existing findings remain blocking where applicable; configured unavailability is recorded as skipped and is not PASS.
+
+### T1: Policy skip
+
+After the tester/implementer task completes, skip per-task Stage 1 and Stage 2 reviews. Record:
+
+`task_review: skipped reason=risk-tier-T1 task=<task-id> head=<sha>`
+
+Also skip the final task review. This is a policy skip, not provider unavailability, and does not waive deterministic verification.
+
+### T2: Merged review
+
+After each task commit, dispatch one fresh task-reviewer using `merged-reviewer-prompt.md` to check spec compliance and code quality together.
+
+A clean or yellow-only result may PASS. Verify findings against actual code. Upgrade any yellow that is a real in-scope correctness, security or data-loss bug to red. Reject unsupported findings with evidence. Auto-defer valid yellows using:
+
+`backlog: <finding line> (auto-deferred: T2 task review)`
+
+Confirmed reds block. Resolve them with at most 1 fresh fixer + 1 fresh merged re-check. The re-check reviews the new integrated HEAD using the same merged prompt and a new task/request ID. A persistent red after that loop routes to debug or an explicit failed-task stop; never silently pass or start a second ordinary merged-review fix loop. A missing or unavailable re-check cannot erase a standing red. An unexpected FAIL vote without red findings cannot be silently converted to PASS: an unexplained FAIL is a blocking review result; resolve it with evidence before task completion (or route to debug or an explicit failed-task stop).
+
+Run one merged review per task and omit the separate final task review. On configured reviewer unavailability, record the skip and retain existing findings and full deterministic verification.
+
+### T3: Full sequential task review
+
+Both review stages dispatch fresh reviewer subagents that follow the council review contract. Use the reviewer instruction block from `skills/council/SKILL.md` verbatim for each single reviewer; never invoke the council skill itself for a task review. Verify findings against actual code before dispatching fixes.
 
 - **Stage 1, spec compliance:** dispatch a fresh task-reviewer using `spec-reviewer-prompt.md`; verify the implementer built what was requested, nothing more, nothing less, and preserved tester-written tests unless the report supplies a valid reason.
 - **Stage 2, code quality:** after Stage 1 passes or is explicitly recorded unavailable, dispatch another fresh task-reviewer using `quality-reviewer-prompt.md`; verify the implementation is well-built. Unresolved Stage 1 findings block Stage 2.
 
-These are separate, sequential dispatches. Never combine Stage 1 and Stage 2 into one prompt or launch them concurrently. In T3 Code each uses `delegate_task` with `role: "review"`, `mode: "async"`, `target: { providerInstanceId, model, options }`, a fresh `clientRequestId`, a self-contained `task` and the selected isolation. Apply the saved `taskId`/`task_cancel` lifecycle above to every initial review and re-check.
+In T3 two-stage mode these are separate, sequential dispatches. Never combine Stage 1 and Stage 2 into one prompt or launch them concurrently. After all tasks complete, run the separate final task review.
 
-No scoped-file edits while shared-checkout reviewers run. Reviewers do not edit; driver and implementation delegates also wait until all reviewers of that scope finish or are cancelled. Re-checks and fixes use fresh dispatches, including fresh task IDs and request IDs. The same model may author and review. Record unavailable stages as skipped after configured fallbacks; unresolved findings still block.
+### Review transport and lifecycle
+
+For every selected review, in T3 Code use `delegate_task` with `role: "review"`, `mode: "async"`, `target: { providerInstanceId, model, options }`, a fresh `clientRequestId`, a self-contained `task` and `isolation: "shared"`. Apply the saved `taskId`/`task_cancel` lifecycle above to every initial review and re-check.
+
+No scoped-file edits while shared-checkout reviewers run. Reviewers do not edit; driver and implementation delegates also wait until all reviewers of that scope finish or are cancelled. Re-checks and fixes use fresh dispatches, including fresh task IDs and request IDs. The same model may author and review. Record unavailable selected stages as skipped after configured fallbacks; unresolved blocking findings still block.
 
 ## Prompt Templates
 
@@ -185,8 +229,11 @@ No scoped-file edits while shared-checkout reviewers run. Reviewers do not edit;
 - `implementer-prompt.md` - template: dispatch the `implementer` seat agent with the task brief and the `tester`'s red-step report
 - `spec-reviewer-prompt.md` - template for dispatching the spec compliance reviewer
 - `quality-reviewer-prompt.md` - template for dispatching the code quality reviewer (council format)
+- `merged-reviewer-prompt.md` - template for the T2 combined spec compliance and code quality review; red-only blocking
 
 ## Example Workflow
+
+T3 example (full sequential task review):
 
 ```
 [Announce] Running dispatch on this plan.
@@ -412,7 +459,7 @@ Integration: all fixes independent, no conflicts, full suite green. 3 problems s
 
 **Quality gates:**
 - Self-review catches issues before handoff
-- Two-stage review: spec compliance, then code quality
+- Tier-appropriate review; T3 uses two stages: spec compliance, then code quality
 - Review loops ensure fixes actually work
 - Spec compliance prevents over/under-building
 - Code quality ensures the implementation is well-built
@@ -424,7 +471,7 @@ Integration: all fixes independent, no conflicts, full suite green. 3 problems s
 - Questions surface before work begins, not after
 
 **Costs:**
-- More subagent invocations (implementer + 2 reviewers per task)
+- More subagent invocations (implementer + 0/1/2 reviewers per task by tier, plus any required fixes/re-checks)
 - Controller does more prep work (extracting all tasks upfront)
 - Review loops add iterations
 - Still cheaper than debugging later
@@ -432,23 +479,23 @@ Integration: all fixes independent, no conflicts, full suite green. 3 problems s
 ## Red Flags - Never
 
 - Start implementation on master/main without explicit user consent
-- Skip reviews (spec compliance OR code quality)
-- Proceed with unfixed issues
+- Skip reviews required by the active risk tier
+- Proceed with unresolved blocking issues
 - Dispatch multiple implementation subagents in parallel when they can collide (fan-out governs the independent case)
 - Push a subagent to read the plan file (provide full text instead)
 - Skip scene-setting context (the subagent needs to know where the task fits)
 - Ignore subagent questions (answer before letting them proceed)
 - Accept "close enough" on spec compliance (spec reviewer found issues = not done)
-- Skip review loops (reviewer found issues = implementer fixes = review again)
-- Let implementer self-review replace actual review (both are needed)
-- Start code quality review before spec review passes or is explicitly recorded unavailable (wrong order)
-- Move to the next task while either review has open issues
+- Skip required re-checks after fixing blocking findings
+- Let implementer self-review replace a tier-required actual review
+- In T3, start code quality review before spec review passes or is explicitly recorded unavailable (wrong order)
+- Move to the next task while any review has unresolved blocking findings
 - Hardcode a model ID (route by role through the active provider profile and AGENTS.md)
 - Violate plan task dependency order
 
 **If the subagent asks questions:** answer clearly and completely, provide additional context if needed, don't rush into implementation.
 
-**If the reviewer finds issues:** after the reviewer completes or is cancelled, dispatch a fresh fixer for the confirmed findings and then a fresh reviewer re-check with the findings and objections in its brief; repeat until approved. Never skip the re-review. Caps: at most 3 fix attempts per task, then route through the debug skill; at most 2 debug rotations; past that STOP and escalate to the user with the exact failing state. Budget exhaustion stops required non-review work; unavailable reviews are recorded as skipped, with unresolved findings still blocking.
+**If the reviewer finds issues:** T2 uses only the merged-review fix cap and deferral rules under Review Stages. In T3, after the reviewer completes or is cancelled, dispatch a fresh fixer for the confirmed findings and then a fresh reviewer re-check with the findings and objections in its brief; repeat until approved. Never skip the re-review. Caps: at most 3 fix attempts per task, then route through the debug skill; at most 2 debug rotations; past that STOP and escalate to the user with the exact failing state. Budget exhaustion stops required non-review work; unavailable reviews are recorded as skipped, with unresolved findings still blocking.
 
 **If the subagent fails the task:** dispatch a fix subagent with specific instructions. Don't fix manually (context pollution). If the failure is a bug to root-cause, route through the debug skill first, then re-dispatch.
 
@@ -456,8 +503,8 @@ Integration: all fixes independent, no conflicts, full suite green. 3 problems s
 
 **Required workflow skills:**
 - Invoke the `plan` skill via the skill tool: creates the plan this skill executes
-- Invoke the `council` skill via the skill tool: reviewer contract for both per-task review stages and the final implementation review
-- Invoke the `verify` skill via the skill tool: after the final review PASS, run tests/lint/typecheck/build on the final state
+- Read the `council` skill's reviewer instruction block for T3 task reviews; never invoke the council workflow itself for task reviews
+- Invoke the `verify` skill via the skill tool: after the tier-appropriate task review outcome with no unresolved blocking findings, run tests/lint/typecheck/build on the final state
 - Invoke the `land` skill via the skill tool: completes development after verify
 
 **Subagents follow:**

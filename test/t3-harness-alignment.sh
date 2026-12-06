@@ -94,6 +94,9 @@ contains(reviews, (
     "spec-reviewer-prompt.md",
     "Stage 2",
     "quality-reviewer-prompt.md",
+    "merged-reviewer-prompt.md",
+    "risk-tier-T1",
+    "at most 1 fresh fixer + 1 fresh merged re-check",
     "separate, sequential",
     "Never combine",
     'role: "review"',
@@ -152,6 +155,13 @@ for name, text in (("oneshot", oneshot), ("council", council)):
         "Never overwrite the state artifact with a truncated summary",
         "$(git rev-parse --git-dir)/info/oneshot-state.md",
     ), f"{name} state preservation")
+
+contains(section(oneshot, "## State Artifact"), (
+    "risk_tier_requested",
+    "risk_tier",
+    "risk_tier_escalation:",
+    "risk_tier_audit:",
+), "oneshot canonical risk tier state")
 
 state = section(oneshot, "## State Artifact")
 contains(state, ("unknown keys", "standing findings", "earliest_resume",
