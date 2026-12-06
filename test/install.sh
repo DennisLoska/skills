@@ -3787,5 +3787,750 @@ for prof in "$ROOT"/providers/*.md "$TMPROOT"/pv-*/.config/opencode/PROVIDERS.md
 done
 pass "universal effort cap, generic duplicate primary model rejection, captain self-review policy, and profile audits"
 
+# 81. Runtime & Process Cleanup contract
+# 81a. Canonical verification contract and harness-wide binding.
+runtime_section() {
+  awk -v heading="$2" '
+    $0 == heading { found = 1; print; next }
+    found && /^## / { exit }
+    found { print }
+  ' "$1"
+}
+
+runtime_require() {
+  if ! grep -Fq -- "$2" <<<"$1"; then
+    fail "81: $3"
+  fi
+}
+
+runtime_project_agnostic() {
+  if grep -Eiq 'Lothendil|gradlew|emu:release|emu:reap' <<<"$1"; then
+    fail "81: $2 contains a project-specific name or command"
+  fi
+}
+
+runtime_harness="$(runtime_section \
+  "$ROOT/AGENTS.md" \
+  '## Context Hygiene and Subagent Routing')"
+
+runtime_require "$runtime_harness" \
+  "- Runtime cleanup: follow \`verify\`'s Runtime & Process Cleanup contract at verification exit and every finish/stop (\`oneshot\`/\`land\`); release only run-owned resources, never unrelated services." \
+  "harness-wide runtime cleanup binding"
+
+[ "$(wc -c <"$ROOT/AGENTS.md")" -lt 24000 ] ||
+  fail "81a: AGENTS.md remains below 24000 bytes"
+[ "$(awk 'END { print NR }' "$ROOT/AGENTS.md")" -le 150 ] ||
+  fail "81a: AGENTS.md remains within 150 lines"
+
+runtime_verify="$(runtime_section \
+  "$ROOT/skills/verify/SKILL.md" \
+  '## Runtime & Process Cleanup')"
+
+runtime_require "$runtime_verify" \
+  'establish ownership by the current session, worktree, or run' \
+  "affirmative runtime ownership"
+
+runtime_require "$runtime_verify" \
+  'identify a scoped teardown or release mechanism' \
+  "teardown mechanism identified before acquisition"
+
+runtime_require "$runtime_verify" \
+  'task handles, process identities, daemon instances, lease identifiers, device session identifiers, browser tab identifiers' \
+  "recorded resource identities"
+
+runtime_require "$runtime_verify" \
+  'outside the working tree under `$(git rev-parse --git-dir)/info/runtime-resources/`' \
+  "canonical uncommitted runtime handle persistence path"
+
+runtime_require "$runtime_verify" \
+  '$(git rev-parse --git-dir)/info/runtime-resources/<run-id>/<task-id>.log' \
+  "per-run runtime handle file layout"
+
+runtime_require "$runtime_verify" \
+  'isolation: "worktree"' \
+  "worktree isolation requires driver-supplied durable handle path"
+
+runtime_require "$runtime_verify" \
+  'Define `<run-id>` as the persisted `run_id:` from `oneshot-state.md`' \
+  "verify defines run-id from persisted oneshot-state run_id"
+
+runtime_require "$runtime_verify" \
+  'or a session-/worktree-scoped identifier (such as a session ID or timestamp-slug) during standalone `verify` runs' \
+  "verify defines standalone run-id fallback"
+
+runtime_require "$runtime_verify" \
+  'Discover project-native lifecycle and teardown hooks' \
+  "project-native teardown discovery"
+
+runtime_require "$runtime_verify" \
+  'Delegated seats own cleanup of resources they acquire; the driver owns final reconciliation' \
+  "delegated ownership and driver reconciliation"
+
+runtime_require "$runtime_verify" \
+  'Never** kill unrelated processes, system services, physical devices' \
+  "unrelated resources protected"
+
+runtime_require "$runtime_verify" \
+  'Blanket kills (`pkill -f`, `killall`) are forbidden.' \
+  "blanket termination forbidden"
+
+runtime_require "$runtime_verify" \
+  'If ownership cannot be positively established, do not terminate the resource' \
+  "uncertain ownership blocks termination"
+
+runtime_require "$runtime_verify" \
+  'Prefer graceful shutdown/release.' \
+  "graceful scoped shutdown preferred"
+
+runtime_require "$runtime_verify" \
+  'a project-documented command never overrides the ownership boundary' \
+  "project hooks cannot override ownership"
+
+runtime_require "$runtime_verify" \
+  '**Background tasks & dev/test servers**' \
+  "background tasks and servers covered"
+
+runtime_require "$runtime_verify" \
+  'Stop run-owned background tasks, file watchers, and temporary dev/test servers' \
+  "background task and server teardown enforced"
+
+runtime_require "$runtime_verify" \
+  'Prefer non-daemon or one-shot build invocations' \
+  "non-daemon build preference"
+
+runtime_require "$runtime_verify" \
+  'execute its scoped project-native stop/shutdown command and verify shutdown' \
+  "build daemon teardown enforced"
+
+runtime_require "$runtime_verify" \
+  'Never stop an unrelated or shared daemon serving another active run.' \
+  "shared build daemons protected"
+
+runtime_require "$runtime_verify" \
+  '**Virtual devices, device sessions & browser preview tabs**' \
+  "virtual devices and interactive sessions covered"
+
+runtime_require "$runtime_verify" \
+  'Release run-owned virtual-device/emulator/simulator leases via repo-declared release/cleanup hooks' \
+  "virtual-device lease release enforced"
+
+runtime_require "$runtime_verify" \
+  'Close device sessions (such as `device_*` sessions) and browser preview tabs (such as `preview_*` tabs) opened by this run using their owning session/tab mechanism.' \
+  "device session and browser preview tab closure enforced"
+
+runtime_require "$runtime_verify" \
+  'Leave physical devices, unrelated sessions, and pre-existing tabs untouched.' \
+  "pre-existing tabs and unrelated devices protected"
+
+runtime_require "$runtime_verify" \
+  'only when the user explicitly asked to keep it open' \
+  "explicit retention required"
+
+runtime_require "$runtime_verify" \
+  'do not keep an underlying lease unless required for that explicitly retained session' \
+  "retained lease boundary"
+
+runtime_require "$runtime_verify" \
+  'backing resources required for that retained session or preview tab' \
+  "explicit retention covers required backing resources"
+
+runtime_require "$runtime_verify" \
+  'backing dev/test server' \
+  "explicit retention covers backing dev/test server"
+
+runtime_require "$runtime_verify" \
+  '**Verification & one-line reporting**' \
+  "scoped status checks and reporting covered"
+
+runtime_require "$runtime_verify" \
+  '**Verification exit gate** (before leaving `verify` or Phase 4, on both pass and fail)' \
+  "verification exit gate covers pass and fail"
+
+runtime_require "$runtime_verify" \
+  'Stop verification-only dev/test servers and background tasks (except run-owned backing resources required for an explicitly retained device session or preview tab).' \
+  "verification exit gate stops verification-only servers with retention exception"
+
+runtime_require "$runtime_verify" \
+  'Stop applicable run-owned build daemons started for verification (except any run-owned backing resource required for an explicitly retained device session or preview tab).' \
+  "verification exit gate stops verification-only build daemons with retention exception"
+
+runtime_require "$runtime_verify" \
+  'Release verification-only virtual-device leases and close verification-only device sessions and preview tabs (subject to explicit user retention).' \
+  "verification exit gate releases verification-only devices and tabs"
+
+runtime_require "$runtime_verify" \
+  'Verify termination/release via scoped status checks and record cleanup evidence.' \
+  "verification exit gate verifies termination and records evidence"
+
+runtime_require "$runtime_verify" \
+  'Do not advance past a passing verification gate while required cleanup is unverified.' \
+  "unverified cleanup blocks verification progression"
+
+runtime_require "$runtime_verify" \
+  '**Final cleanup gate** (before any completed or stopped run returns control to the user)' \
+  "final cleanup gate covers completion and stops"
+
+runtime_require "$runtime_verify" \
+  'Reconcile run resource inventory and delegated-agent cleanup receipts.' \
+  "final inventory reconciliation"
+
+runtime_require "$runtime_verify" \
+  'Stop/release all remaining run-owned resources' \
+  "final cleanup gate stops remaining run-owned resources"
+
+runtime_require "$runtime_verify" \
+  'Verify no unretained run-owned resources remain active' \
+  "final cleanup gate verifies no unretained resources remain"
+
+runtime_require "$runtime_verify" \
+  'idempotent when already clean' \
+  "idempotent final cleanup"
+
+runtime_require "$runtime_verify" \
+  'prune reconciled per-run handle files under `$(git rev-parse --git-dir)/info/runtime-resources/<run-id>/` after verified clean completion' \
+  "final cleanup gate prunes reconciled per-run handle files"
+
+runtime_require "$runtime_verify" \
+  '$(git rev-parse --git-common-dir)/info/runtime-resources/<run-id>/' \
+  "final cleanup gate relocates retained records to git-common-dir before linked worktree removal"
+
+runtime_require "$runtime_verify" \
+  'or end retention and release the retained resources first (otherwise block worktree removal)' \
+  "final cleanup gate blocks linked worktree removal unless retained records are relocated or retention ended"
+
+runtime_require "$runtime_verify" \
+  'Runtime cleanup: none active.' \
+  "clean runtime report"
+
+runtime_require "$runtime_verify" \
+  'explicitly retained by user.' \
+  "retention runtime report"
+
+runtime_require "$runtime_verify" \
+  'Runtime cleanup: BLOCKED -' \
+  "blocked runtime report"
+
+runtime_require "$runtime_verify" \
+  'preserve its ownership record and failure evidence' \
+  "blocked resource evidence preserved"
+
+runtime_require "$runtime_verify" \
+  'do NOT mark the run complete, finalize a workspace handoff, or remove resumable `oneshot-state.md`' \
+  "blocked cleanup prevents final handoff and state removal"
+
+runtime_require "$runtime_verify" \
+  'Functional test PASS remains valid as test evidence' \
+  "functional verification distinct from cleanup"
+
+runtime_require "$runtime_verify" \
+  'Ending a turn solely to await an authorized `watch_pull_request` or asynchronous child wakeup is NOT a completed handoff.' \
+  "authorized async waiting is not a final handoff"
+
+runtime_require "$runtime_verify" \
+  'Keep active PR monitoring and running children intact' \
+  "active watcher and child retention during async wait"
+
+runtime_verify_pipeline="$(runtime_section \
+  "$ROOT/skills/verify/SKILL.md" \
+  '## Pipeline Integration')"
+
+runtime_require "$runtime_verify_pipeline" \
+  'verification exit gate in Runtime & Process Cleanup' \
+  "verify pipeline cleanup binding"
+
+runtime_verify_flags="$(runtime_section \
+  "$ROOT/skills/verify/SKILL.md" \
+  '## Red Flags - STOP')"
+
+runtime_require "$runtime_verify_flags" \
+  'Claiming verification or handoff is complete with unverified required runtime cleanup' \
+  "verify red flag for unverified cleanup"
+
+runtime_project_agnostic "$runtime_harness" "harness cleanup binding"
+runtime_project_agnostic "$runtime_verify" "canonical cleanup contract"
+runtime_project_agnostic "$runtime_verify_pipeline" "verify pipeline binding"
+runtime_project_agnostic "$runtime_verify_flags" "verify cleanup red flags"
+
+pass "81a: canonical runtime cleanup contract and harness limits"
+
+# 81b. Oneshot and land lifecycle bindings.
+runtime_oneshot="$ROOT/skills/oneshot/SKILL.md"
+runtime_land="$ROOT/skills/land/SKILL.md"
+
+runtime_phase1="$(runtime_section \
+  "$runtime_oneshot" '## Phase 1: SHAPE')"
+
+runtime_require "$runtime_phase1" \
+  'generate a unique `run_id:`, and record it' \
+  "Phase 1 generates and records run_id in oneshot-state"
+
+runtime_phase4="$(runtime_section \
+  "$runtime_oneshot" '## Phase 4: VERIFY')"
+
+runtime_require "$runtime_phase4" \
+  'passing `Runtime handle path:` (using the persisted `run_id:` from `oneshot-state.md`)' \
+  "Phase 4 passes Runtime handle path using persisted run_id"
+
+runtime_require "$runtime_phase4" \
+  "Complete \`verify\`'s verification exit gate on both pass and fail" \
+  "Phase 4 verification exit cleanup"
+
+runtime_require "$runtime_phase4" \
+  'require delegated cleanup evidence and reconcile driver-owned verification resources' \
+  "Phase 4 reconciles delegated and driver resources"
+
+runtime_require "$runtime_phase4" \
+  'Unresolved cleanup blocks progression.' \
+  "Phase 4 cleanup failure blocks progression"
+
+runtime_phase65="$(runtime_section \
+  "$runtime_oneshot" '## Phase 6.5: MAKE-CI-GREEN')"
+
+runtime_require "$runtime_phase65" \
+  'Pass `Runtime handle path:` (using the persisted `run_id:` from `oneshot-state.md`)' \
+  "Phase 6.5 passes Runtime handle path using persisted run_id"
+
+runtime_require "$runtime_phase65" \
+  "Complete \`verify\`'s verification exit gate for every finished local CI verification run" \
+  "Phase 6.5 cleans finished CI verification"
+
+runtime_require "$runtime_phase65" \
+  'before yielding to `watch_pull_request`' \
+  "Phase 6.5 cleanup precedes watcher wait"
+
+runtime_require "$runtime_phase65" \
+  'Keep active PR monitoring and running children intact during authorized asynchronous waits.' \
+  "Phase 6.5 preserves running children and monitoring"
+
+runtime_phase7="$(runtime_section \
+  "$runtime_oneshot" '## Phase 7: FINISH')"
+
+runtime_require "$runtime_phase7" \
+  "Apply \`verify\`'s final cleanup gate to every finish choice" \
+  "Phase 7 applies final gate to every choice"
+
+runtime_require "$runtime_phase7" \
+  'before any branch switch, HEAD detachment, or worktree removal' \
+  "Phase 7 teardown precedes workspace transitions"
+
+runtime_require "$runtime_phase7" \
+  'Require verified final cleanup evidence before recording completion memory or removing state.' \
+  "Phase 7 completion and state removal gated"
+
+runtime_require "$runtime_phase7" \
+  'An authorized merge awaiting checks or reviews is an asynchronous wait, not completion.' \
+  "Phase 7 preserves pending merge wait"
+
+runtime_require "$runtime_phase7" \
+  'Runtime cleanup: BLOCKED -' \
+  "Phase 7 reports cleanup blocker"
+
+runtime_require "$runtime_phase7" \
+  'info/runtime-resources/<run-id>/' \
+  "Phase 7 prunes current run handle directory on verified completion"
+
+runtime_require "$runtime_phase7" \
+  '$(git rev-parse --git-common-dir)/info/runtime-resources/<run-id>/' \
+  "Phase 7 relocates retained handle records to git-common-dir before linked worktree removal"
+
+runtime_require "$runtime_phase7" \
+  'or end retention first before worktree removal' \
+  "Phase 7 requires relocation or ending retention before linked worktree removal"
+
+runtime_state="$(runtime_section \
+  "$runtime_oneshot" '## State Artifact')"
+
+runtime_require "$runtime_state" \
+  '`primary_rungs`, `run_id`, `phase`' \
+  "lossless state keys include run_id"
+
+runtime_require "$runtime_state" \
+  '`runtime_resource:`' \
+  "lossless runtime ownership key"
+
+runtime_require "$runtime_state" \
+  '`runtime_cleanup:`' \
+  "lossless runtime cleanup evidence key"
+
+runtime_require "$runtime_state" \
+  'before acquiring resources' \
+  "ownership records precede acquisition"
+
+runtime_require "$runtime_state" \
+  '$(git rev-parse --git-dir)/info/runtime-resources/' \
+  "state artifact specifies delegated runtime handle path"
+
+runtime_require "$runtime_state" \
+  'info/runtime-resources/<run-id>/' \
+  "state artifact scopes runtime handles per run"
+
+runtime_require "$runtime_state" \
+  'for isolated worktree dispatches with `isolation: "worktree"`, the driver MUST supply its own durable absolute handle path `<driver-git-dir>/info/runtime-resources/<run-id>/<task-id>.log`' \
+  "state artifact requires driver-supplied durable handle path for worktree isolation"
+
+runtime_require "$runtime_state" \
+  'Use the persisted `run_id:` from `oneshot-state.md` as `<run-id>`, and pass `Runtime handle path:`' \
+  "state artifact defines run_id propagation to Runtime handle path"
+
+runtime_require "$runtime_state" \
+  'never trust a stale PID or release a reassigned resource' \
+  "resume revalidates resource identity"
+
+runtime_require "$runtime_state" \
+  'only after successful final cleanup and run completion' \
+  "state survives blocked cleanup"
+
+runtime_errors="$(runtime_section \
+  "$runtime_oneshot" '## Error Handling')"
+
+runtime_require "$runtime_errors" \
+  'Every actual stop or abort returning control to the user' \
+  "all stopped runs covered"
+
+runtime_require "$runtime_errors" \
+  'round-3 FAIL, unfixable debug stop, budget stop, user interrupt, or unrecoverable error' \
+  "explicit stop paths covered"
+
+runtime_require "$runtime_errors" \
+  "must execute \`verify\`'s final cleanup gate" \
+  "stop path final gate"
+
+runtime_require "$runtime_errors" \
+  'via `task_cancel` where appropriate' \
+  "active resource-producing children cancelled when appropriate"
+
+runtime_require "$runtime_errors" \
+  'persist resource handles as they acquire them so cancellation does not lose resource identities' \
+  "delegated seats persist handles before cancellation"
+
+runtime_require "$runtime_errors" \
+  '$(git rev-parse --git-dir)/info/runtime-resources/' \
+  "error handling specifies delegated runtime handle path"
+
+runtime_require "$runtime_errors" \
+  'for `isolation: "worktree"` dispatches, the driver MUST pass its own durable absolute handle path `<driver-git-dir>/info/runtime-resources/<run-id>/<task-id>.log`' \
+  "error handling requires driver-supplied durable handle path for worktree isolation"
+
+runtime_require "$runtime_errors" \
+  'missing post-cancellation cleanup or handle evidence as a cleanup blocker (`Runtime cleanup: BLOCKED -`)' \
+  "missing cancellation evidence blocks cleanup"
+
+runtime_require "$runtime_errors" \
+  'Preserve resumable state and emit the `Runtime cleanup:` line.' \
+  "stop preserves state and reports cleanup"
+
+runtime_require "$runtime_errors" \
+  'Authorized asynchronous wakeup waits are not stops.' \
+  "stop gate excludes async waits"
+
+runtime_oneshot_flags="$(runtime_section \
+  "$runtime_oneshot" '## Red Flags - Never')"
+
+runtime_require "$runtime_oneshot_flags" \
+  'Claim finish or handoff with unverified required runtime cleanup' \
+  "oneshot cleanup red flag"
+
+runtime_require "$runtime_oneshot_flags" \
+  'Blanket-kill host processes or terminate resources without confirmed run ownership' \
+  "oneshot scoped teardown red flag"
+
+runtime_land2="$(runtime_section \
+  "$runtime_land" '## Part 2 - Finish options (oneshot Phase 7, Gate 3)')"
+
+runtime_require "$runtime_land2" \
+  "Every actual finish or stop must pass through \`verify\`'s final cleanup gate" \
+  "land finish cleanup gate"
+
+runtime_require "$runtime_land2" \
+  '`auto-approve` follows the same cleanup gate as the selected option' \
+  "auto-approve does not bypass cleanup"
+
+runtime_require "$runtime_land2" \
+  'Merge PR** - Apply the merge evidence rules below' \
+  "land retains merge evidence gate"
+
+runtime_require "$runtime_land2" \
+  'run the final cleanup gate before the Part 3 handoff' \
+  "merge completion cleanup"
+
+runtime_require "$runtime_land2" \
+  'Keep PR open** - run the final cleanup gate before reporting completion' \
+  "keep PR open cleanup"
+
+runtime_require "$runtime_land2" \
+  'Keep branch** - run the final cleanup gate before reporting completion' \
+  "keep branch cleanup"
+
+runtime_require "$runtime_land2" \
+  'Discard** - run the final cleanup gate before reporting stop' \
+  "discard cleanup"
+
+runtime_require "$runtime_land2" \
+  'before any explicitly authorized destructive worktree removal' \
+  "discard teardown precedes authorized removal"
+
+runtime_land3="$(runtime_section \
+  "$runtime_land" '## Part 3 - Next-feature handoff')"
+
+runtime_require "$runtime_land3" \
+  "After \`unwatch_pull_request\` where applicable, run \`verify\`'s final cleanup gate before switching branches, detaching HEAD, or removing a worktree." \
+  "land handoff ordering"
+
+runtime_require "$runtime_land3" \
+  'Do not transition the workspace if cleanup is blocked.' \
+  "blocked cleanup prevents workspace transition"
+
+runtime_require "$runtime_land3" \
+  '$(git rev-parse --git-common-dir)/info/runtime-resources/<run-id>/' \
+  "land handoff relocates retained handle records to git-common-dir before linked worktree removal"
+
+runtime_require "$runtime_land3" \
+  'or end retention and stop/release the retained resources first; otherwise block worktree removal' \
+  "land handoff blocks linked worktree removal unless retained records are relocated or retention ended"
+
+runtime_require "$runtime_land3" \
+  'Include the `Runtime cleanup:` line in the handoff summary.' \
+  "handoff reports cleanup evidence"
+
+runtime_land_rules="$(runtime_section \
+  "$runtime_land" '## Rules')"
+
+runtime_require "$runtime_land_rules" \
+  "Require \`verify\`'s final cleanup gate before every completed or stopped handoff" \
+  "land rules bind final cleanup"
+
+runtime_require "$runtime_land_rules" \
+  'Cleanup never authorizes destructive git branch or worktree deletion on its own.' \
+  "cleanup does not grant deletion authorization"
+
+for runtime_checked_section in \
+  "$runtime_phase1" \
+  "$runtime_phase4" \
+  "$runtime_phase65" \
+  "$runtime_phase7" \
+  "$runtime_state" \
+  "$runtime_errors" \
+  "$runtime_oneshot_flags" \
+  "$runtime_land2" \
+  "$runtime_land3" \
+  "$runtime_land_rules"; do
+  runtime_project_agnostic "$runtime_checked_section" "lifecycle cleanup binding"
+done
+
+pass "81b: runtime cleanup across pipeline exits and land handoffs"
+
+# 81c. Resource-producing agent contracts and installer propagation.
+runtime_agent_contract() {
+  runtime_require "$1" \
+    'read and follow the Runtime & Process Cleanup contract in the `verify` skill' \
+    "$2 reads the canonical cleanup contract"
+
+  runtime_require "$1" \
+    'before acquiring runtime resources' \
+    "$2 establishes ownership before acquisition"
+
+  runtime_require "$1" \
+    'persist resource handles as they are acquired so cancellation or failure does not lose resource identities' \
+    "$2 persists resource handles on acquisition"
+
+  runtime_require "$1" \
+    '$(git rev-parse --git-dir)/info/runtime-resources/' \
+    "$2 persists runtime handles under git-dir info/runtime-resources"
+
+  runtime_require "$1" \
+    '<run-id>/<task-id>.log' \
+    "$2 uses run-scoped per-task handle log path"
+
+  runtime_require "$1" \
+    'isolation: "worktree"' \
+    "$2 requires driver-supplied durable handle path under worktree isolation"
+
+  runtime_require "$1" \
+    'Prefer non-daemon or one-shot builds in non-interactive runs' \
+    "$2 prefers non-daemon builds"
+
+  runtime_require "$1" \
+    'including on task failure' \
+    "$2 cleans up on task failure"
+
+  runtime_require "$1" \
+    'including on task failure or early refusal' \
+    "$2 cleans up on early refusal"
+
+  runtime_require "$1" \
+    'preserve the required refusal marker while still tearing down run-owned resources acquired so far and including a `Runtime cleanup:` line before returning' \
+    "$2 preserves refusal marker with cleanup report"
+
+  runtime_require "$1" \
+    'Tear down and verify run-owned resources no longer needed before returning' \
+    "$2 verifies teardown before returning"
+
+  runtime_require "$1" \
+    'report cleanup evidence and all remaining owned resource handles to the driver' \
+    "$2 reports evidence and remaining ownership"
+
+  runtime_require "$1" \
+    'Runtime cleanup:' \
+    "$2 has a runtime cleanup receipt"
+
+  runtime_project_agnostic "$1" "$2 runtime cleanup contract"
+}
+
+for runtime_seat in tester implementer implementer-deep; do
+  runtime_agent_body="$(
+    awk '
+      /^## Runtime & Process Cleanup$/ { found = 1 }
+      found { print }
+    ' "$ROOT/agents/$runtime_seat.md"
+  )"
+
+  runtime_agent_contract "$runtime_agent_body" "$runtime_seat"
+
+  if grep -Eq 'too-big\.[^[:cntrl:]]*reply exactly|reply exactly[^[:cntrl:]]*too-big\.' "$ROOT/agents/$runtime_seat.md"; then
+    fail "81c: $runtime_seat too-big refusal must not use reply exactly"
+  fi
+done
+
+runtime_tester_mode1="$(
+  awk '
+    /^### Mode 1:/ { found = 1; print; next }
+    found && /^##/ { exit }
+    found { print }
+  ' "$ROOT/agents/tester.md"
+)"
+
+runtime_require "$runtime_tester_mode1" \
+  'writing uncommitted per-task runtime handle records under `$(git rev-parse --git-dir)/info/runtime-resources/`' \
+  "tester Mode 1 exempts runtime handle records"
+
+runtime_require "$runtime_tester_mode1" \
+  'never modifies repository working-tree files' \
+  "tester Mode 1 keeps repository working tree clean"
+
+runtime_tester_mode2="$(
+  awk '
+    /^### Mode 2:/ { found = 1; print; next }
+    found && /^##/ { exit }
+    found { print }
+  ' "$ROOT/agents/tester.md"
+)"
+
+runtime_require "$runtime_tester_mode2" \
+  'Do not edit repository working-tree files or commit' \
+  "tester Mode 2 forbids working-tree edits"
+
+runtime_require "$runtime_tester_mode2" \
+  'writing uncommitted runtime handle records under `$(git rev-parse --git-dir)/info/runtime-resources/`' \
+  "tester Mode 2 exempts runtime handle records"
+
+for runtime_prompt in tester-prompt implementer-prompt; do
+  runtime_prompt_body="$(cat "$ROOT/skills/dispatch/$runtime_prompt.md")"
+  runtime_require "$runtime_prompt_body" \
+    '**Runtime cleanup:**' \
+    "$runtime_prompt reports runtime cleanup"
+  runtime_require "$runtime_prompt_body" \
+    '$(git rev-parse --git-dir)/info/runtime-resources/' \
+    "$runtime_prompt specifies uncommitted runtime handle path"
+  runtime_require "$runtime_prompt_body" \
+    'Runtime handle path:' \
+    "$runtime_prompt includes runtime handle path placeholder"
+  runtime_require "$runtime_prompt_body" \
+    'worktree isolation' \
+    "$runtime_prompt documents worktree isolation handle path"
+  runtime_require "$runtime_prompt_body" \
+    'isolation: "worktree"' \
+    "$runtime_prompt requires driver-supplied handle path under worktree isolation"
+  runtime_project_agnostic "$runtime_prompt_body" "$runtime_prompt"
+done
+
+pass "81c: resource-producing seats own and report runtime cleanup"
+
+# 81d. Install source contracts into an isolated fixture.
+runtime_dest="$TMPROOT/runtime-cleanup-dest"
+runtime_install_home="$TMPROOT/runtime-cleanup-home"
+mkdir -p "$runtime_install_home"
+
+runtime_rc=0
+HOME="$runtime_install_home" \
+  OPENCODE_CONFIG="$runtime_dest" \
+  "$INSTALL" </dev/null \
+  >"$TMPROOT/runtime-cleanup-install.out" 2>&1 || runtime_rc=$?
+
+[ "$runtime_rc" -eq 0 ] || {
+  cat "$TMPROOT/runtime-cleanup-install.out" >&2
+  fail "81d: isolated runtime cleanup install exits 0"
+}
+
+cmp -s "$ROOT/AGENTS.md" "$runtime_dest/HARNESS.md" ||
+  fail "81d: installed HARNESS.md preserves the source contract"
+
+runtime_installed_harness="$(runtime_section \
+  "$runtime_dest/HARNESS.md" \
+  '## Context Hygiene and Subagent Routing')"
+
+runtime_require "$runtime_installed_harness" \
+  'Runtime & Process Cleanup contract at verification exit and every finish/stop' \
+  "installed harness cleanup binding"
+
+for runtime_skill in verify oneshot land; do
+  cmp -s \
+    "$ROOT/skills/$runtime_skill/SKILL.md" \
+    "$runtime_dest/skills/$runtime_skill/SKILL.md" ||
+    fail "81d: installed $runtime_skill skill preserves cleanup contract"
+done
+
+for runtime_seat in tester implementer implementer-deep; do
+  runtime_agent_body="$(
+    awk '
+      /^## Runtime & Process Cleanup$/ { found = 1 }
+      found { print }
+    ' "$runtime_dest/agents/$runtime_seat.md"
+  )"
+
+  runtime_agent_contract "$runtime_agent_body" "installed $runtime_seat"
+
+  # Provider-specific frontmatter can be rendered differently.
+  # Compare the operational body, not the rendered tool/model pins.
+  runtime_source_body="$(
+    awk '
+      /^## Runtime & Process Cleanup$/ { found = 1 }
+      found { print }
+    ' "$ROOT/agents/$runtime_seat.md"
+  )"
+
+  [ "$runtime_agent_body" = "$runtime_source_body" ] ||
+    fail "81d: installed $runtime_seat preserves the operational contract"
+done
+
+# Verify the Antigravity rule copy independently using ANTIGRAVITY_CONFIG.
+runtime_ag_dest="$TMPROOT/runtime-cleanup-antigravity"
+runtime_ag_oc="$TMPROOT/runtime-cleanup-antigravity-oc"
+
+runtime_rc=0
+OPENCODE_CONFIG="$runtime_ag_oc" \
+  ANTIGRAVITY_CONFIG="$runtime_ag_dest" \
+  "$INSTALL" --target antigravity </dev/null \
+  >"$TMPROOT/runtime-cleanup-antigravity.out" 2>&1 || runtime_rc=$?
+
+[ "$runtime_rc" -eq 0 ] || {
+  cat "$TMPROOT/runtime-cleanup-antigravity.out" >&2
+  fail "81d: isolated Antigravity install exits 0"
+}
+
+runtime_ag_rule="$runtime_ag_dest/rules/HARNESS.md"
+[ -f "$runtime_ag_rule" ] ||
+  fail "81d: Antigravity rule file exists at rules/HARNESS.md"
+
+grep -qF '# Cybernetic SDLC Harness' "$runtime_ag_rule" ||
+  fail "81d: Antigravity rule file carries harness header"
+
+grep -qF 'Runtime & Process Cleanup contract at verification exit and every finish/stop' "$runtime_ag_rule" ||
+  fail "81d: Antigravity rule output preserves cleanup binding"
+
+[ "$(wc -c <"$runtime_ag_rule")" -lt 24000 ] ||
+  fail "81d: Antigravity rule stays below 24000 bytes"
+
+pass "81d: installed cleanup contracts and Antigravity rule limit"
+
 printf 'all install tests passed (%d passed, 0 failed)\n' "$passed"
 
