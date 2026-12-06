@@ -23,7 +23,6 @@
       .sub-amber { font-size: 13px; font-weight: 500; fill: #6e4514; }
       .loop-title { font-size: 12.5px; font-weight: 700; text-anchor: middle; fill: #9c370d; }
       .loop-sub { font-size: 12px; font-weight: 500; text-anchor: middle; fill: #69412e; }
-      .pill-text { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-anchor: middle; fill: #0e6270; }
       .shadow { fill: #0f2133; fill-opacity: 0.05; }
       .card { fill: #f7fafd; stroke: #29425b; stroke-width: 1.5; }
       .card-teal { fill: #eaf5f7; stroke: #167484; stroke-width: 1.75; }
@@ -72,7 +71,7 @@
     <text class="step" x="194" y="127">01</text>
     <text class="title" x="42" y="159">Request</text>
     <text class="sub" x="42" y="179">Spec + task plan</text>
-    <text class="sub-muted" x="42" y="196">default approvals</text>
+    <text class="sub-muted" x="42" y="196">you approve each</text>
   </g>
 
   <!-- Card 02: Delegated work -->
@@ -180,7 +179,5 @@
     <path class="icon-teal" d="M51.8 486.8 A6 6 0 1 0 60.2 486.8"/>
     <text class="title" x="84" y="488">Runtime cleanup on finish or abort</text>
     <text class="sub-teal" x="84" y="507">Release run-owned resources before handoff</text>
-    <rect x="556" y="479" width="102" height="24" rx="12" fill="#d2ebef"/>
-    <text class="pill-text" x="607" y="494.5">FINISH · ABORT</text>
   </g>
 </svg>
