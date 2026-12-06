@@ -345,4 +345,135 @@ contains(templates, (
 print("PASS: tier draft delegation and task review contracts")
 
 print("PASS: core Risk Tiers contracts")
+
+council = read("skills/council/SKILL.md")
+verify = read("skills/verify/SKILL.md")
+land = read("skills/land/SKILL.md")
+
+request = section(council, "## Request phase")
+contains(request, (
+    "risk_tier",
+    "T1",
+    "A -> B -> C",
+    "one healthy configured reviewer",
+    "reason=tier-limit-T1",
+    "T2/T3",
+    "all available configured seats",
+    "reviewer_vote: PASS|FAIL reviewer=<provider/model> head=<sha>",
+), "tier council seating")
+
+merge = section(council, "## Merge phase")
+contains(merge, (
+    "T1/T2",
+    "upgrade",
+    "correctness",
+    "security",
+    "data-loss",
+    "backlog: <finding line> (auto-deferred: T<1|2> red-only review)",
+), "tier council severity classification")
+
+ruling = section(council, "## Captain ruling")
+contains(ruling, (
+    "T1/T2",
+    "zero reds",
+    "skip the captain ruling",
+    "FAIL vote",
+    "T3",
+    "red/yellow",
+    "captain overruled:",
+), "tier council captain")
+
+verdict = section(council, "## Verdict phase")
+contains(verdict, (
+    "`T3`",
+    "mode=nominal",
+    "green actual checks",
+    "unresolved",
+    "zero reviewers",
+), "tier council verdict")
+
+rounds_heading = "## Round loop (max 3 review rounds total)"
+rounds = section(council, rounds_heading)
+contains(rounds, (
+    "max 1 round",
+    "accepted red",
+    "unresolved real FAIL",
+    "before dispatching any fixer",
+    'risk_tier_escalation: from=T<1|2> to=T3 phase=6 reason="Accepted council red requires fresh review after fix" head=<sha>',
+    "round 2 under T3",
+    "all available configured seats",
+    "cumulative",
+    "15 real reviewer dispatches",
+    "Phase 6.5",
+    "same-HEAD",
+    "round-3 FAIL",
+), "council tier escalation")
+
+contains(section(council, "## No test suite"), (
+    "`T3`",
+    "`mode=nominal`",
+    "T1/T2",
+    "provisional: no-tests",
+    "no-tests decision: proceed",
+), "council no-tests tier gate")
+
+contains(council, (
+    "Preserve all canonical keys",
+    "risk_tier_requested",
+    "risk_tier",
+    "risk_tier_escalation:",
+    "risk_tier_audit:",
+    "Never overwrite the state artifact with a truncated summary",
+), "council tier state preservation")
+
+contains(section(verify, "## Pipeline Integration"), (
+    "`T1`",
+    "`T2`",
+    "`T3`",
+    "risk_tier",
+    "never relax",
+    "test suite, lint, typecheck, build",
+    "verification exit gate",
+    "unresolved cleanup",
+    "`mode=nominal`",
+    "no-tests",
+), "verification tier invariants")
+
+pr = section(land, "## Part 1 - File the PR (oneshot Phase 5)")
+contains(pr, (
+    "## Risk tier",
+    "requested tier",
+    "effective tier",
+    "escalation events",
+    "auto-deferred yellows",
+    "## Budget",
+    "## Backlog",
+    "No emdash anywhere",
+), "PR tier and backlog reporting")
+
+backlog = section(land, "## Part 4 - Backlog tickets (after merge)")
+contains(backlog, (
+    "auto-deferred yellows",
+    "backlog:",
+    "backlog filed:",
+    "## Backlog",
+    "deduplicated",
+), "auto-deferred ticket filing")
+
+rules = section(land, "## Rules")
+contains(rules, (
+    "risk_tier",
+    "`T3`",
+    "`mode=nominal`",
+    "T1/T2",
+    "green actual verification",
+    "--match-head-commit <sha>",
+    "zero unresolved accepted findings",
+    "reviewer_vote: PASS reviewer=<provider/model> head=<sha>",
+    "reason=tier-limit-T1",
+    "SKIPPED",
+    "final cleanup gate",
+), "risk-tier land merge gate")
+
+print("PASS: tier council, verification and land contracts")
 PY
