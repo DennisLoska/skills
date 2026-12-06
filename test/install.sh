@@ -3514,5 +3514,191 @@ for prof in "$ROOT"/providers/*.md "$TMPROOT"/pv-*/.config/opencode/PROVIDERS.md
 done
 pass "universal effort cap, generic duplicate primary model rejection, captain self-review policy, and profile audits"
 
+# 81. Runtime & Process Cleanup contract
+# 81a. Canonical verification contract and harness-wide binding.
+runtime_section() {
+  awk -v heading="$2" '
+    $0 == heading { found = 1; print; next }
+    found && /^## / { exit }
+    found { print }
+  ' "$1"
+}
+
+runtime_require() {
+  if ! grep -Fq -- "$2" <<<"$1"; then
+    fail "81: $3"
+  fi
+}
+
+runtime_project_agnostic() {
+  if grep -Eiq 'Lothendil|gradlew|emu:release|emu:reap' <<<"$1"; then
+    fail "81: $2 contains a project-specific name or command"
+  fi
+}
+
+runtime_harness="$(runtime_section \
+  "$ROOT/AGENTS.md" \
+  '## Context Hygiene and Subagent Routing')"
+
+runtime_require "$runtime_harness" \
+  "- Runtime cleanup: follow \`verify\`'s Runtime & Process Cleanup contract at verification exit and every finish/stop (\`oneshot\`/\`land\`); release only run-owned resources, never unrelated services." \
+  "harness-wide runtime cleanup binding"
+
+[ "$(wc -c <"$ROOT/AGENTS.md")" -lt 24000 ] ||
+  fail "81a: AGENTS.md remains below 24000 bytes"
+[ "$(awk 'END { print NR }' "$ROOT/AGENTS.md")" -le 150 ] ||
+  fail "81a: AGENTS.md remains within 150 lines"
+
+runtime_verify="$(runtime_section \
+  "$ROOT/skills/verify/SKILL.md" \
+  '## Runtime & Process Cleanup')"
+
+runtime_require "$runtime_verify" \
+  'establish ownership by the current session, worktree, or run' \
+  "affirmative runtime ownership"
+
+runtime_require "$runtime_verify" \
+  'identify a scoped teardown or release mechanism' \
+  "teardown mechanism identified before acquisition"
+
+runtime_require "$runtime_verify" \
+  'task handles, process identities, daemon instances, lease identifiers, device session identifiers, browser tab identifiers' \
+  "recorded resource identities"
+
+runtime_require "$runtime_verify" \
+  'Discover project-native lifecycle and teardown hooks' \
+  "project-native teardown discovery"
+
+runtime_require "$runtime_verify" \
+  'Delegated seats own cleanup of resources they acquire; the driver owns final reconciliation' \
+  "delegated ownership and driver reconciliation"
+
+runtime_require "$runtime_verify" \
+  'Never** kill unrelated processes, system services, physical devices' \
+  "unrelated resources protected"
+
+runtime_require "$runtime_verify" \
+  'Blanket kills (`pkill -f`, `killall`) are forbidden.' \
+  "blanket termination forbidden"
+
+runtime_require "$runtime_verify" \
+  'If ownership cannot be positively established, do not terminate the resource' \
+  "uncertain ownership blocks termination"
+
+runtime_require "$runtime_verify" \
+  'Prefer graceful shutdown/release.' \
+  "graceful scoped shutdown preferred"
+
+runtime_require "$runtime_verify" \
+  'a project-documented command never overrides the ownership boundary' \
+  "project hooks cannot override ownership"
+
+runtime_require "$runtime_verify" \
+  '**Background tasks & dev/test servers**' \
+  "background tasks and servers covered"
+
+runtime_require "$runtime_verify" \
+  'Prefer non-daemon or one-shot build invocations' \
+  "non-daemon build preference"
+
+runtime_require "$runtime_verify" \
+  'Never stop an unrelated or shared daemon serving another active run.' \
+  "shared build daemons protected"
+
+runtime_require "$runtime_verify" \
+  '**Virtual devices, device sessions & browser preview tabs**' \
+  "virtual devices and interactive sessions covered"
+
+runtime_require "$runtime_verify" \
+  'Leave physical devices, unrelated sessions, and pre-existing tabs untouched.' \
+  "pre-existing tabs and unrelated devices protected"
+
+runtime_require "$runtime_verify" \
+  'only when the user explicitly asked to keep it open' \
+  "explicit retention required"
+
+runtime_require "$runtime_verify" \
+  'do not keep an underlying lease unless required for that explicitly retained session' \
+  "retained lease boundary"
+
+runtime_require "$runtime_verify" \
+  '**Verification & one-line reporting**' \
+  "scoped status checks and reporting covered"
+
+runtime_require "$runtime_verify" \
+  '**Verification exit gate** (before leaving `verify` or Phase 4, on both pass and fail)' \
+  "verification exit gate covers pass and fail"
+
+runtime_require "$runtime_verify" \
+  'Do not advance past a passing verification gate while required cleanup is unverified.' \
+  "unverified cleanup blocks verification progression"
+
+runtime_require "$runtime_verify" \
+  '**Final cleanup gate** (before any completed or stopped run returns control to the user)' \
+  "final cleanup gate covers completion and stops"
+
+runtime_require "$runtime_verify" \
+  'Reconcile run resource inventory and delegated-agent cleanup receipts.' \
+  "final inventory reconciliation"
+
+runtime_require "$runtime_verify" \
+  'idempotent when already clean' \
+  "idempotent final cleanup"
+
+runtime_require "$runtime_verify" \
+  'Runtime cleanup: none active.' \
+  "clean runtime report"
+
+runtime_require "$runtime_verify" \
+  'explicitly retained by user.' \
+  "retention runtime report"
+
+runtime_require "$runtime_verify" \
+  'Runtime cleanup: BLOCKED -' \
+  "blocked runtime report"
+
+runtime_require "$runtime_verify" \
+  'preserve its ownership record and failure evidence' \
+  "blocked resource evidence preserved"
+
+runtime_require "$runtime_verify" \
+  'do NOT mark the run complete, finalize a workspace handoff, or remove resumable `oneshot-state.md`' \
+  "blocked cleanup prevents final handoff and state removal"
+
+runtime_require "$runtime_verify" \
+  'Functional test PASS remains valid as test evidence' \
+  "functional verification distinct from cleanup"
+
+runtime_require "$runtime_verify" \
+  'Ending a turn solely to await an authorized `watch_pull_request` or asynchronous child wakeup is NOT a completed handoff.' \
+  "authorized async waiting is not a final handoff"
+
+runtime_require "$runtime_verify" \
+  'Keep active PR monitoring and running children intact' \
+  "active watcher and child retention during async wait"
+
+runtime_verify_pipeline="$(runtime_section \
+  "$ROOT/skills/verify/SKILL.md" \
+  '## Pipeline Integration')"
+
+runtime_require "$runtime_verify_pipeline" \
+  'verification exit gate in Runtime & Process Cleanup' \
+  "verify pipeline cleanup binding"
+
+runtime_verify_flags="$(runtime_section \
+  "$ROOT/skills/verify/SKILL.md" \
+  '## Red Flags - STOP')"
+
+runtime_require "$runtime_verify_flags" \
+  'Claiming verification or handoff is complete with unverified required runtime cleanup' \
+  "verify red flag for unverified cleanup"
+
+runtime_project_agnostic "$runtime_harness" "harness cleanup binding"
+runtime_project_agnostic "$runtime_verify" "canonical cleanup contract"
+runtime_project_agnostic "$runtime_verify_pipeline" "verify pipeline binding"
+runtime_project_agnostic "$runtime_verify_flags" "verify cleanup red flags"
+
+pass "81a: canonical runtime cleanup contract and harness limits"
+
 printf 'all install tests passed (%d passed, 0 failed)\n' "$passed"
 

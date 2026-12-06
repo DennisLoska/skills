@@ -37,6 +37,56 @@ BEFORE claiming any status or expressing satisfaction:
 Skip any step = lying, not verifying
 ```
 
+## Runtime & Process Cleanup
+
+### Ownership & Scope Rules
+
+- Before launching or acquiring a runtime resource, establish ownership by the current session, worktree, or run and identify a scoped teardown or release mechanism.
+- Record sufficient identity to stop, release, and verify the resource (task handles, process identities, daemon instances, lease identifiers, device session identifiers, browser tab identifiers).
+- Discover project-native lifecycle and teardown hooks from target-repository documentation, manifests, scripts, or build-tool configuration. Never assume a fixed OS, language, framework, or build tool.
+- Delegated seats own cleanup of resources they acquire; the driver owns final reconciliation and the final cleanup gate.
+- **Never** kill unrelated processes, system services, physical devices, or another worktree's/session's active resources or leases. Blanket kills (`pkill -f`, `killall`) are forbidden.
+- If ownership cannot be positively established, do not terminate the resource; report the uncertainty as a cleanup blocker.
+- Prefer graceful shutdown/release. If graceful teardown fails, use only permitted, targeted escalation against a positively identified run-owned resource. A failing cleanup hook never authorizes broader termination, and a project-documented command never overrides the ownership boundary.
+
+### Four Leak Classes
+
+| Resource class | Binding behavior |
+| --- | --- |
+| **Background tasks & dev/test servers** | Stop run-owned background tasks, file watchers, and temporary dev/test servers via their recorded task handles or scoped process identities, then verify termination. |
+| **Build daemons** | Prefer non-daemon or one-shot build invocations in non-interactive runs when supported by the project's build tool. When a daemonized build ran for this session/worktree, execute its scoped project-native stop/shutdown command and verify shutdown. Never stop an unrelated or shared daemon serving another active run. |
+| **Virtual devices, device sessions & browser preview tabs** | Release run-owned virtual-device/emulator/simulator leases via repo-declared release/cleanup hooks when present. Close device sessions (such as `device_*` sessions) and browser preview tabs (such as `preview_*` tabs) opened by this run using their owning session/tab mechanism. Leave physical devices, unrelated sessions, and pre-existing tabs untouched. |
+| **Verification & one-line reporting** | Confirm via scoped status checks that no unretained run-owned background tasks, temporary servers, build daemons, virtual-device leases, device sessions, or preview tabs remain, and emit a one-line `Runtime cleanup:` report in the finish/stop summary. |
+
+Explicit user retention: a device session or browser preview tab may remain open only when the user explicitly asked to keep it open. Record the retention in the `Runtime cleanup:` line; do not keep an underlying lease unless required for that explicitly retained session.
+
+### Two Gates
+
+1. **Verification exit gate** (before leaving `verify` or Phase 4, on both pass and fail):
+   - Stop verification-only dev/test servers and background tasks.
+   - Stop applicable run-owned build daemons started for verification.
+   - Release verification-only virtual-device leases and close verification-only device sessions and preview tabs (subject to explicit user retention).
+   - Verify termination/release via scoped status checks and record cleanup evidence.
+   - Do not advance past a passing verification gate while required cleanup is unverified.
+
+2. **Final cleanup gate** (before any completed or stopped run returns control to the user):
+   - Reconcile run resource inventory and delegated-agent cleanup receipts.
+   - Stop/release all remaining run-owned resources (except explicitly retained device sessions or preview tabs and any underlying lease required for their operation).
+   - Verify no unretained run-owned resources remain active (idempotent when already clean).
+   - Include a concise one-line confirmation in the finish or stop summary:
+     - Clean: `Runtime cleanup: none active.` or `Runtime cleanup: stopped 1 temporary server and 1 build daemon; released 1 virtual-device lease.`
+     - Retained exception: `Runtime cleanup: released all run-owned resources except 1 preview tab explicitly retained by user.`
+     - Failure: `Runtime cleanup: BLOCKED - <specific resource and verification failure>.`
+
+### Failure Handling
+
+- If a run-owned resource cannot be stopped/released or its release cannot be verified: preserve its ownership record and failure evidence, emit `Runtime cleanup: BLOCKED - ...`, do NOT widen teardown scope, do NOT silently claim clean, and do NOT mark the run complete, finalize a workspace handoff, or remove resumable `oneshot-state.md`.
+- Functional test PASS remains valid as test evidence; runtime cleanup failure is a separate handoff blocker.
+
+### Asynchronous Waiting Distinction
+
+- Ending a turn solely to await an authorized `watch_pull_request` or asynchronous child wakeup is NOT a completed handoff. Keep active PR monitoring and running children intact while still completing verification-exit cleanup for any already-finished verification step. Apply the final cleanup gate when the run actually completes or stops.
+
 ## Common Failures
 
 | Claim | Requires | Not Sufficient |
@@ -59,6 +109,8 @@ Skip any step = lying, not verifying
 - Thinking "just this once"
 - Tired and wanting work over
 - ANY wording implying success without having run verification
+- Claiming verification or handoff is complete with unverified required runtime cleanup
+- Terminating unrelated resources or using blanket process termination instead of scoped teardown
 
 ## Rationalization Prevention
 
@@ -133,6 +185,7 @@ Compiled from recorded failure memories:
 ## Pipeline Integration
 
 - Oneshot Phase 4 (and standalone `verify`) dispatches the `tester` seat as a script runner through the AGENTS.md Dispatch Adapter to run the test suite, lint, typecheck, build, and project scripts, then acts on its compressed pass/fail report (exit codes, pass/fail counts, failing test or check names, and first-error excerpts - never dumping full raw logs into the main session). Failures route to the debug skill. Never proceed on failures.
+- On every verification exit (pass or fail), complete the verification exit gate in Runtime & Process Cleanup. Require the tester's cleanup evidence and reconcile driver-owned verification resources before advancing or routing failures; unresolved cleanup is a separate blocker.
 - Council fix loops: after every fix round, re-run these checks via `tester` (tests, lint, typecheck, build) before re-review. This skill wins every argument with speed.
 - Receiving council findings: verifying each finding against real code before acting is the same discipline on the input side. Invoke the council skill via the skill tool for receiving-side rigor.
 - tdd supplies the red-green discipline for regression tests. Invoke the tdd skill via the skill tool before writing tests-first.
