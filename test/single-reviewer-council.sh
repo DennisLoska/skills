@@ -248,4 +248,90 @@ print('ok: source and all installed contracts enforce single boundaries and norm
 PYCONTRACT
 pass "real installed contracts: availability, self-review, fresh heads, green checks and retained modes"
 
+# ==============================================================================
+# 8. Compacted Claude-Only Single-Provider Captain-Seat Scoping Regression
+# ==============================================================================
+CLAUDE_HOME="$TMPROOT/claude-compacted"
+CLAUDE_CFG="$CLAUDE_HOME/.claude"
+HOME="$CLAUDE_HOME" CLAUDE_CONFIG_DIR="$CLAUDE_CFG" "$INSTALL" --target claude --profile claude --pm none </dev/null >"$TMPROOT/claude-install.out" 2>&1 || {
+  cat "$TMPROOT/claude-install.out" >&2
+  fail "install.sh --target claude --profile claude --pm none failed"
+}
+
+CLAUDE_MD="$CLAUDE_CFG/CLAUDE.md"
+[ -f "$CLAUDE_MD" ] || fail "compiled CLAUDE.md missing: $CLAUDE_MD"
+claude_size="$(wc -c <"$CLAUDE_MD")"
+[ "$claude_size" -lt 32768 ] || fail "compacted CLAUDE.md size ($claude_size bytes) exceeds 32768 limit"
+
+python3 - "$COUNCIL_MD" "$CLAUDE_MD" <<'PYCOMPACT'
+import sys
+from pathlib import Path
+
+council = Path(sys.argv[1]).read_text()
+claude_md = Path(sys.argv[2]).read_text()
+
+# 1. Council SKILL.md must define structural table-based captain-seat scoping
+#    (model/provider-agnostic) so prose compaction cannot strip the guardrail.
+for phrase in (
+    "exclusively to `reviewer-a`",
+    "captain-seat recovery only",
+    "never seats `reviewer-b` or `reviewer-c` concurrently",
+):
+    assert phrase in council, f"skills/council/SKILL.md missing structural scoping phrase: {phrase}"
+
+# 2. Verify prose compaction occurred on CLAUDE.md while surviving tables preserve
+#    the structural exclusivity of claude-fable-5-2 to reviewer-a in council.
+assert "captaincy recovery only" not in claude_md, (
+    "expected compacted CLAUDE.md to have stripped profile prose"
+)
+
+assert "\n# Claude provider profile\n" in claude_md, "missing appended Claude provider profile in CLAUDE.md"
+profile_part = claude_md.split("\n# Claude provider profile\n", 1)[1]
+
+section = "roles"
+role_rows = []
+backup_rows = []
+single_rows = []
+for raw in profile_part.splitlines():
+    line = raw.strip()
+    if line.startswith("## "):
+        heading = line[3:].strip()
+        if heading in ("Quota pools", "Backup ladder", "Single-provider review", "Project management"):
+            section = heading
+        else:
+            section = "roles"
+        continue
+    if not line.startswith("|"):
+        continue
+    cells = [c.strip() for c in line.split("|")[1:-1]]
+    if not cells or all(set(c) <= {"-"} for c in cells):
+        continue
+    if section == "roles" and len(cells) == 7 and cells[0] != "role":
+        role_rows.append(cells)
+    elif section == "Backup ladder" and len(cells) == 7 and cells[0] != "order":
+        backup_rows.append(cells)
+    elif section == "Single-provider review" and len(cells) == 5 and cells[0] != "provider":
+        single_rows.append(cells)
+
+sp_models = [(c[0], c[1]) for c in single_rows]
+assert ("claudeAgent", "claude-fable-5-2") in sp_models, f"missing claude-fable-5-2 in Single-provider review: {sp_models}"
+
+council_role_fable = [c for c in role_rows if c[0].startswith("reviewer-") and c[3] == "claude-fable-5-2"]
+assert council_role_fable, "expected at least one council role row for claude-fable-5-2"
+for row in council_role_fable:
+    assert row[0] == "reviewer-a", f"unexpected non-reviewer-a council role row for claude-fable-5-2: {row}"
+
+council_backup_fable = []
+for row in backup_rows:
+    if row[3] != "claude-fable-5-2":
+        continue
+    roles = [r.strip() for r in row[1].split(",") if r.strip()]
+    if "*" in roles or any(r.startswith("reviewer-") for r in roles):
+        council_backup_fable.append((row, roles))
+assert council_backup_fable, "expected at least one council backup row for claude-fable-5-2"
+for row, roles in council_backup_fable:
+    assert roles == ["reviewer-a"], f"unexpected council backup roles for claude-fable-5-2: {row}"
+PYCOMPACT
+pass "compacted Claude CLAUDE.md preserves structural reviewer-a-only scoping for claude-fable-5-2 ($claude_size bytes)"
+
 printf '\nALL SINGLE-REVIEWER COUNCIL TESTS PASSED: %d assertions\n' "$passed"
