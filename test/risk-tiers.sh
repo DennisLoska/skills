@@ -609,6 +609,37 @@ contains(council, (
     "Never overwrite the state artifact with a truncated summary",
 ), "council tier state preservation")
 
+calibration = (
+    "Severity calibration:",
+    "Never label these `yellow`",
+    "A yellow never justifies `FAIL`",
+    "Never vote FAIL with zero red findings",
+    "If you cannot state a concrete failing scenario from reading the code, label the finding `yellow`",
+    "Obey the `Round scope: full | delta` line in your dispatch brief",
+)
+for seat in ("reviewer-a", "reviewer-b", "reviewer-c"):
+    contract = read(f"agents/{seat}.md")
+    contains(contract, calibration, f"{seat} severity calibration")
+    contains(contract, (
+        "PASS is allowed only when zero blocking (red) issues survived verification",
+    ), f"{seat} retained PASS rule")
+
+captain_mode = section(read("agents/reviewer-a.md"), "## Captain ruling mode")
+contains(captain_mode, (
+    "`accept`: a blocking in-scope bug, regression, broken guardrail, or spec/plan violation introduced by this diff",
+    "A `yellow` qualifies only when it is a mislabeled blocking defect",
+    "`defer`: valid but non-blocking; the default for valid yellows",
+    "Accept only what must block this merge",
+    "`Captain verdict: PASS` ends the review loop",
+    "In a `Round scope: delta` round",
+    "Never defer or reject a red that is an in-scope correctness, security, or data-loss bug introduced by this diff",
+), "reviewer-a captain ruling bar")
+require("real and in scope, any severity" not in captain_mode,
+        "reviewer-a retains the any-severity accept bar")
+for seat in ("reviewer-b", "reviewer-c"):
+    require("## Captain ruling mode" not in read(f"agents/{seat}.md"),
+            f"{seat} must not carry a captain ruling mode")
+
 contains(section(verify, "## Pipeline Integration"), (
     "`T1`",
     "`T2`",
