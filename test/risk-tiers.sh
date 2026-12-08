@@ -724,11 +724,13 @@ contains(risk_docs, (
 ), "README Risk Tiers")
 contains(risk_docs, (
     "a unanimous PASS skips the captain ruling",
+    "unless a previously accepted unresolved finding is re-raised",
     "rulings accept only blocking defects",
 ), "README T3 unanimous-PASS ruling skip")
-contains(readme, (
+contains(section(readme, "## Use it in a project"), (
     "only blocking in-scope defects are accepted for fixing",
     "When every reviewer passes with no blocking finding, the captain ruling is skipped",
+    "unless a previously accepted unresolved finding is re-raised",
 ), "README review step ruling trigger")
 
 routing_risk = section(routing, "## Risk Tiers and routing")
@@ -748,6 +750,7 @@ contains(routing_risk, (
 contains(routing_risk, (
     "In every tier a reviewer FAIL requires a red finding",
     "A T3 unanimous PASS with zero reds skips the ruling and auto-defers valid yellows",
+    "unless a previously accepted unresolved finding is re-raised",
     "accepts only blocking in-scope defects",
 ), "routing doc ruling trigger")
 contains(section(routing, "## Roles in every shipped policy"), (
