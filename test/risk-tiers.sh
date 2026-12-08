@@ -40,8 +40,8 @@ shape = read("skills/shape/SKILL.md")
 plan = read("skills/plan/SKILL.md")
 draft = section(dispatch, "## Draft Delegation Adapter (shape/design/plan only)")
 
-require(len(agents.encode("utf-8")) < 23800,
-        "AGENTS.md exceeds Risk Tiers byte budget")
+require(len(agents.encode("utf-8")) < 23900,
+        "AGENTS.md exceeds council-loop byte budget")
 require(len(agents.encode("utf-8")) < 24000,
         "AGENTS.md exceeds installer byte limit")
 require(len(agents.splitlines()) <= 150,
@@ -69,6 +69,21 @@ contains(nominal_contract, (
     "no unresolved dissenting FAIL",
     "no unexplained FAIL",
 ), "harness nominal dissent gate")
+
+balanced_rule = next(line for line in section(agents, "## Routing Rules").splitlines()
+                     if line.startswith("- **Balanced seat fallback:**"))
+contains(balanced_rule, (
+    "`reviewer-a` walks its ladder in order, then backups by `order`",
+    "other seats select a remaining rung or matching backup in the least-dispatched pool",
+), "harness captain ladder precedence")
+contains(section(agents, "## Council Contract"), (
+    "FAIL requires a red",
+    "in every tier, after the driver's severity check, if any seat voted FAIL or any red exists (else skip; valid yellows auto-defer), driver dispatches a **captain ruling**",
+    "`accept` (blocking in-scope defect): fix before PASS in all modes",
+    "each `defer` or auto-deferral adds `backlog: <finding line> (<reason>)`",
+), "harness ruling trigger and blocking accept bar")
+for retired in ("red/yellow finding exists", "(any severity)", "tier-policy auto-deferral"):
+    require(retired not in agents, f"AGENTS.md retains retired council wording: {retired}")
 
 risk = section(oneshot, "## Risk Tiers")
 
