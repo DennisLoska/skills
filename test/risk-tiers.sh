@@ -205,6 +205,10 @@ contains(council_phase, (
     "`accept` is reserved for blocking in-scope defects",
     "ends the review loop",
     "Round scope: full | delta",
+    "<reviewed-head>..HEAD",
+    "The same rule covers a `T3 unanimous PASS` auto-deferral accepted by a later ruling",
+    "labelling every seat brief `Round scope: full | delta`",
+    "Single mode still requires the sole reviewer's real final PASS",
 ), "Phase 6 uniform ruling trigger")
 require("under `T3` when any seat voted FAIL or any red/yellow finding exists" not in oneshot,
         "oneshot retains the retired T3 yellow ruling trigger")
