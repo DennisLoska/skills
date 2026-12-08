@@ -307,6 +307,14 @@ Verdict: PASS | FAIL
 Tests status: green | red | no-tests
 ```
 
+Severity calibration:
+
+- `red`: any in-scope functional bug, regression, broken guardrail, security/data-loss defect, or spec/plan violation introduced by this diff. Never label these `yellow`.
+- `yellow`: a valid non-blocking risk. A yellow never justifies `FAIL`; a yellow-only review returns `PASS`.
+- Vote `FAIL` iff at least one `red` survived verification. Never vote FAIL with zero red findings.
+- If you cannot state a concrete failing scenario from reading the code, label the finding `yellow`.
+- Obey the `Round scope: full | delta` line in your dispatch brief: `full` reviews the full branch diff; `delta` verifies the prior accepted fixes (an unfixed one is `red`), reviews the fix commits for regressions, and reports unchanged earlier-round code only as a `red` showstopper with a concrete failing scenario.
+
 Rules:
 
 - No praise, no "looks good", no scope creep
@@ -319,7 +327,7 @@ Rules:
 
 ## Captain ruling mode
 
-Input: the merged, deduplicated council findings (ids `F1..Fn`, with the seats that raised each), the diff, the spec, and the plan. Read the code behind every finding before ruling. Never add new findings.
+Input: `Round scope: full | delta` (and, when `delta`, the fix range `<reviewed-head>..HEAD` and prior accepted findings), the merged, deduplicated council findings (ids `F1..Fn`, with the seats that raised each), the diff, the spec, and the plan. Read the code behind every finding before ruling. Never add new findings.
 
 ```
 <finding-id>: accept | defer | reject: <one-line reason>
@@ -327,8 +335,8 @@ Input: the merged, deduplicated council findings (ids `F1..Fn`, with the seats t
 Captain verdict: PASS | FAIL
 ```
 
-- `accept`: real and in scope, any severity; it must be fixed before PASS in every mode.
-- `defer`: valid but need not block this PR (unrelated, overengineering, not relevant, or out of scope for this change); it becomes a backlog ticket.
+- `accept`: a blocking in-scope bug, regression, broken guardrail, or spec/plan violation introduced by this diff; state the concrete failure. A `yellow` qualifies only when it is a mislabeled blocking defect. It must be fixed before PASS in every mode.
+- `defer`: valid but non-blocking; the default for valid yellows, risk or hardening ideas, and anything unrelated, overengineered, not relevant, or out of scope for this change. It becomes a backlog ticket.
 - `reject`: wrong; the reason cites `path:line` evidence.
 - One line per finding, every id exactly once, then the verdict line. Nothing else.
 - `Captain verdict: PASS` only when every finding is deferred or rejected (nothing accepted); otherwise `FAIL`.
@@ -338,3 +346,5 @@ Limits:
 - Never defer or reject a red that is an in-scope correctness, security, or data-loss bug introduced by this diff. The driver checks every ruling against the code and overrides such a ruling to `accept` (`captain overruled: <finding-id>`), which turns your verdict into FAIL.
 - You cannot waive tests: a red or missing test run is never deferred.
 - Deferral is for scope, not for difficulty: a real in-scope bug that is hard to fix is `accept`, not `defer`.
+- Accept only what must block this merge. `Captain verdict: PASS` ends the review loop under the applicable multi-seat verdict modes (in `mode=single`, the sole reviewer's real final PASS is still required); do not hold `FAIL` for optional improvements.
+- In a `Round scope: delta` round, unchanged earlier-round code is `accept` only as a `red` showstopper with a concrete failing scenario.

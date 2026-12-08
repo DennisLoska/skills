@@ -10,7 +10,7 @@ Risk Tiers control dispatch frequency and review ceremony, not provider model la
 - T2 standard delegates drafts for multi-module/interface/architectural changes, uses one merged spec and quality task review at no more than high effort, and seats the available configured council reviewers.
 - T3 critical retains full configured draft delegation, sequential task review stages plus final review, and full available council review.
 
-T1/T2 use red-only review with yellow auto-deferral and one council round while their effective tier remains below T3. Accepted council reds or unresolved FAIL escalate to T3 before fresh review. All review rounds and dispatch budgets remain cumulative; there are no new verdict modes.
+T1/T2 use red-only review with yellow auto-deferral and one council round while their effective tier remains below T3. Accepted council reds or unresolved FAIL escalate to T3 before fresh review. In every tier a reviewer FAIL requires a red finding, and a captain ruling runs only when a seat votes FAIL, a red survives the driver's severity check, or a previously accepted unresolved finding is re-raised. A T3 unanimous PASS with zero reds skips the ruling and auto-defers valid yellows (unless a previously accepted unresolved finding is re-raised); when a ruling runs it accepts only blocking in-scope defects. All review rounds and dispatch budgets remain cumulative; there are no new verdict modes.
 
 The active run persists an immutable requested tier and monotonic `risk_tier`, together with escalation and audit receipts. Critical surfaces promote the tier without extra approval. The audit checks actual planned or changed behavior, not filenames alone.
 
@@ -34,15 +34,15 @@ Non-council work uses explicit provider-native options at `low`, `medium`, or `h
 | `patch` | Deepseek V4.1 Flash, OpenCode Go | High; fallback GPT6 Luna (`medium`), then terminal Gemini 4 Hydrogen (`medium`); 1–2 file edits without test runs. |
 | `implementer` | Gemini 4 Neon (`gemini-4-neon`), Antigravity | `thinking_level=high`; Opus 5.5 (`claude-opus-5-5`) fallback on Claude Code (`effort=high`), then terminal Sol (`gpt-6.2-sol`) on Codex (`reasoningEffort=high`). |
 | `implementer-deep` | Fable 5.2, Claude Code | High; Sol fallback on Codex, then terminal Gemini 4 Neon on Antigravity. |
-| `task-reviewer` (ad-hoc) | Sol, Codex | High; Astra then Fable. T2 merged reviews and T3 sequential/final task reviews use this role; T1 skips task review. |
-| `reviewer-a` (preferred captain) | Opus 5.5, Claude Code | Xhigh; eligible review backups only from the three-model review set below. |
-| `reviewer-b` | Sol, Codex | Xhigh; same allowlist and active-model checks. |
-| `reviewer-c` | Gemini 4 Neon, Antigravity | Xhigh (`thinking_level=xhigh`); same allowlist and active-model checks. |
+| `task-reviewer` (ad-hoc) | GPT 6.1 Sol (`gpt-6.1-sol`), Codex | High; Astra then Fable. T2 merged reviews and T3 sequential/final task reviews use this role; T1 skips task review. |
+| `reviewer-a` (preferred captain) | Opus 5.5, Claude Code | Xhigh; strict ladder Opus 5.5, then Fable 5.2 (`claude-fable-5-2`, Claude Code, xhigh), then Gemini 4 Neon, then backups in ascending `order` (captain ladder precedence, never load-balanced); review backups only from the closed review set below. |
+| `reviewer-b` | GPT 6.1 Sol (`gpt-6.1-sol`), Codex | Xhigh; balanced seat fallback; same allowlist and active-model checks. |
+| `reviewer-c` | Gemini 4 Neon, Antigravity | Xhigh (`thinking_level=xhigh`); balanced seat fallback; same allowlist and active-model checks. |
 | Captain ruling | Current healthy captain's model/rung | Fresh read-only council dispatch, captain rung effort (at most xhigh). |
 | `design` (T3 transport role) | `designer`/`planner` profile rungs | Includes design-it-twice alternatives on designer rungs; distinct families where reachable. Legacy alternatives use deep/implementation rungs only when designer is absent. |
 | `compaction` / summary (advisory) | Gemini 4 Hydrogen (`gemini-4-hydrogen`), Antigravity | Cheap low effort; fallback GPT6 Luna (`gpt-6-luna`), Codex, low. Never training-enabled routing. |
 
-Fallback Gemini 4 Hydrogen uses Antigravity's explicit safe `thinking_level`; GPT6 Luna uses Codex's explicit safe `reasoningEffort`. Both are at most high. Profiles carry the actual options, not skill text.
+Fallback Gemini 4 Hydrogen uses Antigravity's explicit safe `thinking_level`; GPT6 Luna uses Codex's explicit safe `reasoningEffort`. Both are at most high. Profiles carry the actual options, not skill text. `Sol` in driver, designer, planner and implementation rows means GPT 6.2 Sol (`gpt-6.2-sol`); council and task review use GPT 6.1 Sol (`gpt-6.1-sol`) only.
 
 ## All 12 skills
 
@@ -51,9 +51,9 @@ The recommended driver is Gemini 4 Neon (`high`), falling back to Sol (`high`), 
 | Skill | In-session responsibility | Delegated seats/roles and primary models |
 | --- | --- | --- |
 | `codebase-design` | Module/interface decisions and canonical artifacts | `scout` → Deepseek; `designer` → Fable, Sol fallback, Neon last resort; design-it-twice uses only designer rungs across distinct reachable families (Fable, Sol, Neon). |
-| `council` | Orchestrate review, verify findings and record verdicts | A/captain → Opus (xhigh); B → Sol (xhigh); C → Neon (xhigh); ruling → healthy captain; accepted-finding fixers → Neon/Fable; `tester` → Deepseek. |
+| `council` | Orchestrate review, verify findings and record verdicts | A/captain → Opus (xhigh), Fable (xhigh) fallback; B → GPT 6.1 Sol (xhigh); C → Neon (xhigh); ruling → healthy captain, only on a FAIL vote, surviving red or re-raised accepted finding; accepted-finding fixers → Neon/Fable; `tester` → Deepseek. |
 | `debug` | Root-cause discipline and escalation decisions | `scout` → Deepseek for discovery; `tester` → Deepseek for reproduction/checks; fixers → Neon, or Fable for resistant bugs. |
-| `dispatch` | Plan/task orchestration and review loop | `tester` → Deepseek; `implementer` → Neon; deep → Fable; `patch` → Deepseek; `task-reviewer` → Sol (Astra then Fable). |
+| `dispatch` | Plan/task orchestration and review loop | `tester` → Deepseek; `implementer` → Neon; deep → Fable; `patch` → Deepseek; `task-reviewer` → GPT 6.1 Sol (Astra then Fable). |
 | `domain-modeling` | Glossary/ADR decisions and domain terminology | `scout` → Deepseek when discovery needs delegation; substantive draft via `designer` → Fable, Sol fallback, Neon last resort. |
 | `land` | Branch/PR/merge decisions and backlog handoff | No dedicated landing model; uses `tester` → Deepseek and routes verification, council or CI work through their owning skills when needed. |
 | `make-ci-green` | Monitor checks, assess findings, orchestrate fixes | `tester` → Deepseek for logs/reruns; fixers → Neon or Fable; `patch` is not a test-running fixer. |
@@ -73,11 +73,11 @@ Only the nine original dispatched roles are required for old profiles. Optional 
 
 ## Closed review set and availability
 
-Council uses **only Opus 5.5, Sol, and Gemini 4 Neon**, including council fallbacks, backups, captain rulings and single-provider recovery. Task-reviewer retains **Sol, Astra and Fable at high**. The council exception never covers task review, fixers, testing or the driver.
+Council uses **only Opus 5.5, GPT 6.1 Sol (`gpt-6.1-sol`), and Gemini 4 Neon**, plus **Fable 5.2 (`claude-fable-5-2`) on Seat A only** as captaincy fallback, across council fallbacks, backups, captain rulings and single-provider recovery. GPT 6.2 Sol (`gpt-6.2-sol`) never reviews; it stays on driver, draft and implementation fallbacks. Task-reviewer retains **GPT 6.1 Sol, Astra and Fable at high**. The council exception never covers task review, fixers, testing or the driver.
 
 The same model may author and review. Only simultaneously active council models must differ. Authorship never filters review eligibility or transfers captaincy.
 
-Codex-only council permits Sol; Claude-only permits Opus; Antigravity-only permits Gemini 4 Neon. Each may review its own code and proceed alone. Zero available members records SKIPPED; never widen the council allowlist.
+Codex-only council permits GPT 6.1 Sol; Claude-only permits Opus, with Fable as Seat A captaincy recovery when Opus is ineligible (still `mode=single`, never a second concurrent Fable seat); Antigravity-only permits Gemini 4 Neon. Each may review its own code and proceed alone. Zero available members records SKIPPED; never widen the council allowlist.
 
 Task reviews use configured task-reviewer ladders/backups without authorship exclusions. Record unavailable task reviews as skipped and proceed with green verification; actual findings remain required.
 

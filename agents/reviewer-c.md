@@ -304,6 +304,14 @@ Verdict: PASS | FAIL
 Tests status: green | red | no-tests
 ```
 
+Severity calibration:
+
+- `red`: any in-scope functional bug, regression, broken guardrail, security/data-loss defect, or spec/plan violation introduced by this diff. Never label these `yellow`.
+- `yellow`: a valid non-blocking risk. A yellow never justifies `FAIL`; a yellow-only review returns `PASS`.
+- Vote `FAIL` iff at least one `red` survived verification. Never vote FAIL with zero red findings.
+- If you cannot state a concrete failing scenario from reading the code, label the finding `yellow`.
+- Obey the `Round scope: full | delta` line in your dispatch brief: `full` reviews the full branch diff; `delta` verifies the prior accepted fixes (an unfixed one is `red`), reviews the fix commits for regressions, and reports unchanged earlier-round code only as a `red` showstopper with a concrete failing scenario.
+
 Rules:
 
 - No praise, no "looks good", no scope creep

@@ -13,6 +13,7 @@ scratch="$(mktemp -d)"
 trap 'find "$scratch" -depth -delete' EXIT
 
 python3 - "$ROOT" "$scratch" <<'PY'
+import fnmatch
 import itertools
 import os
 from pathlib import Path
@@ -25,8 +26,10 @@ install_sh = root / 'install.sh'
 
 OPERATIONAL_ROLES = {'implementer', 'implementer-deep', 'scout', 'tester', 'patch'}
 REVIEW_ROLES = {'reviewer-a', 'reviewer-b', 'reviewer-c'}
-ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.2-sol', 'gemini-4-neon'}
-TASK_MODELS = {'claude-fable-5-2', 'gpt-6.2-astra', 'gpt-6.2-sol'}
+ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.1-sol', 'gemini-4-neon'}
+CAPTAIN_FALLBACK_MODEL = 'claude-fable-5-2'
+TASK_MODELS = {'claude-fable-5-2', 'gpt-6.2-astra', 'gpt-6.1-sol'}
+COUNCIL_TUPLES = {('claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh'), ('antigravity', 'gemini-4-neon', 'thinking_level=xhigh')}
 VALID_EFFORT_LEVELS = {'none', 'minimal', 'low', 'medium', 'high'}
 FORBIDDEN_MODELS = {'gemini-4-carbon', 'gemini-3.8-flash'}
 
@@ -259,7 +262,13 @@ def audit_profile_policy(name, text):
         for role in b['roles']:
             check(role not in OPERATIONAL_ROLES, f"[{name}] operational backup ladder row forbidden for role '{role}': {b['line']}")
             check(role in REVIEW_ROLES or role == 'task-reviewer', f"[{name}] non-review backup ladder row forbidden for role '{role}': {b['line']}")
-        check(b['base_model'] in (TASK_MODELS if b['roles'] == ['task-reviewer'] else ALLOWED_REVIEW_MODELS), f"[{name}] backup ladder review model must be in {ALLOWED_REVIEW_MODELS}, got {b['model']}")
+        if b['roles'] == ['task-reviewer']:
+            permitted = TASK_MODELS
+        elif b['roles'] == ['reviewer-a']:
+            permitted = ALLOWED_REVIEW_MODELS | {CAPTAIN_FALLBACK_MODEL}
+        else:
+            permitted = ALLOWED_REVIEW_MODELS
+        check(b['base_model'] in permitted, f"[{name}] backup ladder review model must be in {sorted(permitted)}, got {b['model']}")
 
     # 6. Exact model policy
     rev_a = get_role_rung('reviewer-a', 'primary')
@@ -268,18 +277,36 @@ def audit_profile_policy(name, text):
     task_rev = get_role_rung('task-reviewer', 'primary')
 
     if rev_a: check(rev_a['base_model'] == 'claude-opus-5-5', f"[{name}] reviewer-a primary must be claude-opus-5-5, got {rev_a['model']}")
-    if rev_b: check(rev_b['base_model'] == 'gpt-6.2-sol', f"[{name}] reviewer-b primary must be gpt-6.2-sol, got {rev_b['model']}")
+    if rev_b: check(rev_b['base_model'] == 'gpt-6.1-sol', f"[{name}] reviewer-b primary must be gpt-6.1-sol, got {rev_b['model']}")
     if rev_c: check(rev_c['base_model'] == 'gemini-4-neon', f"[{name}] reviewer-c primary must be gemini-4-neon, got {rev_c['model']}")
-    if task_rev: check(task_rev['base_model'] == 'gpt-6.2-sol', f"[{name}] task-reviewer primary must be gpt-6.2-sol, got {task_rev['model']}")
+    if task_rev: check(task_rev['base_model'] == 'gpt-6.1-sol', f"[{name}] task-reviewer primary must be gpt-6.1-sol, got {task_rev['model']}")
     if rev_a and rev_b and rev_c:
         check(len({rev_a['base_model'], rev_b['base_model'], rev_c['base_model']}) == 3, f"[{name}] council models must be distinct")
+
+    # 6b. Captaincy fallback and quota-pool recovery ordering.
+    def pool_of(provider, model):
+        for p in pools:
+            if p['provider'] == provider and fnmatch.fnmatchcase(model, p['models']): return p['pool']
+        return f'{provider}/{model}'
+    rev_a_fb = get_role_rung('reviewer-a', 'fallback')
+    if rev_a_fb:
+        check((rev_a_fb['provider'], rev_a_fb['base_model'], rev_a_fb['effort'], rev_a_fb['family']) == ('claudeAgent', 'claude-fable-5-2', 'effort=xhigh', 'anthropic'), f"[{name}] reviewer-a fallback must be claudeAgent/claude-fable-5-2 effort=xhigh, got {rev_a_fb['line']}")
+        check(pool_of(rev_a_fb['provider'], rev_a_fb['base_model']) == 'claude-fable', f"[{name}] reviewer-a fallback must resolve to the claude-fable pool")
+    check(pool_of('claudeAgent', 'claude-opus-5-5') == 'claude-code', f"[{name}] Opus must resolve to claude-code so an Opus 429 leaves claude-fable eligible")
+    def seat_backups(seat):
+        return [(b['provider'], b['base_model']) for b in sorted(backups, key=lambda b: int(b['order'])) if seat in b['roles']]
+    check(seat_backups('reviewer-a') == [('claudeAgent', 'claude-opus-5-5'), ('claudeAgent', 'claude-fable-5-2'), ('codex', 'gpt-6.1-sol'), ('antigravity', 'gemini-4-neon')], f"[{name}] reviewer-a backups must ascend Opus, Fable, GPT 6.1 Sol, Neon, got {seat_backups('reviewer-a')}")
+    for seat in ('reviewer-b', 'reviewer-c'):
+        check(seat_backups(seat) == [('claudeAgent', 'claude-opus-5-5'), ('codex', 'gpt-6.1-sol'), ('antigravity', 'gemini-4-neon')], f"[{name}] {seat} backups must exclude Fable, got {seat_backups(seat)}")
 
     for r in roles:
         if r['role'] == 'task-reviewer': check(r['base_model'] in TASK_MODELS, r['line'])
         if r['role'] in REVIEW_ROLES:
-            check(r['base_model'] in ALLOWED_REVIEW_MODELS, f"[{name}] review role {r['role']} (rung {r['rung']}) has disallowed model: {r['model']}")
+            captain_fallback = (r['role'], r['rung'], r['base_model']) == ('reviewer-a', 'fallback', CAPTAIN_FALLBACK_MODEL)
+            check(r['base_model'] in ALLOWED_REVIEW_MODELS or captain_fallback, f"[{name}] review role {r['role']} (rung {r['rung']}) has disallowed model: {r['model']}")
     for sr in single_reviews:
-        check(sr['base_model'] in ALLOWED_REVIEW_MODELS, f"[{name}] single-provider review has disallowed model: {sr['model']}")
+        check(sr['base_model'] in ALLOWED_REVIEW_MODELS | {CAPTAIN_FALLBACK_MODEL}, f"[{name}] single-provider review has disallowed model: {sr['model']}")
+    check({(r['provider'], r['base_model']) for r in single_reviews} == {('claudeAgent', 'claude-opus-5-5'), ('claudeAgent', 'claude-fable-5-2'), ('antigravity', 'gemini-4-neon'), ('codex', 'gpt-6.1-sol')}, f"[{name}] incorrect single-provider recovery set")
 
     for draft_role in ('designer', 'planner'):
         dp = get_role_rung(draft_role, 'primary')
@@ -307,7 +334,7 @@ def audit_profile_policy(name, text):
             val = eff.split('=', 1)[-1] if '=' in eff else eff
             council = (r.get('role') in REVIEW_ROLES or (r.get('roles') and set(r['roles']) <= REVIEW_ROLES) or r['section'] in ('Single-provider review', 'single'))
             if council:
-                check((r['provider'], r['base_model'], eff) in {('claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('codex', 'gpt-6.2-sol', 'reasoningEffort=xhigh'), ('antigravity', 'gemini-4-neon', 'thinking_level=xhigh')}, r['line'])
+                check((r['provider'], r['base_model'], eff) in COUNCIL_TUPLES, r['line'])
             check(council or val in VALID_EFFORT_LEVELS, f"[{name}] invalid effort level '{val}' in: {r['line']}")
 
     if errors:

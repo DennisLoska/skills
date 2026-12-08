@@ -8,13 +8,13 @@ All six shipped profiles and every `--providers` combination share the same mode
 - **Design and planning drafts:** `designer` (`shape`, `domain-modeling`, `codebase-design`) and `planner` (`plan`) delegate read-only drafts to Claude Fable 5.2 at `high`, falling back to Sol at `high`, then Gemini 4 Neon at `high`. The driver owns conversation, approvals, canonical artifacts and phase advancement.
 - **Discovery, testing, patching:** OpenCode Go Deepseek V4.1 Flash at `variant=high`, then GPT Luna and Gemini 4 Hydrogen at `low` for discovery or `medium` for testing and patching.
 - **Implementation:** Antigravity Gemini 4 Neon primary at `high` (falling back to Claude Code Opus 5.5 at `high`, then terminal Codex Sol at `high`), and Claude Code Fable 5.2 deep at `high` (falling back to Codex Sol at `high`, then terminal Antigravity Gemini 4 Neon at `high`).
-- **Per-task review:** GPT Sol, then GPT Astra, then Claude Fable 5.2, all at `high`; self-review is allowed.
-- **Council:** Opus 5.5 is preferred captain (A) at `effort=xhigh`, Sol is Seat B at `reasoningEffort=xhigh`, and Gemini 4 Neon is Seat C at `thinking_level=xhigh`. Council fallbacks, backups and captain rulings use only these models and efforts. Simultaneously active models stay distinct; self-review is allowed and unavailable members are skipped.
+- **Per-task review:** GPT 6.1 Sol, then GPT Astra, then Claude Fable 5.2, all at `high`; self-review is allowed.
+- **Council:** Opus 5.5 is preferred captain (A) at `effort=xhigh`, GPT 6.1 Sol is Seat B at `reasoningEffort=xhigh`, and Gemini 4 Neon is Seat C at `thinking_level=xhigh`. Seat A falls back to Claude Fable 5.2 at `effort=xhigh` before any non-Claude rung; Fable in council is `reviewer-a` captaincy recovery only. Council fallbacks, backups and captain rulings use only these models and efforts. GPT 6.2 Sol stays on driver, draft and implementation fallbacks and never reviews; GPT 6.1 Sol handles council and task review only. Simultaneously active models stay distinct; self-review is allowed and unavailable members are skipped.
 - **Compaction:** Gemini 4 Hydrogen at `low`, then GPT Luna at `low`.
 
 ## Budget facts and provider load split
 
-Antigravity carries only Gemini routes, including Gemini 4 Neon for driver primary, primary implementation, deep implementation last-resort, designer/planner last-resort, and council Seat C, plus Gemini 4 Hydrogen for operational last-resort and compaction. Claude Code carries Opus implementation fallback, Fable deep implementation, designer/planner primary, driver last-resort, and the review captain. Codex carries driver/designer/planner/deep fallbacks, operational fallbacks/last-resort, Sol council review, and Sol/Astra task review. OpenCode Go carries only Deepseek Flash for cheap non-review work. Non-council effort is at most `high`; only council seats and captain rulings permit `xhigh`. Defaults require context-scoped runtime verification; max/ultra/ultrathink/ultracode are forbidden everywhere.
+Antigravity carries only Gemini routes, including Gemini 4 Neon for driver primary, primary implementation, deep implementation last-resort, designer/planner last-resort, and council Seat C, plus Gemini 4 Hydrogen for operational last-resort and compaction. Claude Code carries Opus implementation fallback, Fable deep implementation, designer/planner primary, driver last-resort, and the review captain (Opus, then Fable as the Seat A fallback). Codex carries GPT 6.2 Sol driver/designer/planner/deep fallbacks, operational fallbacks/last-resort, GPT 6.1 Sol council review, and GPT 6.1 Sol/Astra task review. OpenCode Go carries only Deepseek Flash for cheap non-review work. Non-council effort is at most `high`; only council seats and captain rulings permit `xhigh`. Defaults require context-scoped runtime verification; max/ultra/ultrathink/ultracode are forbidden everywhere.
 
 | role | rung | provider | model | effort | family | privacy |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -42,18 +42,18 @@ Antigravity carries only Gemini routes, including Gemini 4 Neon for driver prima
 | patch | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=high | deepseek | ok |
 | patch | fallback | codex | gpt-6-luna | reasoningEffort=medium | openai | ok |
 | patch | last-resort | antigravity | gemini-4-hydrogen | thinking_level=medium | google | ok |
-| task-reviewer | primary | codex | gpt-6.2-sol | reasoningEffort=high | openai | ok |
+| task-reviewer | primary | codex | gpt-6.1-sol | reasoningEffort=high | openai | ok |
 | task-reviewer | fallback | codex | gpt-6.2-astra | reasoningEffort=high | openai | ok |
 | task-reviewer | last-resort | claudeAgent | claude-fable-5-2 | effort=high | anthropic | ok |
 | reviewer-a | primary | claudeAgent | claude-opus-5-5 | effort=xhigh | anthropic | ok |
-| reviewer-a | fallback | codex | gpt-6.2-sol | reasoningEffort=xhigh | openai | ok |
+| reviewer-a | fallback | claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |
 | reviewer-a | last-resort | antigravity | gemini-4-neon | thinking_level=xhigh | google | ok |
-| reviewer-b | primary | codex | gpt-6.2-sol | reasoningEffort=xhigh | openai | ok |
+| reviewer-b | primary | codex | gpt-6.1-sol | reasoningEffort=xhigh | openai | ok |
 | reviewer-b | fallback | antigravity | gemini-4-neon | thinking_level=xhigh | google | ok |
 | reviewer-b | last-resort | claudeAgent | claude-opus-5-5 | effort=xhigh | anthropic | ok |
 | reviewer-c | primary | antigravity | gemini-4-neon | thinking_level=xhigh | google | ok |
 | reviewer-c | fallback | claudeAgent | claude-opus-5-5 | effort=xhigh | anthropic | ok |
-| reviewer-c | last-resort | codex | gpt-6.2-sol | reasoningEffort=xhigh | openai | ok |
+| reviewer-c | last-resort | codex | gpt-6.1-sol | reasoningEffort=xhigh | openai | ok |
 | compaction | primary | antigravity | gemini-4-hydrogen | thinking_level=low | google | ok |
 | compaction | fallback | codex | gpt-6-luna | reasoningEffort=low | openai | ok |
 
@@ -69,25 +69,27 @@ Antigravity carries only Gemini routes, including Gemini 4 Neon for driver prima
 
 ## Backup ladder
 
-Only review backup rows ship; operational last-resort rungs are terminal. Resolve quota, privacy, effort and distinct active models before selecting any row.
+Only review backup rows ship; operational last-resort rungs are terminal. Resolve quota, privacy, effort and distinct active models before selecting any row. `reviewer-a` walks its ladder, then its rows here, in ascending `order` (captain ladder precedence); the `claude-fable-5-2` row is `reviewer-a` only.
 
 | order | roles | provider | model | effort | family | privacy |
 | --- | --- | --- | --- | --- | --- | --- |
-| 3 | task-reviewer | codex | gpt-6.2-sol | reasoningEffort=high | openai | ok |
+| 3 | task-reviewer | codex | gpt-6.1-sol | reasoningEffort=high | openai | ok |
 | 4 | task-reviewer | codex | gpt-6.2-astra | reasoningEffort=high | openai | ok |
 | 5 | task-reviewer | claudeAgent | claude-fable-5-2 | effort=high | anthropic | ok |
 | 6 | reviewer-a,reviewer-b,reviewer-c | claudeAgent | claude-opus-5-5 | effort=xhigh | anthropic | ok |
-| 7 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.2-sol | reasoningEffort=xhigh | openai | ok |
-| 8 | reviewer-a,reviewer-b,reviewer-c | antigravity | gemini-4-neon | thinking_level=xhigh | google | ok |
+| 7 | reviewer-a | claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |
+| 8 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.1-sol | reasoningEffort=xhigh | openai | ok |
+| 9 | reviewer-a,reviewer-b,reviewer-c | antigravity | gemini-4-neon | thinking_level=xhigh | google | ok |
 
 ## Single-provider review
 
-Council tries configured seats and fallbacks, skipping unavailable/exhausted members without widening the allowlist. One available reviewer may PASS regardless of provider count, inside or outside oneshot, with a real same-head final vote, zero unresolved accepted findings and green actual checks. Self-review is allowed; authorship is audit-only. Zero reviewers records `council_verdict: SKIPPED round=<n> mode=unavailable head=<sha>` with all configured attempt/skip reasons, never PASS. Land may proceed with matching HEAD and green actual verification; no no-tests waiver for single/unavailable. Actual review FAIL and unresolved accepted findings still block.
+Council tries configured seats and fallbacks, skipping unavailable/exhausted members without widening the allowlist. One available reviewer may PASS regardless of provider count, inside or outside oneshot, with a real same-head final vote, zero unresolved accepted findings and green actual checks. Self-review is allowed; authorship is audit-only. Zero reviewers records `council_verdict: SKIPPED round=<n> mode=unavailable head=<sha>` with all configured attempt/skip reasons, never PASS. Land may proceed with matching HEAD and green actual verification; no no-tests waiver for single/unavailable. Actual review FAIL and unresolved accepted findings still block. `claude-fable-5-2` here is `reviewer-a` captaincy recovery only: a Claude-only host stays in `mode=single` and never opens a second concurrent Fable seat.
 
 | provider | model | effort | family | privacy |
 | --- | --- | --- | --- | --- |
 | claudeAgent | claude-opus-5-5 | effort=xhigh | anthropic | ok |
-| codex | gpt-6.2-sol | reasoningEffort=xhigh | openai | ok |
+| claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |
+| codex | gpt-6.1-sol | reasoningEffort=xhigh | openai | ok |
 | antigravity | gemini-4-neon | thinking_level=xhigh | google | ok |
 
 ## Supported driver setups

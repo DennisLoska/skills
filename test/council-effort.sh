@@ -61,8 +61,15 @@ for role in ('reviewer-a', 'reviewer-b', 'reviewer-c'):
     expect_ok(replace_effort(quad, role, 'primary', 'effort=xhigh'), f'{role} primary')
 
 # Exclusively council reviewer backup rows may use xhigh.
-review_backup = quad + '\n## Backup ladder\n| 9 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.2-sol | reasoningEffort=xhigh | openai | ok |\n'
+review_backup = quad + '\n## Backup ladder\n| 19 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.1-sol | reasoningEffort=xhigh | openai | ok |\n'
 expect_ok(review_backup, 'reviewer-only backup')
+
+# The reviewer-a-only Fable captaincy backup is council-only and may use xhigh.
+assert '| 7 | reviewer-a | claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |' in quad, 'missing shipped reviewer-a-only Fable xhigh backup row'
+assert '| reviewer-a | fallback | claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |' in quad, 'missing shipped reviewer-a Fable xhigh fallback rung'
+expect_ok(quad, 'shipped reviewer-a-only Fable xhigh backup')
+captain_backup = quad + '\n## Backup ladder\n| 20 | reviewer-a | claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |\n'
+expect_ok(captain_backup, 'appended reviewer-a-only Fable xhigh backup')
 
 # Single-provider review rows are also council-only.
 single_review = quad
@@ -78,7 +85,7 @@ for role in ('scout', 'implementer', 'implementer-deep', 'tester', 'patch', 'tas
     expect_rejected(fixture, f'{role} primary')
 
 for roles in ('*', 'reviewer-a,scout', 'reviewer-a,task-reviewer'):
-    fixture = quad + f'\n## Backup ladder\n| 9 | {roles} | codex | gpt-6.2-sol | reasoningEffort=xhigh | openai | ok |\n'
+    fixture = quad + f'\n## Backup ladder\n| 19 | {roles} | codex | gpt-6.1-sol | reasoningEffort=xhigh | openai | ok |\n'
     expect_rejected(fixture, f'{roles} backup')
 
 # Nothing above xhigh is usable in any profile context.
@@ -86,7 +93,7 @@ for effort in ('effort=max', 'effort=ultra', 'effort=ultrathink', 'effort=ultrac
     for context, fixture in (
         ('council seat', replace_effort(quad, 'reviewer-a', 'primary', effort)),
         ('task reviewer', replace_effort(quad, 'task-reviewer', 'primary', effort)),
-        ('review backup', quad + f'\n## Backup ladder\n| 9 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.2-sol | {effort} | openai | ok |\n'),
+        ('review backup', quad + f'\n## Backup ladder\n| 19 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.1-sol | {effort} | openai | ok |\n'),
         ('single-provider review', quad.replace(
             '| claudeAgent | claude-opus-5-5 | effort=xhigh | anthropic | ok |',
             f'| claudeAgent | claude-opus-5-5 | {effort} | anthropic | ok |', 1)),

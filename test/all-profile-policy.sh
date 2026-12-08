@@ -20,9 +20,16 @@ import sys
 root, scratch = map(Path, sys.argv[1:])
 install_sh = root / 'install.sh'
 
-ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.2-sol', 'gemini-4-neon'}
-TASK_MODELS = {'claude-fable-5-2', 'gpt-6.2-astra', 'gpt-6.2-sol'}
-CODEX_MODELS = {'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-luna'}
+ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.1-sol', 'gemini-4-neon'}
+CAPTAIN_FALLBACK_MODEL = 'claude-fable-5-2'
+TASK_MODELS = {'claude-fable-5-2', 'gpt-6.2-astra', 'gpt-6.1-sol'}
+CODEX_MODELS = {'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6-luna'}
+COUNCIL_TUPLES = {
+    ('claudeAgent', 'claude-opus-5-5', 'effort=xhigh'),
+    ('claudeAgent', 'claude-fable-5-2', 'effort=xhigh'),
+    ('codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh'),
+    ('antigravity', 'gemini-4-neon', 'thinking_level=xhigh'),
+}
 REVIEW_ROLES = {'reviewer-a', 'reviewer-b', 'reviewer-c'}
 VALID_EFFORT_LEVELS = {'none', 'minimal', 'low', 'medium', 'high'}
 
@@ -224,8 +231,8 @@ def validate_profile_policy(name, text):
     assert a_primary[0]['base_model'] == 'claude-opus-5-5', (
         f"[{name}] reviewer-a primary captain must be claude-opus-5-5, got {a_primary[0]['model']}"
     )
-    assert b_primary[0]['base_model'] == 'gpt-6.2-sol', (
-        f"[{name}] reviewer-b primary must be gpt-6.2-sol, got {b_primary[0]['model']}"
+    assert b_primary[0]['base_model'] == 'gpt-6.1-sol', (
+        f"[{name}] reviewer-b primary must be gpt-6.1-sol, got {b_primary[0]['model']}"
     )
     assert c_primary[0]['base_model'] == 'gemini-4-neon', (
         f"[{name}] reviewer-c primary must be gemini-4-neon, got {c_primary[0]['model']}"
@@ -243,8 +250,8 @@ def validate_profile_policy(name, text):
     # 7. Task reviewer: Sol primary
     task_rev_primary = [r for r in get_role_rows('task-reviewer') if r['rung'] == 'primary']
     assert task_rev_primary, f"[{name}] missing primary task-reviewer row"
-    assert task_rev_primary[0]['base_model'] == 'gpt-6.2-sol', (
-        f"[{name}] task-reviewer primary must be gpt-6.2-sol, got {task_rev_primary[0]['model']}"
+    assert task_rev_primary[0]['base_model'] == 'gpt-6.1-sol', (
+        f"[{name}] task-reviewer primary must be gpt-6.1-sol, got {task_rev_primary[0]['model']}"
     )
 
     # 8. Council rungs/backups/single-provider strictly Opus/Sol/Neon; task review stays separate
@@ -252,7 +259,8 @@ def validate_profile_policy(name, text):
     for r in roles_table:
         if r['role'] == 'task-reviewer': assert r['base_model'] in TASK_MODELS
         if r['role'] in REVIEW_ROLES:
-            assert r['base_model'] in ALLOWED_REVIEW_MODELS, (
+            captain_fallback = (r['role'], r['rung'], r['base_model']) == ('reviewer-a', 'fallback', CAPTAIN_FALLBACK_MODEL)
+            assert r['base_model'] in ALLOWED_REVIEW_MODELS or captain_fallback, (
                 f"[{name}] review role {r['role']} (rung {r['rung']}) has disallowed model: {r['model']}"
             )
 
@@ -267,7 +275,8 @@ def validate_profile_policy(name, text):
             assert not non_review, (
                 f"[{name}] backup ladder mixes review and non-review roles ({non_review}): {row['line']}"
             )
-            assert row['base_model'] in ALLOWED_REVIEW_MODELS, (
+            captain_backup = roles == ['reviewer-a'] and row['base_model'] == CAPTAIN_FALLBACK_MODEL
+            assert row['base_model'] in ALLOWED_REVIEW_MODELS or captain_backup, (
                 f"[{name}] backup ladder review role has disallowed model: {row['line']}"
             )
         # designer/planner must not appear in wildcards or mixed backups
@@ -285,10 +294,28 @@ def validate_profile_policy(name, text):
                 f"[{name}] implementation/wildcard backup ladder row has forbidden model gemini-4-hydrogen: {row['line']}"
             )
 
+    # 8b. Captaincy stays on Claude first; GPT 6.1 Sol reviews, GPT 6.2 Sol never does.
+    def ladder(role_name):
+        return [(r['rung'], r['provider'], r['base_model'], r['effort']) for r in get_role_rows(role_name)]
+    assert ladder('reviewer-a') == [('primary', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('fallback', 'claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('last-resort', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh')], f"[{name}] reviewer-a ladder must be Opus -> Fable -> Neon at xhigh, got {ladder('reviewer-a')}"
+    assert ladder('reviewer-b') == [('primary', 'codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh'), ('fallback', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh'), ('last-resort', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh')], f"[{name}] reviewer-b ladder must be GPT 6.1 Sol -> Neon -> Opus, got {ladder('reviewer-b')}"
+    assert ladder('reviewer-c') == [('primary', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh'), ('fallback', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('last-resort', 'codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh')], f"[{name}] reviewer-c ladder must be Neon -> Opus -> GPT 6.1 Sol, got {ladder('reviewer-c')}"
+    assert ladder('task-reviewer') == [('primary', 'codex', 'gpt-6.1-sol', 'reasoningEffort=high'), ('fallback', 'codex', 'gpt-6.2-astra', 'reasoningEffort=high'), ('last-resort', 'claudeAgent', 'claude-fable-5-2', 'effort=high')], f"[{name}] task-reviewer ladder must be GPT 6.1 Sol -> Astra -> Fable at high, got {ladder('task-reviewer')}"
+    assert [(r['order'], r['roles_raw'], r['provider'], r['base_model'], r['effort']) for r in backup_ladder] == [('3', 'task-reviewer', 'codex', 'gpt-6.1-sol', 'reasoningEffort=high'), ('4', 'task-reviewer', 'codex', 'gpt-6.2-astra', 'reasoningEffort=high'), ('5', 'task-reviewer', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('6', 'reviewer-a,reviewer-b,reviewer-c', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('7', 'reviewer-a', 'claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('8', 'reviewer-a,reviewer-b,reviewer-c', 'codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh'), ('9', 'reviewer-a,reviewer-b,reviewer-c', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh')], f"[{name}] backup ladder must be the seven review-only rows with reviewer-a-only Fable at order 7"
+    fable_council_rows = [r for r in all_rows if r['base_model'] == CAPTAIN_FALLBACK_MODEL and r['effort'] == 'effort=xhigh']
+    assert len(fable_council_rows) == 3, f"[{name}] Fable xhigh must appear exactly on reviewer-a fallback, the reviewer-a backup and single-provider recovery"
+    for r in fable_council_rows:
+        assert (r.get('role') == 'reviewer-a' or r.get('roles') == ['reviewer-a'] or r['section'] == 'Single-provider review'), f"[{name}] Fable council row must be scoped to reviewer-a: {r['line']}"
+    review_rows = ([r for r in roles_table if r['role'] in REVIEW_ROLES | {'task-reviewer'}] + backup_ladder + single_provider_review)
+    for r in review_rows: assert r['base_model'] != 'gpt-6.2-sol', f"[{name}] gpt-6.2-sol must not review: {r['line']}"
+    non_review_rows = [r for r in roles_table if r['role'] not in REVIEW_ROLES | {'task-reviewer'}]
+    for r in non_review_rows: assert r['base_model'] != 'gpt-6.1-sol', f"[{name}] gpt-6.1-sol is review-only: {r['line']}"
+    assert sum(r['base_model'] == 'gpt-6.2-sol' for r in non_review_rows) == 5, f"[{name}] gpt-6.2-sol must stay on the five driver/draft/implementation fallbacks"
+
     # Exact closed recovery set, including the sole Claude reviewer.
     assert {(r['provider'], r['base_model']) for r in single_provider_review} == {
         ('claudeAgent', 'claude-opus-5-5'), ('antigravity', 'gemini-4-neon'),
-        ('codex', 'gpt-6.2-sol')}, f"[{name}] incorrect single-provider recovery set"
+        ('claudeAgent', 'claude-fable-5-2'), ('codex', 'gpt-6.1-sol')}, f"[{name}] incorrect single-provider recovery set"
     compaction = get_role_rows('compaction')
     assert compaction[0]['base_model'] == 'gemini-4-hydrogen' and compaction[0]['effort'].endswith('=low')
     for role in ('scout', 'tester', 'patch'):
@@ -308,7 +335,7 @@ def validate_profile_policy(name, text):
             val = eff.split('=', 1)[-1] if '=' in eff else eff
             council = (row.get('role') in REVIEW_ROLES or (row.get('roles') and set(row['roles']) <= REVIEW_ROLES) or row['section'] in ('Single-provider review', 'single'))
             if council:
-                assert (row['provider'], row['base_model'], eff) in {('claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('codex', 'gpt-6.2-sol', 'reasoningEffort=xhigh'), ('antigravity', 'gemini-4-neon', 'thinking_level=xhigh')}, row['line']
+                assert (row['provider'], row['base_model'], eff) in COUNCIL_TUPLES, row['line']
             assert council or val in VALID_EFFORT_LEVELS, (
                 f"[{name}] invalid effort level '{val}' in: {row['line']}"
             )

@@ -40,8 +40,8 @@ shape = read("skills/shape/SKILL.md")
 plan = read("skills/plan/SKILL.md")
 draft = section(dispatch, "## Draft Delegation Adapter (shape/design/plan only)")
 
-require(len(agents.encode("utf-8")) < 23800,
-        "AGENTS.md exceeds Risk Tiers byte budget")
+require(len(agents.encode("utf-8")) < 23900,
+        "AGENTS.md exceeds council-loop byte budget")
 require(len(agents.encode("utf-8")) < 24000,
         "AGENTS.md exceeds installer byte limit")
 require(len(agents.splitlines()) <= 150,
@@ -69,6 +69,21 @@ contains(nominal_contract, (
     "no unresolved dissenting FAIL",
     "no unexplained FAIL",
 ), "harness nominal dissent gate")
+
+balanced_rule = next(line for line in section(agents, "## Routing Rules").splitlines()
+                     if line.startswith("- **Balanced seat fallback:**"))
+contains(balanced_rule, (
+    "`reviewer-a` walks its ladder in order, then backups by `order`",
+    "other seats select a remaining rung or matching backup in the least-dispatched pool",
+), "harness captain ladder precedence")
+contains(section(agents, "## Council Contract"), (
+    "FAIL requires a red",
+    "in every tier, after the driver's severity check, if any seat voted FAIL or any red exists (else skip; valid yellows auto-defer), driver dispatches a **captain ruling**",
+    "`accept` (blocking in-scope defect): fix before PASS in all modes",
+    "each `defer` or auto-deferral adds `backlog: <finding line> (<reason>)`",
+), "harness ruling trigger and blocking accept bar")
+for retired in ("red/yellow finding exists", "(any severity)", "tier-policy auto-deferral"):
+    require(retired not in agents, f"AGENTS.md retains retired council wording: {retired}")
 
 risk = section(oneshot, "## Risk Tiers")
 
@@ -160,7 +175,7 @@ for phase, clauses in (
     ("6. Council", (
         ("One healthy configured reviewer", "reason=tier-limit-T1", "red-only blocking", "max 1 round while T1"),
         ("All available configured seats", "red-only blocking", "max 1 round while T2"),
-        ("All available configured seats", "red and yellow findings", "max 3 rounds total"),
+        ("All available configured seats", "red and yellow findings", "unanimous PASS with zero reds skips the captain ruling", "blocking-defect `accept` bar", "max 3 rounds total"),
     )),
 ):
     require(phase in rows, f"phase matrix: missing row {phase}")
@@ -176,6 +191,27 @@ contains(council_phase, (
     "exclude auto-deferred yellows from the captain ruling findings list",
     "blocking reds and FAIL causes only",
 ), "Phase 6 lower-tier captain ruling")
+contains(matrix, (
+    "backlog: <finding line> (auto-deferred: T3 unanimous PASS)",
+    "accepts only blocking in-scope defects",
+    "In every tier a reviewer FAIL requires a red finding",
+    "Round scope: full | delta",
+), "T3 unanimous-PASS narrative")
+contains(council_phase, (
+    "In every tier verify severity against code",
+    "auto-deferred: T3 unanimous PASS",
+    "in every tier, after the severity check, when any seat voted FAIL, any red survives, or a previously accepted unresolved finding was re-raised",
+    "skip the ruling at cost 0",
+    "`accept` is reserved for blocking in-scope defects",
+    "ends the review loop",
+    "Round scope: full | delta",
+    "<reviewed-head>..HEAD",
+    "The same rule covers a `T3 unanimous PASS` auto-deferral accepted by a later ruling",
+    "labelling every seat brief `Round scope: full | delta`",
+    "Single mode still requires the sole reviewer's real final PASS",
+), "Phase 6 uniform ruling trigger")
+require("under `T3` when any seat voted FAIL or any red/yellow finding exists" not in oneshot,
+        "oneshot retains the retired T3 yellow ruling trigger")
 
 state = section(oneshot, "## State Artifact")
 contains(state, (
@@ -423,7 +459,27 @@ contains(request, (
     "an intake or plan audit alone is insufficient",
     "If missing, invalid or stale, audit the branch diff against its base, append the canonical Phase 6 audit receipt",
     "apply and record any required escalation before seating reviewers under the resulting effective tier",
+    "Round scope: full | delta",
+    "Never vote FAIL with zero red findings",
+    "is red, never yellow",
+    "the first post-escalation T3 round",
+    "`<reviewed-head>..HEAD`",
+    "only as a genuine red showstopper with a concrete failing scenario",
 ), "tier council seating")
+
+fallback = section(council, "## Fallback mechanics")
+contains(fallback, (
+    "Captain ladder precedence (`reviewer-a` only)",
+    "`soft_cap_counts` never reorders `reviewer-a`",
+    "The same order resolves the captain-ruling rung",
+    "Balanced seat fallback (`reviewer-b`, `reviewer-c`)",
+    "captain-seat recovery only",
+), "council captain ladder precedence")
+require(
+    fallback.index("Captain ladder precedence (`reviewer-a` only)")
+    < fallback.index("Balanced seat fallback (`reviewer-b`, `reviewer-c`)"),
+    "captain ladder precedence must come before balanced seat fallback",
+)
 
 merge = section(council, "## Merge phase")
 contains(merge, (
@@ -433,6 +489,8 @@ contains(merge, (
     "security",
     "data-loss",
     "backlog: <finding line> (auto-deferred: T<1|2> red-only review)",
+    "In every tier (`T1`, `T2`, `T3`)",
+    "backlog: <finding line> (auto-deferred: T3 unanimous PASS)",
 ), "tier council severity classification")
 
 ruling = section(council, "## Captain ruling")
@@ -450,7 +508,28 @@ contains(ruling, (
     "reconcile it out of the active `backlog:` lines and PR `## Backlog` section before ticket filing",
     "match the underlying finding, not the round-local ID",
     "Preserve the historical review and ruling receipts, but never file a fixed finding as an open backlog ticket",
+    "Ruling skipped (costs 0)",
+    "every active seat voted PASS",
+    "A unanimous-PASS round never bounces into a fixer round on yellow findings",
+    "accept = blocking in-scope bug, regression, broken guardrail, or spec/plan",
+    "the default for valid yellows",
+    "Accept only what must block this merge",
+    "ends the review loop",
+    "The same supersession applies to a `T3 unanimous PASS` auto-deferral",
 ), "tier council captain")
+ruling_dispatch = next(line for line in ruling.splitlines()
+                       if line.startswith("**Dispatch:**"))
+contains(ruling_dispatch, (
+    "Round scope: full | delta",
+    "<reviewed-head>..HEAD",
+), "captain ruling dispatch scope")
+
+for retired in (
+    "accept = real and in scope (any severity)",
+    "T3: if any seat voted FAIL or any red/yellow finding exists",
+    "T3 retains the existing handling of red and yellow findings",
+):
+    require(retired not in council, f"council retains retired wording: {retired}")
 
 verdict = section(council, "## Verdict phase")
 contains(verdict, (
@@ -459,6 +538,7 @@ contains(verdict, (
     "green actual checks",
     "unresolved",
     "zero reviewers",
+    "auto-deferred: T3 unanimous PASS",
 ), "tier council verdict")
 nominal_verdict = next(line for line in verdict.splitlines()
                        if line.startswith("| `nominal` |"))
@@ -490,6 +570,8 @@ contains(rounds, (
     "never classify as verification-only or availability SKIPPED",
     "verification-only FAIL (red-tests or missing-tests, zero unresolved findings/FAIL votes)",
     "do not escalate or dispatch another review round for verification-only FAIL",
+    "Round scope: full | delta",
+    "The first post-escalation round reviews the full branch diff against its base",
 ), "council tier escalation")
 
 contains(section(council, "## Output format"), (
@@ -526,6 +608,37 @@ contains(council, (
     "risk_tier_audit:",
     "Never overwrite the state artifact with a truncated summary",
 ), "council tier state preservation")
+
+calibration = (
+    "Severity calibration:",
+    "Never label these `yellow`",
+    "A yellow never justifies `FAIL`",
+    "Never vote FAIL with zero red findings",
+    "If you cannot state a concrete failing scenario from reading the code, label the finding `yellow`",
+    "Obey the `Round scope: full | delta` line in your dispatch brief",
+)
+for seat in ("reviewer-a", "reviewer-b", "reviewer-c"):
+    contract = read(f"agents/{seat}.md")
+    contains(contract, calibration, f"{seat} severity calibration")
+    contains(contract, (
+        "PASS is allowed only when zero blocking (red) issues survived verification",
+    ), f"{seat} retained PASS rule")
+
+captain_mode = section(read("agents/reviewer-a.md"), "## Captain ruling mode")
+contains(captain_mode, (
+    "`accept`: a blocking in-scope bug, regression, broken guardrail, or spec/plan violation introduced by this diff",
+    "A `yellow` qualifies only when it is a mislabeled blocking defect",
+    "`defer`: valid but non-blocking; the default for valid yellows",
+    "Accept only what must block this merge",
+    "`Captain verdict: PASS` ends the review loop",
+    "In a `Round scope: delta` round",
+    "Never defer or reject a red that is an in-scope correctness, security, or data-loss bug introduced by this diff",
+), "reviewer-a captain ruling bar")
+require("real and in scope, any severity" not in captain_mode,
+        "reviewer-a retains the any-severity accept bar")
+for seat in ("reviewer-b", "reviewer-c"):
+    require("## Captain ruling mode" not in read(f"agents/{seat}.md"),
+            f"{seat} must not carry a captain ruling mode")
 
 contains(section(verify, "## Pipeline Integration"), (
     "`T1`",
@@ -609,6 +722,16 @@ contains(risk_docs, (
     "cleanup",
     "diagram",
 ), "README Risk Tiers")
+contains(risk_docs, (
+    "a unanimous PASS skips the captain ruling",
+    "unless a previously accepted unresolved finding is re-raised",
+    "rulings accept only blocking defects",
+), "README T3 unanimous-PASS ruling skip")
+contains(section(readme, "## Use it in a project"), (
+    "only blocking in-scope defects are accepted for fixing",
+    "When every reviewer passes with no blocking finding, the captain ruling is skipped",
+    "unless a previously accepted unresolved finding is re-raised",
+), "README review step ruling trigger")
 
 routing_risk = section(routing, "## Risk Tiers and routing")
 contains(routing_risk, (
@@ -624,6 +747,29 @@ contains(routing_risk, (
     "tier-limit-T1",
     "no new verdict modes",
 ), "Risk Tiers routing documentation")
+contains(routing_risk, (
+    "In every tier a reviewer FAIL requires a red finding",
+    "A T3 unanimous PASS with zero reds skips the ruling and auto-defers valid yellows",
+    "unless a previously accepted unresolved finding is re-raised",
+    "accepts only blocking in-scope defects",
+), "routing doc ruling trigger")
+contains(section(routing, "## Roles in every shipped policy"), (
+    "GPT 6.1 Sol (`gpt-6.1-sol`), Codex",
+    "captain ladder precedence",
+    "council and task review use GPT 6.1 Sol (`gpt-6.1-sol`) only",
+), "routing doc review roles")
+contains(section(routing, "## Closed review set and availability"), (
+    "only Opus 5.5, GPT 6.1 Sol (`gpt-6.1-sol`), and Gemini 4 Neon",
+    "Fable 5.2 (`claude-fable-5-2`) on Seat A only",
+    "GPT 6.2 Sol (`gpt-6.2-sol`) never reviews",
+    "never a second concurrent Fable seat",
+), "routing doc closed review set")
+require("only Opus 5.5, Sol, and Gemini 4 Neon" not in routing,
+        "routing doc retains the retired three-model review set wording")
+contains(read("docs/assets/architecture.svg"), (
+    "captain ruling",
+    "Accepted findings",
+), "architecture diagram wording")
 
 print("PASS: Risk Tiers user documentation")
 PY

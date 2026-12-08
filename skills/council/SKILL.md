@@ -11,7 +11,7 @@ Review by the available members of a configured three-seat council, a captain ru
 
 **Why:** One reviewer = one blind spot. Three distinct models = three different failure patterns. Agreement matters more than any single opinion, and a captain keeps valid-but-out-of-scope findings from blocking a change: they become backlog tickets instead of fix rounds.
 
-**Model routing:** Reviewer seats `reviewer-a` (review captain), `reviewer-b`, and `reviewer-c` come from the active provider profile (`PROVIDERS.md`), routed by the `HARNESS.md` (`AGENTS.md`) Routing Rules (quota pools & ledger, failure classes, soft cap & reserve, same-model alternate, balanced seat fallback, seat distinctness, single-provider review, context-scoped effort ceiling, backup ladder walk, and budget stop & resume) and Dispatch Adapter (if `HARNESS.md` and `PROVIDERS.md` are not already in context, read `../_harness/HARNESS.md` and `../_harness/PROVIDERS.md` or `../../HARNESS.md` and `../../PROVIDERS.md` relative to this skill's directory; quota ledger read/updated via shell at `../../state/quota-ledger.tsv`). Never hardcode IDs. On usage-limit/429 (`exhausted`), an `unreachable` rung, a failed `transient` retry, or a soft-cap skip: re-seat per Fallback mechanics below and announce the demotion.
+**Model routing:** Reviewer seats `reviewer-a` (review captain), `reviewer-b`, and `reviewer-c` come from the active provider profile (`PROVIDERS.md`), routed by the `HARNESS.md` (`AGENTS.md`) Routing Rules (quota pools & ledger, failure classes, soft cap & reserve, same-model alternate, captain ladder precedence, balanced seat fallback, seat distinctness, single-provider review, context-scoped effort ceiling, backup ladder walk, and budget stop & resume) and Dispatch Adapter (if `HARNESS.md` and `PROVIDERS.md` are not already in context, read `../_harness/HARNESS.md` and `../_harness/PROVIDERS.md` or `../../HARNESS.md` and `../../PROVIDERS.md` relative to this skill's directory; quota ledger read/updated via shell at `../../state/quota-ledger.tsv`). Never hardcode IDs. On usage-limit/429 (`exhausted`), an `unreachable` rung, a failed `transient` retry, or a soft-cap skip: re-seat per Fallback mechanics below and announce the demotion.
 
 **Closed review eligibility:** Council seats and captain rulings use only the active profile's reviewer-a/b/c ladders, council backups, and single-provider rows. Task reviews use their separate task-reviewer ladders/backups at at most high; never use those rows to fill a council seat. Never introduce an excluded model to fill a seat. Self-review is allowed. Authorship never filters candidates or transfers captaincy. Unavailable members are skipped; remaining members proceed.
 
@@ -53,11 +53,17 @@ Output:
   Verdict: PASS | FAIL
   One line per finding: path:line: emoji severity: problem. fix.
     red = bug, yellow = risk, blue = nit (nits only if requested)
+    FAIL requires at least one red; a yellow-only review returns PASS
   Tests status: green | red | no-tests
 No praise. No "looks good". No scope creep.
 ```
 
-Add a tier-specific instruction to T1/T2 seat briefs: FAIL only for red blocking findings; valid yellow risks are non-blocking and a yellow-only review returns PASS. Report the findings regardless of verdict. T3 retains the full existing reviewer instruction. The driver's receiving-side severity checks still apply to every tier.
+Add this severity calibration to every seat brief in every tier (`T1`, `T2`, `T3`): FAIL only for red blocking findings. Any in-scope functional bug, regression, broken guardrail, security/data-loss defect, or spec/plan violation introduced by this diff is red, never yellow. A valid non-blocking risk is yellow, and a yellow-only review returns PASS. Never vote FAIL with zero red findings. If you cannot state a concrete failing scenario from reading the code, label the finding yellow. Report the findings regardless of verdict. The driver's receiving-side severity checks still apply to every tier.
+
+**Round scope:** every seat brief carries exactly one line `Round scope: full | delta`, chosen by the driver:
+
+- `full`: round 1, and the first post-escalation T3 round (the prior branch scope has not yet received full T3 review). Seats review the full branch diff against its base. A post-escalation full brief also lists the prior accepted findings and the already-backlogged yellows as known; re-raise a known item only as a blocking red.
+- `delta`: round 2+ only when the run was already at T3 and the entire prior branch scope already received full T3 review. The brief supplies the prior accepted findings, the fix range `<reviewed-head>..HEAD`, and the branch diff as context. Seats verify every prior accepted fix (an unfixed accepted finding is raised as red) and review the fix commits for regressions. Unchanged round-1 code is reported only as a genuine red showstopper with a concrete failing scenario, never as a speculative yellow.
 
 6. **Evidence:** Record `reviewer_vote: PASS|FAIL reviewer=<provider/model> head=<sha>` for every available seat. Bind every vote, captain ruling and actual verification receipt (commands, exit/status) to `git rev-parse HEAD`. Bind member, vote, captain ruling and verdict receipts to the current round and effective tier as specified in the State artifact lines below. Author metadata is audit-only. Record availability attempts and skips; never replace an actual review FAIL with availability SKIPPED.
 7. **Mid-round provider retry vs round N+1 re-review:** if a seat's rung is exhausted, unreachable, soft-cap reserved, or fails a transient retry mid-round, re-seat that SAME role per Fallback mechanics and rerun only that seat to complete the current round. In T1, if that role cannot be re-seated, continue the seating policy in step 2. Whenever fixers produce new commits, round N+1 re-dispatches ALL active seats (all 3, both in degraded mode, or the sole reviewer in mode=single) against the new HEAD, resolving availability under the current effective tier, not the prior round's mode. Re-dispatching only one seat across rounds is forbidden outside mode=single.
@@ -68,8 +74,9 @@ Add a tier-specific instruction to T1/T2 seat briefs: FAIL only for red blocking
 Every seat has a contract file (`agents/<seat>.md`) and a primary rung in the active provider profile. Before walking a seat's ladder, check `<dest>/state/quota-ledger.tsv`, `soft_cap_counts` (per-pool dispatch counts this run, every pool) in the state artifact (`AGENTS.md` Routing Rules). When a seat's rung is exhausted, unreachable, fails a transient retry, holds a model already active on another seat:
 
 1. **Same-model alternate:** a `## Backup ladder` row matching the seat with the identical `model` on another eligible pool.
-2. **Balanced seat fallback:** otherwise, from the seat's remaining eligible ladder rungs and matching `## Backup ladder` rows, take the rung whose quota pool has the fewest dispatches this run (`soft_cap_counts`); ties break by ladder order, then backup `order`. Every candidate passes pool/ledger, soft-cap, privacy, effort, and seat-distinctness checks.
-3. **Single-provider review** (Request phase step 2) overrides both when only one provider is left.
+2. **Captain ladder precedence (`reviewer-a` only):** otherwise `reviewer-a` walks its own remaining ladder rungs in strict ladder order (`primary -> fallback -> last-resort`), then its matching `## Backup ladder` rows in ascending `order`, and takes the first eligible candidate. `soft_cap_counts` never reorders `reviewer-a`, so captaincy follows the profile's preferred fallback ladder before load-balanced alternatives, even when that fallback pool already carries `designer`, `planner` or `implementer-deep` dispatches. The same order resolves the captain-ruling rung when the captain's rung becomes ineligible between review and ruling. Every candidate still passes pool/ledger, soft-cap reserve, privacy, effort, and seat-distinctness checks.
+3. **Balanced seat fallback (`reviewer-b`, `reviewer-c`):** otherwise, from the seat's remaining eligible ladder rungs and matching `## Backup ladder` rows, take the rung whose quota pool has the fewest dispatches this run (`soft_cap_counts`); ties break by ladder order, then backup `order`. Every candidate passes pool/ledger, soft-cap, privacy, effort, and seat-distinctness checks.
+4. **Single-provider review** (Request phase step 2) overrides both when only one provider is left. Any `## Single-provider review` model whose council role and `## Backup ladder` rows assign it exclusively to `reviewer-a` (or that the active profile prose scopes to captain-seat recovery only) is captain-seat recovery only: it re-seats `reviewer-a` when its primary rung is ineligible, keeps the council in `mode=single`, and never seats `reviewer-b` or `reviewer-c` concurrently.
 
 ```
 re-dispatch: AGENTS.md Dispatch Adapter, role <seat>, rung <chosen rung>
@@ -77,7 +84,7 @@ announce: "seat <seat> demoted to <provider>/<model>" (or "backup: <seat> -> <pr
 ```
 
 - **Seat distinctness:** a demotion may cross families to balance load, but never lands on a model active on another seat.
-- **Seat lost:** record exhausted/unreachable members and continue with remaining reviewers: two use degraded, one uses single, zero records SKIPPED/unavailable only after the configured seating and fallback attempts are exhausted and no unresolved review FAIL remains. In T1, exhaust the selected seat's fallback handling before trying the next configured seat. A lost Seat A hands captaincy to the next healthy seat. Never budget-stop solely for reviewer availability.
+- **Seat lost:** record exhausted/unreachable members and continue with remaining reviewers: two use degraded, one uses single, zero records SKIPPED/unavailable only after the configured seating and fallback attempts are exhausted and no unresolved review FAIL remains. In T1, exhaust the selected seat's fallback handling before trying the next configured seat. A Seat A with no eligible rung after captain ladder precedence is lost and hands captaincy to the next healthy seat. Never budget-stop solely for reviewer availability.
 - **Budget guard:** max 15 real reviewer dispatches per PR (9 seat, 3 captain rulings, 3 demotions). Budget skips and skipped rulings cost 0. A demoted seat keeps its new rung for the day.
 
 ## Merge phase
@@ -85,49 +92,58 @@ announce: "seat <seat> demoted to <provider>/<model>" (or "backup: <seat> -> <pr
 - Collect all seat verdicts, then merge findings into one list, severity sorted red -> yellow -> blue. Dedupe identical findings, keep the sharpest wording, and keep the attribution of every seat that raised it.
 - Number them `F1..Fn` (stable within the round): `F<n> [<seats>]: path:line: emoji severity: problem. fix.`
 
-For T1/T2, verify finding severity against actual code before deciding whether a ruling is needed: upgrade any mislabeled yellow that is an in-scope correctness, security or data-loss bug introduced by this diff to red. Reject unsupported findings with an evidence-backed reason. Auto-defer valid remaining yellows:
+In every tier (`T1`, `T2`, `T3`), verify finding severity against actual code before deciding whether a ruling is needed: upgrade any mislabeled yellow that is an in-scope correctness, security or data-loss bug introduced by this diff to red. Reject unsupported findings with an evidence-backed reason. Then auto-defer valid remaining yellows by tier:
 
-`backlog: <finding line> (auto-deferred: T<1|2> red-only review)`
+- T1/T2, in every round outcome: `backlog: <finding line> (auto-deferred: T<1|2> red-only review)`. Exclude auto-deferred yellows from the blocking ruling list.
+- T3, only when every active seat voted PASS, zero reds survive, and no previously accepted unresolved finding was re-raised: `backlog: <finding line> (auto-deferred: T3 unanimous PASS)`. In every other T3 round the merged red/yellow list goes to the captain ruling.
 
-Use the actual effective tier in the recorded reason, deduplicate entries, and synchronize the PR body's `## Backlog` section. Exclude auto-deferred yellows from the blocking ruling list. Never auto-defer a previously accepted unresolved finding.
-
-T3 retains the existing handling of red and yellow findings.
+Use the actual effective tier in the recorded reason, deduplicate entries, and synchronize the PR body's `## Backlog` section. Never auto-defer a previously accepted unresolved finding.
 
 ## Captain ruling
 
-**When:** after all selected seat verdicts arrive:
+**When:** after all selected seat verdicts arrive and the driver's severity verification, in every tier:
 
-- T1/T2: after driver severity verification and yellow auto-deferral, if there are zero reds and every real seat vote is PASS, skip the captain ruling (costs 0). Any red or actual FAIL vote requires a fresh captain ruling (evaluating blocking reds and FAIL causes only, excluding already auto-deferred yellows).
-- T3: if any seat voted FAIL or any red/yellow finding exists, dispatch the existing fresh captain ruling. If every seat voted PASS with no red/yellow findings, skip it.
+- **Ruling required:** an actual FAIL vote from any active seat, a surviving red, or a re-raised previously accepted unresolved finding. Dispatch a fresh captain ruling. T1/T2 rule blocking reds and FAIL causes only, excluding already auto-deferred yellows. T3 rules the merged red/yellow list under the blocking `accept` bar below.
+- **Ruling skipped (costs 0):** when every active seat voted PASS with zero reds surviving and no re-raised accepted finding, skip the captain ruling, auto-defer the valid yellows per Merge phase, and conclude the round PASS once actual checks are green. A unanimous-PASS round never bounces into a fixer round on yellow findings.
 
 A required unavailable ruling retains FAIL and unresolved findings; reviewer availability cannot dismiss them. An unexplained FAIL is not a clean result merely because its supplied findings were yellow. The driver must treat an unexplained FAIL as unresolved, not as a vacuous PASS on an empty ruling list.
 
-**Dispatch:** a fresh subagent on the captain's rung (the captain seat's current rung; `Role contract:` = the `reviewer-a` contract, ruling mode), with the merged list, the diff, the spec, and the plan. Ruling brief: This is a new `role: "review"`, `mode: "async"` dispatch with a new `clientRequestId` and saved `taskId`; apply the review lifecycle and shared-scope freeze above.
+**Dispatch:** a fresh subagent on the captain's rung (the captain seat's current rung; `Role contract:` = the `reviewer-a` contract, ruling mode), with `Round scope: full | delta` (and, when `delta`, the fix commit range `<reviewed-head>..HEAD` plus prior accepted findings), the merged list, the diff, the spec, and the plan. Ruling brief: This is a new `role: "review"`, `mode: "async"` dispatch with a new `clientRequestId` and saved `taskId`; apply the review lifecycle and shared-scope freeze above.
 
 ```
 Review captain ruling. Rule on every merged finding below (ids F1..Fn, seat
 attribution), checking each against the diff, spec, and plan. Read code to decide.
 For each finding output exactly one line:
   <finding-id>: accept | defer | reject: <one-line reason>
-    accept = real and in scope (any severity); must be fixed before PASS
-    defer  = valid but need not block this PR: unrelated, overengineering, not
-             relevant, or out of scope; becomes a backlog ticket
+    accept = blocking in-scope bug, regression, broken guardrail, or spec/plan
+             violation introduced by this diff; state the concrete failure. A
+             yellow qualifies only when it is a mislabeled blocking defect.
+             Must be fixed before PASS.
+    defer  = valid but non-blocking: the default for valid yellows, risk or
+             hardening ideas, unrelated, overengineering, or out of scope;
+             becomes a backlog ticket
     reject = wrong; cite path:line evidence
 Never defer or reject a red that is an in-scope correctness, security, or
 data-loss bug introduced by this diff.
+Accept only what must block this merge. In a "Round scope: delta" round,
+unchanged round-1 code is accept only as a red showstopper with a concrete
+failing scenario.
 Final line: Captain verdict: PASS | FAIL
   PASS only when every finding is deferred or rejected (nothing accepted).
+  Captain verdict: PASS with green checks ends the review loop under the
+  applicable multi-seat verdict modes (in mode=single, the sole reviewer's real
+  final PASS is still required); do not hold FAIL for optional improvements.
 No new findings. No praise.
 ```
 
 **Limits on the captain (driver-enforced):**
 - A red finding that the driver confirms against real code as an in-scope correctness, security, or data-loss bug introduced by this diff can never be deferred or rejected. The driver overrides such a ruling to `accept`, writes `captain overruled: <finding-id>` to the state artifact, and treats the captain verdict as FAIL.
 - Green tests are always required; the captain can never waive a red test run.
-- Every `accept`ed finding, red or yellow, is fixed before PASS in every mode; valid findings that need not block this PR are `defer`red to the backlog instead. Fixers address only `accept`ed findings. Findings whose effective ruling is deferred or rejected are never fixed in this PR. If a previously auto-deferred yellow is raised again and ruled `accept` in a post-escalation T3 round, that ruling supersedes the prior auto-deferral: fix the finding and reconcile it out of the active `backlog:` lines and PR `## Backlog` section before ticket filing (match the underlying finding, not the round-local ID). Preserve the historical review and ruling receipts, but never file a fixed finding as an open backlog ticket.
+- Every `accept`ed finding, red or yellow, is fixed before PASS in every mode; valid findings that need not block this PR are `defer`red to the backlog instead. Fixers address only `accept`ed findings. Findings whose effective ruling is deferred or rejected are never fixed in this PR. If a previously auto-deferred yellow is raised again and ruled `accept` in a post-escalation T3 round, that ruling supersedes the prior auto-deferral: fix the finding and reconcile it out of the active `backlog:` lines and PR `## Backlog` section before ticket filing (match the underlying finding, not the round-local ID). Preserve the historical review and ruling receipts, but never file a fixed finding as an open backlog ticket. The same supersession applies to a `T3 unanimous PASS` auto-deferral that a later round's ruling accepts. `Captain verdict: PASS` with green actual checks ends the review loop under the applicable multi-seat verdict modes (in `mode=single`, the sole reviewer's real final PASS is still required).
 
 **Backlog:** for every `defer`, write `backlog: <finding line> (<reason>)` to the state artifact (dedupe across rounds), and add the same entry to a `## Backlog` section in the PR body for review visibility (create the section if missing; edit the body with `gh pr edit <number> --body-file <file>` per the `land` PR rules). Immediately after merge, `land` files one tracking ticket per entry according to `backlog_tracker` (default `github` / GitHub Issues, checking open issues for duplicates and honoring repo `AGENTS.md` backlog rules).
 
-Captain `defer` rulings and T1/T2 auto-deferred yellows share the same canonical backlog receipt and PR-body synchronization; all valid entries are deduplicated across rounds.
+Captain `defer` rulings, T1/T2 auto-deferred yellows and T3 unanimous-PASS auto-deferred yellows share the same canonical backlog receipt and PR-body synchronization; all valid entries are deduplicated across rounds.
 
 ## Verdict phase
 
@@ -145,7 +161,7 @@ Decide in this order, after applying driver overrules and receiving-side rigor:
 - An unresolved blocking seat FAIL makes the round FAIL even with a nominal PASS majority; apply the FAIL paths below (including escalation if still T1/T2 and the required ruling is available).
 - Zero reviewers records SKIPPED/unavailable, subject to the availability evidence and verification contract above. Actual review FAIL and unresolved accepted findings still block.
 
-T1/T2 require green actual checks in every mode, including `mode=nominal`. A clean or yellow-only PASS can satisfy round 1 without a captain ruling after valid yellow auto-deferrals. T1 uses `mode=single` for its selected reviewer and must retain that reviewer's real final PASS. T2 uses nominal, degraded, single or captain mode according to the existing verdict rules. Zero reviewers records SKIPPED/unavailable, never PASS; zero reviewers cannot erase an existing unresolved FAIL.
+T1/T2 require green actual checks in every mode, including `mode=nominal`. A clean or yellow-only PASS can satisfy round 1 without a captain ruling after valid yellow auto-deferrals. In T3, a unanimous PASS with zero surviving reds likewise ends the round without a captain ruling after valid yellow auto-deferrals (`auto-deferred: T3 unanimous PASS`). T1 uses `mode=single` for its selected reviewer and must retain that reviewer's real final PASS. T2 uses nominal, degraded, single or captain mode according to the existing verdict rules. Zero reviewers records SKIPPED/unavailable, never PASS; zero reviewers cannot erase an existing unresolved FAIL.
 
 When a captain rejects or defers all reds, T2 may use the existing captain verdict mode if its conditions are met. In single mode, a captain ruling cannot replace the sole reviewer's actual final vote. If that vote is FAIL, the round remains FAIL.
 
@@ -169,7 +185,7 @@ Announce the escalation immediately and refresh the PR's `## Risk tier` section.
 
 Run deterministic verify checks on the final integrated HEAD. Re-enter Phase 6.5 where required so CI evidence is fresh. Run round 2 under T3 with all available configured seats, even if round 1 was T1 single mode. Use fresh dispatches, with cumulative counts against max 3 rounds and 15 real reviewer dispatches. Apply the full T3 ruling rules in rounds 2-3. No reset of the round or budget counter is permitted.
 
-If CI repairs or later edits change the reviewed HEAD after round 1 (or any later round), re-audit the new diff and obtain fresh same-HEAD council evidence within the remaining round budget. If no round remains, stop. If the effective tier is still T1/T2, escalate to T3 before dispatching an additional council round, including on re-entry to the Request phase. Record the audit and escalation under the canonical Risk Tiers policy, announce the escalation, refresh the PR's `## Risk tier` section, and preserve cumulative round and dispatch counters (max 3 rounds, 15 real reviewer dispatches). The first post-escalation round reviews the full branch diff against its base. For a CI-repair round, delta-only review is permitted only if the run was already at T3 and the entire prior branch scope had already received full T3 review. The existing round-3 FAIL stop is unchanged.
+If CI repairs or later edits change the reviewed HEAD after round 1 (or any later round), re-audit the new diff and obtain fresh same-HEAD council evidence within the remaining round budget. If no round remains, stop. If the effective tier is still T1/T2, escalate to T3 before dispatching an additional council round, including on re-entry to the Request phase. Record the audit and escalation under the canonical Risk Tiers policy, announce the escalation, refresh the PR's `## Risk tier` section, and preserve cumulative round and dispatch counters (max 3 rounds, 15 real reviewer dispatches). The first post-escalation round reviews the full branch diff against its base. For a CI-repair round, delta-only review is permitted only if the run was already at T3 and the entire prior branch scope had already received full T3 review. Label every round's seat briefs with `Round scope: full | delta` per the Request phase: that same condition makes a fix round 2+ a `delta` round, and every other round is `full`. The existing round-3 FAIL stop is unchanged.
 
 ```
 round N: parallel seat review -> merge -> captain ruling (unless skipped) -> verdict
@@ -183,7 +199,7 @@ round N: parallel seat review -> merge -> captain ruling (unless skipped) -> ver
     fixers address accepted findings only and run tests before declaring done
     re-run verify skill checks (tests, lint, typecheck, build)
     refresh CI evidence (Phase 6.5) where required; audit changed HEAD
-    round N+1 review = all active fresh reviewer seats (re-seat under the effective tier; sole reviewer only if still mode=single) + a fresh captain ruling when required
+    round N+1 review = all active fresh reviewer seats (re-seat under the effective tier; sole reviewer only if still mode=single) + a fresh captain ruling when required; every seat brief carries Round scope: full | delta
     streamed, no user pause
   FAIL, N = 3:
     write council_verdict: FAIL round=3 mode=<nominal|degraded> head=<sha> (or the canonical mode=single line above)
