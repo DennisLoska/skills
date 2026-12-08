@@ -112,6 +112,9 @@ pass "AGENTS.md retains nominal, degraded, and captain mode gates"
 agents_size="$(wc -c <"$AGENTS_MD")"
 [ "$agents_size" -lt 24000 ] || fail "AGENTS.md size ($agents_size bytes) exceeds 24000 limit"
 pass "AGENTS.md stays within 24000 byte limit ($agents_size bytes)"
+agents_lines="$(wc -l <"$AGENTS_MD")"
+[ "$agents_lines" -le 150 ] || fail "AGENTS.md line count ($agents_lines) exceeds 150 limit"
+pass "AGENTS.md stays within 150 line limit ($agents_lines lines)"
 
 
 # ==============================================================================
@@ -134,28 +137,32 @@ for prof in "${shipped_profiles[@]}"; do
   echo "$sp_text" | grep -qE '\|[[:space:]]*(claudeAgent|claude)[[:space:]]*\|[[:space:]]*claude-opus-5-5[[:space:]]*\|' || \
     fail "providers/$prof.md Single-provider review table must permit Claude Code Opus"
 
-  # 5c. Antigravity retains Neon and Codex retains Sol
+  # 5c. Antigravity retains Neon, Codex uses GPT 6.1 Sol, Claude retains Fable captaincy recovery
   echo "$sp_text" | grep -qE '\|[[:space:]]*antigravity[[:space:]]*\|[[:space:]]*gemini-4-neon[[:space:]]*\|' || \
     fail "providers/$prof.md Single-provider review table missing Antigravity Neon"
-  echo "$sp_text" | grep -qE '\|[[:space:]]*codex[[:space:]]*\|[[:space:]]*gpt-6.2-sol[[:space:]]*\|' || \
-    fail "providers/$prof.md Single-provider review table missing Codex Sol"
+  echo "$sp_text" | grep -qE '\|[[:space:]]*codex[[:space:]]*\|[[:space:]]*gpt-6.1-sol[[:space:]]*\|' || \
+    fail "providers/$prof.md Single-provider review table missing Codex GPT 6.1 Sol"
+
+  if echo "$sp_text" | grep -qF 'gpt-6.2-sol'; then fail "providers/$prof.md Single-provider review table must not carry gpt-6.2-sol"; fi
+  echo "$sp_text" | grep -qE '\|[[:space:]]*claudeAgent[[:space:]]*\|[[:space:]]*claude-fable-5-2[[:space:]]*\|[[:space:]]*effort=xhigh[[:space:]]*\|' || fail "providers/$prof.md Single-provider review table missing the reviewer-a Fable recovery row"
+  echo "$sp_text" | grep -qF 'captaincy recovery only' || fail "providers/$prof.md Single-provider review prose must scope Fable to reviewer-a captaincy recovery"
 
   # 5d. OpenCode must NOT have review models in Single-provider review
   if echo "$sp_text" | grep -qE '\|[[:space:]]*(opencode)[[:space:]]*\|'; then
     fail "providers/$prof.md Single-provider review table must NOT contain OpenCode review models"
   fi
 
-  # 5e. 3 Primary review seats remain distinct: Opus, Astra, Sol
+  # 5e. 3 Primary review seats remain distinct: Opus, GPT 6.1 Sol, Neon
   python3 - "$prof_file" <<'PYSEATS'
 import sys
 from pathlib import Path
 rows = [[c.strip() for c in line.split('|')[1:-1]] for line in Path(sys.argv[1]).read_text().splitlines() if line.startswith('|')]
 primaries = {c[0]: c[3] for c in rows if len(c) == 7 and c[1] == 'primary' and c[0].startswith('reviewer-')}
-assert primaries == {'reviewer-a': 'claude-opus-5-5', 'reviewer-b': 'gpt-6.2-sol', 'reviewer-c': 'gemini-4-neon'}, primaries
+assert primaries == {'reviewer-a': 'claude-opus-5-5', 'reviewer-b': 'gpt-6.1-sol', 'reviewer-c': 'gemini-4-neon'}, primaries
 assert len(set(primaries.values())) == 3
 PYSEATS
 done
-pass "all shipped profiles satisfy single-provider review table policy (Opus/Sol/Neon permitted, OpenCode excluded, 3 distinct primary seats preserved)"
+pass "all shipped profiles satisfy single-provider review table policy (Opus/GPT 6.1 Sol/Neon plus reviewer-a Fable recovery permitted, OpenCode excluded, 3 distinct primary seats preserved)"
 
 
 # ==============================================================================
