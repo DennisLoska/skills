@@ -175,7 +175,7 @@ for phase, clauses in (
     ("6. Council", (
         ("One healthy configured reviewer", "reason=tier-limit-T1", "red-only blocking", "max 1 round while T1"),
         ("All available configured seats", "red-only blocking", "max 1 round while T2"),
-        ("All available configured seats", "red and yellow findings", "max 3 rounds total"),
+        ("All available configured seats", "red and yellow findings", "unanimous PASS with zero reds skips the captain ruling", "blocking-defect `accept` bar", "max 3 rounds total"),
     )),
 ):
     require(phase in rows, f"phase matrix: missing row {phase}")
@@ -191,6 +191,23 @@ contains(council_phase, (
     "exclude auto-deferred yellows from the captain ruling findings list",
     "blocking reds and FAIL causes only",
 ), "Phase 6 lower-tier captain ruling")
+contains(matrix, (
+    "backlog: <finding line> (auto-deferred: T3 unanimous PASS)",
+    "accepts only blocking in-scope defects",
+    "In every tier a reviewer FAIL requires a red finding",
+    "Round scope: full | delta",
+), "T3 unanimous-PASS narrative")
+contains(council_phase, (
+    "In every tier verify severity against code",
+    "auto-deferred: T3 unanimous PASS",
+    "in every tier, after the severity check, when any seat voted FAIL, any red survives, or a previously accepted unresolved finding was re-raised",
+    "skip the ruling at cost 0",
+    "`accept` is reserved for blocking in-scope defects",
+    "ends the review loop",
+    "Round scope: full | delta",
+), "Phase 6 uniform ruling trigger")
+require("under `T3` when any seat voted FAIL or any red/yellow finding exists" not in oneshot,
+        "oneshot retains the retired T3 yellow ruling trigger")
 
 state = section(oneshot, "## State Artifact")
 contains(state, (
