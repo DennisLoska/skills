@@ -3350,8 +3350,6 @@ pass "reviewer-esc is retired: not rendered, stale manifest-owned copies removed
 # 80b. Universal effort cap on Anthropic role/backup and Codex single-provider rows.
 CAP_BASE="$TMPROOT/cap-base.md"
 cp "$ROOT/providers/quad.md" "$CAP_BASE"
-# Seed the migration-era review fixtures so their effort mutations stay live.
-sed -i 's/| 3 | task-reviewer | codex | gpt-6.2-sol |/| 3 | task-reviewer | codex | gpt-6.1-sol |/; s/| codex | gpt-6.2-sol | reasoningEffort=xhigh |/| codex | gpt-6.1-sol | reasoningEffort=xhigh |/' "$CAP_BASE"
 cap_reject() {
   local label="$1" diagnostic="$2" rc=0
   OPENCODE_CONFIG="$TMPROOT/cap-dest" "$INSTALL" --profile-file "$TMPROOT/cap.md" </dev/null >"$TMPROOT/cap.out" 2>"$TMPROOT/cap.err" || rc=$?
