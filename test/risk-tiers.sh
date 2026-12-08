@@ -438,7 +438,27 @@ contains(request, (
     "an intake or plan audit alone is insufficient",
     "If missing, invalid or stale, audit the branch diff against its base, append the canonical Phase 6 audit receipt",
     "apply and record any required escalation before seating reviewers under the resulting effective tier",
+    "Round scope: full | delta",
+    "Never vote FAIL with zero red findings",
+    "is red, never yellow",
+    "the first post-escalation T3 round",
+    "`<reviewed-head>..HEAD`",
+    "only as a genuine red showstopper with a concrete failing scenario",
 ), "tier council seating")
+
+fallback = section(council, "## Fallback mechanics")
+contains(fallback, (
+    "Captain ladder precedence (`reviewer-a` only)",
+    "`soft_cap_counts` never reorders `reviewer-a`",
+    "The same order resolves the captain-ruling rung",
+    "Balanced seat fallback (`reviewer-b`, `reviewer-c`)",
+    "captain-seat recovery only",
+), "council captain ladder precedence")
+require(
+    fallback.index("Captain ladder precedence (`reviewer-a` only)")
+    < fallback.index("Balanced seat fallback (`reviewer-b`, `reviewer-c`)"),
+    "captain ladder precedence must come before balanced seat fallback",
+)
 
 merge = section(council, "## Merge phase")
 contains(merge, (
@@ -448,6 +468,8 @@ contains(merge, (
     "security",
     "data-loss",
     "backlog: <finding line> (auto-deferred: T<1|2> red-only review)",
+    "In every tier (`T1`, `T2`, `T3`)",
+    "backlog: <finding line> (auto-deferred: T3 unanimous PASS)",
 ), "tier council severity classification")
 
 ruling = section(council, "## Captain ruling")
@@ -465,7 +487,22 @@ contains(ruling, (
     "reconcile it out of the active `backlog:` lines and PR `## Backlog` section before ticket filing",
     "match the underlying finding, not the round-local ID",
     "Preserve the historical review and ruling receipts, but never file a fixed finding as an open backlog ticket",
+    "Ruling skipped (costs 0)",
+    "every active seat voted PASS",
+    "A unanimous-PASS round never bounces into a fixer round on yellow findings",
+    "accept = blocking in-scope bug, regression, broken guardrail, or spec/plan",
+    "the default for valid yellows",
+    "Accept only what must block this merge",
+    "ends the review loop",
+    "The same supersession applies to a `T3 unanimous PASS` auto-deferral",
 ), "tier council captain")
+
+for retired in (
+    "accept = real and in scope (any severity)",
+    "T3: if any seat voted FAIL or any red/yellow finding exists",
+    "T3 retains the existing handling of red and yellow findings",
+):
+    require(retired not in council, f"council retains retired wording: {retired}")
 
 verdict = section(council, "## Verdict phase")
 contains(verdict, (
@@ -474,6 +511,7 @@ contains(verdict, (
     "green actual checks",
     "unresolved",
     "zero reviewers",
+    "auto-deferred: T3 unanimous PASS",
 ), "tier council verdict")
 nominal_verdict = next(line for line in verdict.splitlines()
                        if line.startswith("| `nominal` |"))
@@ -505,6 +543,8 @@ contains(rounds, (
     "never classify as verification-only or availability SKIPPED",
     "verification-only FAIL (red-tests or missing-tests, zero unresolved findings/FAIL votes)",
     "do not escalate or dispatch another review round for verification-only FAIL",
+    "Round scope: full | delta",
+    "The first post-escalation round reviews the full branch diff against its base",
 ), "council tier escalation")
 
 contains(section(council, "## Output format"), (
