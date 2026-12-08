@@ -496,6 +496,12 @@ contains(ruling, (
     "ends the review loop",
     "The same supersession applies to a `T3 unanimous PASS` auto-deferral",
 ), "tier council captain")
+ruling_dispatch = next(line for line in ruling.splitlines()
+                       if line.startswith("**Dispatch:**"))
+contains(ruling_dispatch, (
+    "Round scope: full | delta",
+    "<reviewed-head>..HEAD",
+), "captain ruling dispatch scope")
 
 for retired in (
     "accept = real and in scope (any severity)",

@@ -108,7 +108,7 @@ Use the actual effective tier in the recorded reason, deduplicate entries, and s
 
 A required unavailable ruling retains FAIL and unresolved findings; reviewer availability cannot dismiss them. An unexplained FAIL is not a clean result merely because its supplied findings were yellow. The driver must treat an unexplained FAIL as unresolved, not as a vacuous PASS on an empty ruling list.
 
-**Dispatch:** a fresh subagent on the captain's rung (the captain seat's current rung; `Role contract:` = the `reviewer-a` contract, ruling mode), with the merged list, the diff, the spec, and the plan. Ruling brief: This is a new `role: "review"`, `mode: "async"` dispatch with a new `clientRequestId` and saved `taskId`; apply the review lifecycle and shared-scope freeze above.
+**Dispatch:** a fresh subagent on the captain's rung (the captain seat's current rung; `Role contract:` = the `reviewer-a` contract, ruling mode), with `Round scope: full | delta` (and, when `delta`, the fix commit range `<reviewed-head>..HEAD` plus prior accepted findings), the merged list, the diff, the spec, and the plan. Ruling brief: This is a new `role: "review"`, `mode: "async"` dispatch with a new `clientRequestId` and saved `taskId`; apply the review lifecycle and shared-scope freeze above.
 
 ```
 Review captain ruling. Rule on every merged finding below (ids F1..Fn, seat
@@ -130,15 +130,16 @@ unchanged round-1 code is accept only as a red showstopper with a concrete
 failing scenario.
 Final line: Captain verdict: PASS | FAIL
   PASS only when every finding is deferred or rejected (nothing accepted).
-  Captain verdict: PASS with green checks ends the review loop; do not hold
-  FAIL for optional improvements.
+  Captain verdict: PASS with green checks ends the review loop under the
+  applicable multi-seat verdict modes (in mode=single, the sole reviewer's real
+  final PASS is still required); do not hold FAIL for optional improvements.
 No new findings. No praise.
 ```
 
 **Limits on the captain (driver-enforced):**
 - A red finding that the driver confirms against real code as an in-scope correctness, security, or data-loss bug introduced by this diff can never be deferred or rejected. The driver overrides such a ruling to `accept`, writes `captain overruled: <finding-id>` to the state artifact, and treats the captain verdict as FAIL.
 - Green tests are always required; the captain can never waive a red test run.
-- Every `accept`ed finding, red or yellow, is fixed before PASS in every mode; valid findings that need not block this PR are `defer`red to the backlog instead. Fixers address only `accept`ed findings. Findings whose effective ruling is deferred or rejected are never fixed in this PR. If a previously auto-deferred yellow is raised again and ruled `accept` in a post-escalation T3 round, that ruling supersedes the prior auto-deferral: fix the finding and reconcile it out of the active `backlog:` lines and PR `## Backlog` section before ticket filing (match the underlying finding, not the round-local ID). Preserve the historical review and ruling receipts, but never file a fixed finding as an open backlog ticket. The same supersession applies to a `T3 unanimous PASS` auto-deferral that a later round's ruling accepts. `Captain verdict: PASS` with green actual checks ends the review loop.
+- Every `accept`ed finding, red or yellow, is fixed before PASS in every mode; valid findings that need not block this PR are `defer`red to the backlog instead. Fixers address only `accept`ed findings. Findings whose effective ruling is deferred or rejected are never fixed in this PR. If a previously auto-deferred yellow is raised again and ruled `accept` in a post-escalation T3 round, that ruling supersedes the prior auto-deferral: fix the finding and reconcile it out of the active `backlog:` lines and PR `## Backlog` section before ticket filing (match the underlying finding, not the round-local ID). Preserve the historical review and ruling receipts, but never file a fixed finding as an open backlog ticket. The same supersession applies to a `T3 unanimous PASS` auto-deferral that a later round's ruling accepts. `Captain verdict: PASS` with green actual checks ends the review loop under the applicable multi-seat verdict modes (in `mode=single`, the sole reviewer's real final PASS is still required).
 
 **Backlog:** for every `defer`, write `backlog: <finding line> (<reason>)` to the state artifact (dedupe across rounds), and add the same entry to a `## Backlog` section in the PR body for review visibility (create the section if missing; edit the body with `gh pr edit <number> --body-file <file>` per the `land` PR rules). Immediately after merge, `land` files one tracking ticket per entry according to `backlog_tracker` (default `github` / GitHub Issues, checking open issues for duplicates and honoring repo `AGENTS.md` backlog rules).
 
