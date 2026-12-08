@@ -722,6 +722,14 @@ contains(risk_docs, (
     "cleanup",
     "diagram",
 ), "README Risk Tiers")
+contains(risk_docs, (
+    "a unanimous PASS skips the captain ruling",
+    "rulings accept only blocking defects",
+), "README T3 unanimous-PASS ruling skip")
+contains(readme, (
+    "only blocking in-scope defects are accepted for fixing",
+    "When every reviewer passes with no blocking finding, the captain ruling is skipped",
+), "README review step ruling trigger")
 
 routing_risk = section(routing, "## Risk Tiers and routing")
 contains(routing_risk, (
@@ -737,6 +745,28 @@ contains(routing_risk, (
     "tier-limit-T1",
     "no new verdict modes",
 ), "Risk Tiers routing documentation")
+contains(routing_risk, (
+    "In every tier a reviewer FAIL requires a red finding",
+    "A T3 unanimous PASS with zero reds skips the ruling and auto-defers valid yellows",
+    "accepts only blocking in-scope defects",
+), "routing doc ruling trigger")
+contains(section(routing, "## Roles in every shipped policy"), (
+    "GPT 6.1 Sol (`gpt-6.1-sol`), Codex",
+    "captain ladder precedence",
+    "council and task review use GPT 6.1 Sol (`gpt-6.1-sol`) only",
+), "routing doc review roles")
+contains(section(routing, "## Closed review set and availability"), (
+    "only Opus 5.5, GPT 6.1 Sol (`gpt-6.1-sol`), and Gemini 4 Neon",
+    "Fable 5.2 (`claude-fable-5-2`) on Seat A only",
+    "GPT 6.2 Sol (`gpt-6.2-sol`) never reviews",
+    "never a second concurrent Fable seat",
+), "routing doc closed review set")
+require("only Opus 5.5, Sol, and Gemini 4 Neon" not in routing,
+        "routing doc retains the retired three-model review set wording")
+contains(read("docs/assets/architecture.svg"), (
+    "captain ruling",
+    "Accepted findings",
+), "architecture diagram wording")
 
 print("PASS: Risk Tiers user documentation")
 PY
