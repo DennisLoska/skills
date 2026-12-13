@@ -22,7 +22,7 @@ install_sh = root / 'install.sh'
 
 ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.3-astra', 'gemini-4-neon'}
 CAPTAIN_FALLBACK_MODEL = 'claude-fable-5-2'
-TASK_MODELS = {'gpt-6.3-astra', 'claude-fable-5-2', 'gemini-4-neon'}
+TASK_MODELS = {'claude-opus-5-5', 'claude-fable-5-2', 'gemini-4-neon'}
 CODEX_MODELS = {'gpt-6.3-astra', 'gpt-6-luna'}
 RETIRED_CODEX_MODELS = {'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'}
 COUNCIL_TUPLES = {
@@ -143,11 +143,14 @@ def validate_profile_policy(name, text):
         f"[{name}] implementer primary must be antigravity/gemini-4-neon, got {imp_primary[0]['provider']}/{imp_primary[0]['model']}"
     )
 
-    # 2. Deep implementer: Fable 5.2
+    # 2. Deep implementer: GPT 6.3 Astra primary
     deep_primary = [r for r in get_role_rows('implementer-deep') if r['rung'] == 'primary']
     assert deep_primary, f"[{name}] missing primary implementer-deep row"
-    assert deep_primary[0]['base_model'] == 'claude-fable-5-2', (
-        f"[{name}] implementer-deep primary must be claude-fable-5-2, got {deep_primary[0]['model']}"
+    assert deep_primary[0]['provider'] == 'codex' and deep_primary[0]['base_model'] == 'gpt-6.3-astra', (
+        f"[{name}] implementer-deep primary must be codex/gpt-6.3-astra, got {deep_primary[0]['provider']}/{deep_primary[0]['model']}"
+    )
+    assert deep_primary[0]['effort'] == 'reasoningEffort=high' and deep_primary[0]['family'] == 'openai', (
+        f"[{name}] implementer-deep primary must be reasoningEffort=high on openai, got {deep_primary[0]['effort']}/{deep_primary[0]['family']}"
     )
 
     # Structural guard: forbid gemini-4-hydrogen across all implementation/direct deep rungs
@@ -158,17 +161,23 @@ def validate_profile_policy(name, text):
                 f"[{name}] implementation role {r['role']} (rung {r['rung']}) has forbidden model gemini-4-hydrogen: {r['line']}"
             )
 
-    # Explicit deep fallback Astra check and Neon last-resort retention
+    # Explicit deep fallback Fable check and Opus last-resort retention
     deep_fallback = [r for r in get_role_rows('implementer-deep') if r['rung'] == 'fallback']
     assert deep_fallback, f"[{name}] missing fallback implementer-deep row"
-    assert deep_fallback[0]['base_model'] == 'gpt-6.3-astra', (
-        f"[{name}] implementer-deep fallback must be gpt-6.3-astra, got {deep_fallback[0]['model']}"
+    assert deep_fallback[0]['provider'] == 'claudeAgent' and deep_fallback[0]['base_model'] == 'claude-fable-5-2', (
+        f"[{name}] implementer-deep fallback must be claudeAgent/claude-fable-5-2, got {deep_fallback[0]['provider']}/{deep_fallback[0]['model']}"
+    )
+    assert deep_fallback[0]['effort'] == 'effort=high' and deep_fallback[0]['family'] == 'anthropic', (
+        f"[{name}] implementer-deep fallback must be effort=high on anthropic, got {deep_fallback[0]['effort']}/{deep_fallback[0]['family']}"
     )
 
     deep_last = [r for r in get_role_rows('implementer-deep') if r['rung'] in ('last-resort', 'final')]
     if deep_last:
-        assert deep_last[0]['base_model'] == 'gemini-4-neon', (
-            f"[{name}] implementer-deep final must be gemini-4-neon, got {deep_last[0]['model']}"
+        assert deep_last[0]['provider'] == 'claudeAgent' and deep_last[0]['base_model'] == 'claude-opus-5-5', (
+            f"[{name}] implementer-deep final must be claudeAgent/claude-opus-5-5, got {deep_last[0]['provider']}/{deep_last[0]['model']}"
+        )
+        assert deep_last[0]['effort'] == 'effort=high' and deep_last[0]['family'] == 'anthropic', (
+            f"[{name}] implementer-deep final must be effort=high on anthropic, got {deep_last[0]['effort']}/{deep_last[0]['family']}"
         )
 
     imp_fallback = [r for r in get_role_rows('implementer') if r['rung'] == 'fallback']
@@ -248,11 +257,14 @@ def validate_profile_policy(name, text):
         f"[{name}] council primary models must be distinct, got {council_models}"
     )
 
-    # 7. Task reviewer: Astra primary
+    # 7. Task reviewer: Opus primary
     task_rev_primary = [r for r in get_role_rows('task-reviewer') if r['rung'] == 'primary']
     assert task_rev_primary, f"[{name}] missing primary task-reviewer row"
-    assert task_rev_primary[0]['base_model'] == 'gpt-6.3-astra', (
-        f"[{name}] task-reviewer primary must be gpt-6.3-astra, got {task_rev_primary[0]['model']}"
+    assert task_rev_primary[0]['provider'] == 'claudeAgent' and task_rev_primary[0]['base_model'] == 'claude-opus-5-5', (
+        f"[{name}] task-reviewer primary must be claudeAgent/claude-opus-5-5, got {task_rev_primary[0]['provider']}/{task_rev_primary[0]['model']}"
+    )
+    assert task_rev_primary[0]['effort'] == 'effort=high' and task_rev_primary[0]['family'] == 'anthropic', (
+        f"[{name}] task-reviewer primary must be effort=high on anthropic, got {task_rev_primary[0]['effort']}/{task_rev_primary[0]['family']}"
     )
 
     # 8. Council rungs/backups/single-provider strictly Opus/Astra/Neon; task review stays separate
@@ -302,8 +314,9 @@ def validate_profile_policy(name, text):
     assert ladder('reviewer-a') == [('primary', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('fallback', 'claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('last-resort', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh')], f"[{name}] reviewer-a ladder must be Opus -> Fable -> Neon at xhigh, got {ladder('reviewer-a')}"
     assert ladder('reviewer-b') == [('primary', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'), ('fallback', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh'), ('last-resort', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh')], f"[{name}] reviewer-b ladder must be GPT 6.3 Astra -> Neon -> Opus, got {ladder('reviewer-b')}"
     assert ladder('reviewer-c') == [('primary', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh'), ('fallback', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('last-resort', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh')], f"[{name}] reviewer-c ladder must be Neon -> Opus -> GPT 6.3 Astra, got {ladder('reviewer-c')}"
-    assert ladder('task-reviewer') == [('primary', 'codex', 'gpt-6.3-astra', 'reasoningEffort=high'), ('fallback', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('last-resort', 'antigravity', 'gemini-4-neon', 'thinking_level=high')], f"[{name}] task-reviewer ladder must be GPT 6.3 Astra -> Fable -> Neon at high, got {ladder('task-reviewer')}"
-    assert [(r['order'], r['roles_raw'], r['provider'], r['base_model'], r['effort']) for r in backup_ladder] == [('3', 'task-reviewer', 'codex', 'gpt-6.3-astra', 'reasoningEffort=high'), ('4', 'task-reviewer', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('5', 'task-reviewer', 'antigravity', 'gemini-4-neon', 'thinking_level=high'), ('6', 'reviewer-a,reviewer-b,reviewer-c', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('7', 'reviewer-a', 'claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('8', 'reviewer-a,reviewer-b,reviewer-c', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'), ('9', 'reviewer-a,reviewer-b,reviewer-c', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh')], f"[{name}] backup ladder must be the seven review-only rows with reviewer-a-only Fable at order 7"
+    assert ladder('implementer-deep') == [('primary', 'codex', 'gpt-6.3-astra', 'reasoningEffort=high'), ('fallback', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('last-resort', 'claudeAgent', 'claude-opus-5-5', 'effort=high')], f"[{name}] implementer-deep ladder must be GPT 6.3 Astra -> Fable -> Opus at high, got {ladder('implementer-deep')}"
+    assert ladder('task-reviewer') == [('primary', 'claudeAgent', 'claude-opus-5-5', 'effort=high'), ('fallback', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('last-resort', 'antigravity', 'gemini-4-neon', 'thinking_level=high')], f"[{name}] task-reviewer ladder must be Opus -> Fable -> Neon at high, got {ladder('task-reviewer')}"
+    assert [(r['order'], r['roles_raw'], r['provider'], r['base_model'], r['effort']) for r in backup_ladder] == [('3', 'task-reviewer', 'claudeAgent', 'claude-opus-5-5', 'effort=high'), ('4', 'task-reviewer', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('5', 'task-reviewer', 'antigravity', 'gemini-4-neon', 'thinking_level=high'), ('6', 'reviewer-a,reviewer-b,reviewer-c', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('7', 'reviewer-a', 'claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('8', 'reviewer-a,reviewer-b,reviewer-c', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'), ('9', 'reviewer-a,reviewer-b,reviewer-c', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh')], f"[{name}] backup ladder must be the seven review-only rows with reviewer-a-only Fable at order 7"
     fable_council_rows = [r for r in all_rows if r['base_model'] == CAPTAIN_FALLBACK_MODEL and r['effort'] == 'effort=xhigh']
     assert len(fable_council_rows) == 3, f"[{name}] Fable xhigh must appear exactly on reviewer-a fallback, the reviewer-a backup and single-provider recovery"
     for r in fable_council_rows:
@@ -315,7 +328,7 @@ def validate_profile_policy(name, text):
     non_review_rows = [r for r in roles_table if r['role'] not in REVIEW_ROLES | {'task-reviewer'}]
     for r in non_review_rows:
         assert r['base_model'] not in RETIRED_CODEX_MODELS, f"[{name}] retired GPT model is forbidden on non-review rows: {r['line']}"
-    assert sum(r['base_model'] == 'gpt-6.3-astra' for r in non_review_rows) == 5, f"[{name}] GPT 6.3 Astra must stay on the five driver/draft/implementation fallbacks"
+    assert sum(r['base_model'] == 'gpt-6.3-astra' for r in non_review_rows) == 5, f"[{name}] GPT 6.3 Astra must stay on the five driver/draft/implementation rungs"
 
     # Exact closed recovery set, including the sole Claude reviewer.
     assert {(r['provider'], r['base_model']) for r in single_provider_review} == {

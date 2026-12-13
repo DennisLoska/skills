@@ -33,8 +33,8 @@ Non-council work uses explicit provider-native options at `low`, `medium`, or `h
 | `tester` | Deepseek V4.1 Flash, OpenCode Go | High; fallback GPT6 Luna (`medium`), then terminal Gemini 4 Hydrogen (`medium`). |
 | `patch` | Deepseek V4.1 Flash, OpenCode Go | High; fallback GPT6 Luna (`medium`), then terminal Gemini 4 Hydrogen (`medium`); 1–2 file edits without test runs. |
 | `implementer` | Gemini 4 Neon (`gemini-4-neon`), Antigravity | `thinking_level=high`; Opus 5.5 (`claude-opus-5-5`) fallback on Claude Code (`effort=high`), then terminal GPT 6.3 Astra (`gpt-6.3-astra`) on Codex (`reasoningEffort=high`). |
-| `implementer-deep` | Fable 5.2, Claude Code | High; GPT 6.3 Astra fallback on Codex, then terminal Gemini 4 Neon on Antigravity. |
-| `task-reviewer` (ad-hoc) | GPT 6.3 Astra (`gpt-6.3-astra`), Codex | High; Fable 5.2 then Gemini 4 Neon. T2 merged reviews and T3 sequential/final task reviews use this role; T1 skips task review. |
+| `implementer-deep` | GPT 6.3 Astra (`gpt-6.3-astra`), Codex | `reasoningEffort=high`; Fable 5.2 (`claude-fable-5-2`) fallback on Claude Code (`effort=high`), then terminal Opus 5.5 (`claude-opus-5-5`) on Claude Code (`effort=high`). |
+| `task-reviewer` (ad-hoc) | Opus 5.5 (`claude-opus-5-5`), Claude Code | `effort=high`; Fable 5.2 then Gemini 4 Neon. T2 merged reviews and T3 sequential/final task reviews use this role; T1 skips task review. |
 | `reviewer-a` (preferred captain) | Opus 5.5, Claude Code | Xhigh; strict ladder Opus 5.5, then Fable 5.2 (`claude-fable-5-2`, Claude Code, xhigh), then Gemini 4 Neon, then backups in ascending `order` (captain ladder precedence, never load-balanced); review backups only from the closed review set below. |
 | `reviewer-b` | GPT 6.3 Astra (`gpt-6.3-astra`), Codex | Xhigh; balanced seat fallback; same allowlist and active-model checks. |
 | `reviewer-c` | Gemini 4 Neon, Antigravity | Xhigh (`thinking_level=xhigh`); balanced seat fallback; same allowlist and active-model checks. |
@@ -51,16 +51,16 @@ The recommended driver is Gemini 4 Neon (`high`), falling back to GPT 6.3 Astra 
 | Skill | In-session responsibility | Delegated seats/roles and primary models |
 | --- | --- | --- |
 | `codebase-design` | Module/interface decisions and canonical artifacts | `scout` → Deepseek; `designer` → Fable, GPT 6.3 Astra fallback, Neon last resort; design-it-twice uses only designer rungs across distinct reachable families (Fable, GPT 6.3 Astra, Neon). |
-| `council` | Orchestrate review, verify findings and record verdicts | A/captain → Opus (xhigh), Fable (xhigh) fallback; B → GPT 6.3 Astra (xhigh); C → Neon (xhigh); ruling → healthy captain, only on a FAIL vote, surviving red or re-raised accepted finding; accepted-finding fixers → Neon/Fable; `tester` → Deepseek. |
-| `debug` | Root-cause discipline and escalation decisions | `scout` → Deepseek for discovery; `tester` → Deepseek for reproduction/checks; fixers → Neon, or Fable for resistant bugs. |
-| `dispatch` | Plan/task orchestration and review loop | `tester` → Deepseek; `implementer` → Neon; deep → Fable; `patch` → Deepseek; `task-reviewer` → GPT 6.3 Astra (Fable then Gemini 4 Neon). |
+| `council` | Orchestrate review, verify findings and record verdicts | A/captain → Opus (xhigh), Fable (xhigh) fallback; B → GPT 6.3 Astra (xhigh); C → Neon (xhigh); ruling → healthy captain, only on a FAIL vote, surviving red or re-raised accepted finding; accepted-finding fixers → Neon/GPT 6.3 Astra; `tester` → Deepseek. |
+| `debug` | Root-cause discipline and escalation decisions | `scout` → Deepseek for discovery; `tester` → Deepseek for reproduction/checks; fixers → Neon, or GPT 6.3 Astra for resistant bugs. |
+| `dispatch` | Plan/task orchestration and review loop | `tester` → Deepseek; `implementer` → Neon; deep → GPT 6.3 Astra; `patch` → Deepseek; `task-reviewer` → Opus 5.5 (Fable then Gemini 4 Neon). |
 | `domain-modeling` | Glossary/ADR decisions and domain terminology | `scout` → Deepseek when discovery needs delegation; substantive draft via `designer` → Fable, GPT 6.3 Astra fallback, Neon last resort. |
 | `land` | Branch/PR/merge decisions and backlog handoff | No dedicated landing model; uses `tester` → Deepseek and routes verification, council or CI work through their owning skills when needed. |
-| `make-ci-green` | Monitor checks, assess findings, orchestrate fixes | `tester` → Deepseek for logs/reruns; fixers → Neon or Fable; `patch` is not a test-running fixer. |
+| `make-ci-green` | Monitor checks, assess findings, orchestrate fixes | `tester` → Deepseek for logs/reruns; fixers → Neon or GPT 6.3 Astra; `patch` is not a test-running fixer. |
 | `oneshot` | Full controller pipeline in the driver session | All workflow roles above via owning skills; no whole-pipeline child or standalone oneshot model. |
 | `plan` | Approve/apply decomposition of approved requirements | `scout` → Deepseek for discovery; `planner` → Fable, GPT 6.3 Astra fallback, Neon last resort for draft only; execution belongs to `dispatch`. |
 | `shape` | Intent/conversation, design approval and spec artifact | `scout` → Deepseek; `designer` → Fable, GPT 6.3 Astra fallback, Neon last resort for design draft; includes domain/module guidance or design-it-twice alternatives without duplicate drafts. |
-| `tdd` | Red/green/refactor discipline applied by the current worker | Under dispatch: `tester` → Deepseek for red; `implementer` → Neon or deep → Fable for green/refactor. No independent TDD model. |
+| `tdd` | Red/green/refactor discipline applied by the current worker | Under dispatch: `tester` → Deepseek for red; `implementer` → Neon or deep → GPT 6.3 Astra for green/refactor. No independent TDD model. |
 | `verify` | Evidence-before-assertions gate | `tester` → Deepseek for suites/scripts/checks; failures route through `debug` and implementation seats. |
 
 ## Draft execution and legacy compatibility
@@ -73,7 +73,7 @@ Only the nine original dispatched roles are required for old profiles. Optional 
 
 ## Closed review set and availability
 
-Council uses **only Opus 5.5, GPT 6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon**, plus **Fable 5.2 (`claude-fable-5-2`) on Seat A only** as captaincy fallback, across council fallbacks, backups, captain rulings and single-provider recovery. Task-reviewer retains **GPT 6.3 Astra, Fable and Gemini 4 Neon at high**. The council exception never covers task review, fixers, testing or the driver.
+Council uses **only Opus 5.5, GPT 6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon**, plus **Fable 5.2 (`claude-fable-5-2`) on Seat A only** as captaincy fallback, across council fallbacks, backups, captain rulings and single-provider recovery. Task-reviewer retains **Opus 5.5, Fable and Gemini 4 Neon at high**. The council exception never covers task review, fixers, testing or the driver.
 
 The same model may author and review. Only simultaneously active council models must differ. Authorship never filters review eligibility or transfers captaincy.
 

@@ -28,7 +28,7 @@ OPERATIONAL_ROLES = {'implementer', 'implementer-deep', 'scout', 'tester', 'patc
 REVIEW_ROLES = {'reviewer-a', 'reviewer-b', 'reviewer-c'}
 ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.3-astra', 'gemini-4-neon'}
 CAPTAIN_FALLBACK_MODEL = 'claude-fable-5-2'
-TASK_MODELS = {'gpt-6.3-astra', 'claude-fable-5-2', 'gemini-4-neon'}
+TASK_MODELS = {'claude-opus-5-5', 'claude-fable-5-2', 'gemini-4-neon'}
 COUNCIL_TUPLES = {('claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'), ('antigravity', 'gemini-4-neon', 'thinking_level=xhigh')}
 VALID_EFFORT_LEVELS = {'none', 'minimal', 'low', 'medium', 'high'}
 FORBIDDEN_MODELS = {'gemini-4-carbon', 'gemini-3.8-flash', 'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'}
@@ -128,7 +128,7 @@ def audit_profile_policy(name, text):
     """
     Enforce requested policy on a profile markdown:
     1. implementer: antigravity/gemini-4-neon thinking_level=high -> claudeAgent/claude-opus-5-5 effort=high -> codex/gpt-6.3-astra reasoningEffort=high
-    2. deep: claudeAgent/claude-fable-5-2 high -> Astra high -> Neon high
+    2. deep: codex/gpt-6.3-astra high -> claudeAgent/claude-fable-5-2 high -> claudeAgent/claude-opus-5-5 high
     3. scout/tester/patch: DeepSeek high -> codex/Luna (low scout, medium tester+patch) -> antigravity/Gemini3.8Flash (low scout, medium tester+patch)
     4. Antigravity purity: no Anthropic-family or Claude model routes or Claude quota pools through Antigravity
     5. Backup ladder: no operational rows (scout/tester/patch/implementer/deep or wildcard); retain review-only rows
@@ -197,27 +197,27 @@ def audit_profile_policy(name, text):
         check(imp_last['effort'] == 'reasoningEffort=high', f"[{name}] implementer last-resort effort must be high, got {imp_last['effort']}")
         check(imp_last['family'] == 'openai', f"[{name}] implementer last-resort family must be openai, got {imp_last['family']}")
 
-    # 2. Implementer-deep ladder: claudeAgent/Fable 5.2 -> codex/Astra -> antigravity/Neon
+    # 2. Implementer-deep ladder: codex/GPT 6.3 Astra -> claudeAgent/Fable 5.2 -> claudeAgent/Opus 5.5
     deep_primary = get_role_rung('implementer-deep', 'primary')
     if deep_primary:
-        check(deep_primary['provider'] == 'claudeAgent', f"[{name}] implementer-deep primary provider must be claudeAgent, got {deep_primary['provider']}")
-        check(deep_primary['base_model'] == 'claude-fable-5-2', f"[{name}] implementer-deep primary model must be claude-fable-5-2, got {deep_primary['model']}")
-        check(deep_primary['effort'] == 'effort=high', f"[{name}] implementer-deep primary effort must be high, got {deep_primary['effort']}")
-        check(deep_primary['family'] == 'anthropic', f"[{name}] implementer-deep primary family must be anthropic, got {deep_primary['family']}")
+        check(deep_primary['provider'] == 'codex', f"[{name}] implementer-deep primary provider must be codex, got {deep_primary['provider']}")
+        check(deep_primary['base_model'] == 'gpt-6.3-astra', f"[{name}] implementer-deep primary model must be gpt-6.3-astra, got {deep_primary['model']}")
+        check(deep_primary['effort'] == 'reasoningEffort=high', f"[{name}] implementer-deep primary effort must be high, got {deep_primary['effort']}")
+        check(deep_primary['family'] == 'openai', f"[{name}] implementer-deep primary family must be openai, got {deep_primary['family']}")
 
     deep_fallback = get_role_rung('implementer-deep', 'fallback')
     if deep_fallback:
-        check(deep_fallback['provider'] == 'codex', f"[{name}] implementer-deep fallback provider must be codex, got {deep_fallback['provider']}")
-        check(deep_fallback['base_model'] == 'gpt-6.3-astra', f"[{name}] implementer-deep fallback model must be gpt-6.3-astra, got {deep_fallback['model']}")
-        check(deep_fallback['effort'] == 'reasoningEffort=high', f"[{name}] implementer-deep fallback effort must be high, got {deep_fallback['effort']}")
-        check(deep_fallback['family'] == 'openai', f"[{name}] implementer-deep fallback family must be openai, got {deep_fallback['family']}")
+        check(deep_fallback['provider'] == 'claudeAgent', f"[{name}] implementer-deep fallback provider must be claudeAgent, got {deep_fallback['provider']}")
+        check(deep_fallback['base_model'] == 'claude-fable-5-2', f"[{name}] implementer-deep fallback model must be claude-fable-5-2, got {deep_fallback['model']}")
+        check(deep_fallback['effort'] == 'effort=high', f"[{name}] implementer-deep fallback effort must be high, got {deep_fallback['effort']}")
+        check(deep_fallback['family'] == 'anthropic', f"[{name}] implementer-deep fallback family must be anthropic, got {deep_fallback['family']}")
 
     deep_last = get_role_rung('implementer-deep', 'last-resort')
     if deep_last:
-        check(deep_last['provider'] == 'antigravity', f"[{name}] implementer-deep last-resort provider must be antigravity, got {deep_last['provider']}")
-        check(deep_last['base_model'] == 'gemini-4-neon', f"[{name}] implementer-deep last-resort model must be gemini-4-neon, got {deep_last['model']}")
-        check(deep_last['effort'] == 'thinking_level=high', f"[{name}] implementer-deep last-resort effort must be high, got {deep_last['effort']}")
-        check(deep_last['family'] == 'google', f"[{name}] implementer-deep last-resort family must be google, got {deep_last['family']}")
+        check(deep_last['provider'] == 'claudeAgent', f"[{name}] implementer-deep last-resort provider must be claudeAgent, got {deep_last['provider']}")
+        check(deep_last['base_model'] == 'claude-opus-5-5', f"[{name}] implementer-deep last-resort model must be claude-opus-5-5, got {deep_last['model']}")
+        check(deep_last['effort'] == 'effort=high', f"[{name}] implementer-deep last-resort effort must be high, got {deep_last['effort']}")
+        check(deep_last['family'] == 'anthropic', f"[{name}] implementer-deep last-resort family must be anthropic, got {deep_last['family']}")
 
     # 3. Scout / tester / patch ladders: DeepSeek high -> codex/Luna -> antigravity/Gemini 4 Hydrogen
     for role in ('scout', 'tester', 'patch'):
@@ -279,7 +279,17 @@ def audit_profile_policy(name, text):
     if rev_a: check(rev_a['base_model'] == 'claude-opus-5-5', f"[{name}] reviewer-a primary must be claude-opus-5-5, got {rev_a['model']}")
     if rev_b: check(rev_b['base_model'] == 'gpt-6.3-astra', f"[{name}] reviewer-b primary must be gpt-6.3-astra, got {rev_b['model']}")
     if rev_c: check(rev_c['base_model'] == 'gemini-4-neon', f"[{name}] reviewer-c primary must be gemini-4-neon, got {rev_c['model']}")
-    if task_rev: check(task_rev['base_model'] == 'gpt-6.3-astra', f"[{name}] task-reviewer primary must be gpt-6.3-astra, got {task_rev['model']}")
+    if task_rev:
+        check(task_rev['provider'] == 'claudeAgent', f"[{name}] task-reviewer primary provider must be claudeAgent, got {task_rev['provider']}")
+        check(task_rev['base_model'] == 'claude-opus-5-5', f"[{name}] task-reviewer primary must be claude-opus-5-5, got {task_rev['model']}")
+        check(task_rev['effort'] == 'effort=high', f"[{name}] task-reviewer primary effort must be high, got {task_rev['effort']}")
+        check(task_rev['family'] == 'anthropic', f"[{name}] task-reviewer primary family must be anthropic, got {task_rev['family']}")
+    task_fb = get_role_rung('task-reviewer', 'fallback')
+    if task_fb:
+        check((task_fb['provider'], task_fb['base_model'], task_fb['effort']) == ('claudeAgent', 'claude-fable-5-2', 'effort=high'), f"[{name}] task-reviewer fallback must be claudeAgent/claude-fable-5-2 effort=high, got {task_fb['line']}")
+    task_lr = get_role_rung('task-reviewer', 'last-resort')
+    if task_lr:
+        check((task_lr['provider'], task_lr['base_model'], task_lr['effort']) == ('antigravity', 'gemini-4-neon', 'thinking_level=high'), f"[{name}] task-reviewer last-resort must be antigravity/gemini-4-neon thinking_level=high, got {task_lr['line']}")
     if rev_a and rev_b and rev_c:
         check(len({rev_a['base_model'], rev_b['base_model'], rev_c['base_model']}) == 3, f"[{name}] council models must be distinct")
 
@@ -296,6 +306,7 @@ def audit_profile_policy(name, text):
     def seat_backups(seat):
         return [(b['provider'], b['base_model']) for b in sorted(backups, key=lambda b: int(b['order'])) if seat in b['roles']]
     check(seat_backups('reviewer-a') == [('claudeAgent', 'claude-opus-5-5'), ('claudeAgent', 'claude-fable-5-2'), ('codex', 'gpt-6.3-astra'), ('antigravity', 'gemini-4-neon')], f"[{name}] reviewer-a backups must ascend Opus, Fable, GPT 6.3 Astra, Neon, got {seat_backups('reviewer-a')}")
+    check(seat_backups('task-reviewer') == [('claudeAgent', 'claude-opus-5-5'), ('claudeAgent', 'claude-fable-5-2'), ('antigravity', 'gemini-4-neon')], f"[{name}] task-reviewer backups must ascend Opus, Fable, Neon, got {seat_backups('task-reviewer')}")
     for seat in ('reviewer-b', 'reviewer-c'):
         check(seat_backups(seat) == [('claudeAgent', 'claude-opus-5-5'), ('codex', 'gpt-6.3-astra'), ('antigravity', 'gemini-4-neon')], f"[{name}] {seat} backups must exclude Fable, got {seat_backups(seat)}")
 

@@ -761,7 +761,44 @@ contains(section(routing, "## Closed review set and availability"), (
     "only Opus 5.5, GPT 6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon",
     "Fable 5.2 (`claude-fable-5-2`) on Seat A only",
     "never a second concurrent Fable seat",
+    "Task-reviewer retains **Opus 5.5, Fable and Gemini 4 Neon at high**",
 ), "routing doc closed review set")
+rule_doc = section(routing, "## Roles in every shipped policy")
+deep_doc = next((line for line in rule_doc.splitlines() if line.startswith("| `implementer-deep`")), "")
+require(deep_doc, "routing doc is missing the implementer-deep role row")
+contains(deep_doc, (
+    "GPT 6.3 Astra (`gpt-6.3-astra`), Codex",
+    "Fable 5.2",
+    "Opus 5.5",
+), "routing doc implementer-deep row")
+require(
+    deep_doc.index("GPT 6.3 Astra") < deep_doc.index("Fable 5.2") < deep_doc.index("Opus 5.5"),
+    "routing doc implementer-deep must read GPT 6.3 Astra -> Fable 5.2 -> Opus 5.5",
+)
+require("Gemini 4 Neon" not in deep_doc,
+        "routing doc implementer-deep retains the retired Neon last-resort")
+task_doc = next((line for line in rule_doc.splitlines() if line.startswith("| `task-reviewer`")), "")
+require(task_doc, "routing doc is missing the task-reviewer role row")
+contains(task_doc, (
+    "Opus 5.5 (`claude-opus-5-5`), Claude Code",
+    "Fable 5.2",
+    "Gemini 4 Neon",
+), "routing doc task-reviewer row")
+require(
+    task_doc.index("Opus 5.5") < task_doc.index("Fable 5.2") < task_doc.index("Gemini 4 Neon"),
+    "routing doc task-reviewer must read Opus 5.5 -> Fable 5.2 -> Gemini 4 Neon",
+)
+require("GPT 6.3 Astra" not in task_doc,
+        "routing doc task-reviewer retains the retired GPT 6.3 Astra primary")
+skill_doc = section(routing, "## All 12 skills")
+dispatch_doc = next((line for line in skill_doc.splitlines() if line.startswith("| `dispatch`")), "")
+require(dispatch_doc, "routing doc is missing the dispatch skill row")
+contains(dispatch_doc, (
+    "`task-reviewer` → Opus 5.5",
+    "deep → GPT 6.3 Astra",
+), "routing doc dispatch row")
+require("deep → Fable" not in routing,
+        "routing doc retains the retired deep -> Fable assignment")
 require("only Opus 5.5, Sol, and Gemini 4 Neon" not in routing,
         "routing doc retains the retired three-model review set wording")
 for retired_model in ("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"):
