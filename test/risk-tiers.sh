@@ -754,18 +754,19 @@ contains(routing_risk, (
     "accepts only blocking in-scope defects",
 ), "routing doc ruling trigger")
 contains(section(routing, "## Roles in every shipped policy"), (
-    "GPT 6.1 Sol (`gpt-6.1-sol`), Codex",
+    "GPT 6.3 Astra (`gpt-6.3-astra`), Codex",
     "captain ladder precedence",
-    "council and task review use GPT 6.1 Sol (`gpt-6.1-sol`) only",
 ), "routing doc review roles")
 contains(section(routing, "## Closed review set and availability"), (
-    "only Opus 5.5, GPT 6.1 Sol (`gpt-6.1-sol`), and Gemini 4 Neon",
+    "only Opus 5.5, GPT 6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon",
     "Fable 5.2 (`claude-fable-5-2`) on Seat A only",
-    "GPT 6.2 Sol (`gpt-6.2-sol`) never reviews",
     "never a second concurrent Fable seat",
 ), "routing doc closed review set")
 require("only Opus 5.5, Sol, and Gemini 4 Neon" not in routing,
         "routing doc retains the retired three-model review set wording")
+for retired_model in ("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"):
+    require(retired_model not in routing,
+            f"routing doc retains retired model {retired_model}")
 contains(read("docs/assets/architecture.svg"), (
     "captain ruling",
     "Accepted findings",

@@ -20,14 +20,15 @@ import sys
 root, scratch = map(Path, sys.argv[1:])
 install_sh = root / 'install.sh'
 
-ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.1-sol', 'gemini-4-neon'}
+ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.3-astra', 'gemini-4-neon'}
 CAPTAIN_FALLBACK_MODEL = 'claude-fable-5-2'
-TASK_MODELS = {'claude-fable-5-2', 'gpt-6.2-astra', 'gpt-6.1-sol'}
-CODEX_MODELS = {'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6-luna'}
+TASK_MODELS = {'gpt-6.3-astra', 'claude-fable-5-2', 'gemini-4-neon'}
+CODEX_MODELS = {'gpt-6.3-astra', 'gpt-6-luna'}
+RETIRED_CODEX_MODELS = {'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'}
 COUNCIL_TUPLES = {
     ('claudeAgent', 'claude-opus-5-5', 'effort=xhigh'),
     ('claudeAgent', 'claude-fable-5-2', 'effort=xhigh'),
-    ('codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh'),
+    ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'),
     ('antigravity', 'gemini-4-neon', 'thinking_level=xhigh'),
 }
 REVIEW_ROLES = {'reviewer-a', 'reviewer-b', 'reviewer-c'}
@@ -132,7 +133,7 @@ def validate_profile_policy(name, text):
         f"[{name}] driver must have primary, fallback, and last-resort rungs, got {[r['rung'] for r in driver_rows]}"
     )
     assert (driver_rows[0]['provider'], driver_rows[0]['base_model'], driver_rows[0]['effort']) == ('antigravity', 'gemini-4-neon', 'thinking_level=high'), driver_rows[0]['line']
-    assert (driver_rows[1]['provider'], driver_rows[1]['base_model'], driver_rows[1]['effort']) == ('codex', 'gpt-6.2-sol', 'reasoningEffort=high'), driver_rows[1]['line']
+    assert (driver_rows[1]['provider'], driver_rows[1]['base_model'], driver_rows[1]['effort']) == ('codex', 'gpt-6.3-astra', 'reasoningEffort=high'), driver_rows[1]['line']
     assert (driver_rows[2]['provider'], driver_rows[2]['base_model'], driver_rows[2]['effort']) == ('claudeAgent', 'claude-fable-5-2', 'effort=high'), driver_rows[2]['line']
 
     # 1. Primary implementer: Gemini 4 Neon
@@ -157,11 +158,11 @@ def validate_profile_policy(name, text):
                 f"[{name}] implementation role {r['role']} (rung {r['rung']}) has forbidden model gemini-4-hydrogen: {r['line']}"
             )
 
-    # Explicit deep fallback Sol check and Neon last-resort retention
+    # Explicit deep fallback Astra check and Neon last-resort retention
     deep_fallback = [r for r in get_role_rows('implementer-deep') if r['rung'] == 'fallback']
     assert deep_fallback, f"[{name}] missing fallback implementer-deep row"
-    assert deep_fallback[0]['base_model'] == 'gpt-6.2-sol', (
-        f"[{name}] implementer-deep fallback must be gpt-6.2-sol, got {deep_fallback[0]['model']}"
+    assert deep_fallback[0]['base_model'] == 'gpt-6.3-astra', (
+        f"[{name}] implementer-deep fallback must be gpt-6.3-astra, got {deep_fallback[0]['model']}"
     )
 
     deep_last = [r for r in get_role_rows('implementer-deep') if r['rung'] in ('last-resort', 'final')]
@@ -178,8 +179,8 @@ def validate_profile_policy(name, text):
 
     imp_last = [r for r in get_role_rows('implementer') if r['rung'] in ('last-resort', 'final')]
     if imp_last:
-        assert imp_last[0]['base_model'] == 'gpt-6.2-sol', (
-            f"[{name}] implementer final must be gpt-6.2-sol, got {imp_last[0]['model']}"
+        assert imp_last[0]['base_model'] == 'gpt-6.3-astra', (
+            f"[{name}] implementer final must be gpt-6.3-astra, got {imp_last[0]['model']}"
         )
 
     # 3. Shipped policy requires both draft roles; custom legacy profiles are tested separately.
@@ -195,8 +196,8 @@ def validate_profile_policy(name, text):
             assert opt_rows[0]['base_model'] == 'claude-fable-5-2', (
                 f"[{name}] {opt_role} primary must be claude-fable-5-2, got {opt_rows[0]['model']}"
             )
-            assert opt_rows[1]['base_model'] == 'gpt-6.2-sol', (
-                f"[{name}] {opt_role} fallback must be gpt-6.2-sol, got {opt_rows[1]['model']}"
+            assert opt_rows[1]['base_model'] == 'gpt-6.3-astra', (
+                f"[{name}] {opt_role} fallback must be gpt-6.3-astra, got {opt_rows[1]['model']}"
             )
             assert opt_rows[2]['base_model'] == 'gemini-4-neon', (
                 f"[{name}] {opt_role} last-resort must be gemini-4-neon, got {opt_rows[2]['model']}"
@@ -220,7 +221,7 @@ def validate_profile_policy(name, text):
             f"[{name}] {role} primary must be DeepSeek 4.1 Flash, got {p[0]['model']}"
         )
 
-    # 6. Council seats: A Opus captain, B Sol, C Neon; each council model distinct
+    # 6. Council seats: A Opus captain, B Astra, C Neon; each council model distinct
     a_primary = [r for r in get_role_rows('reviewer-a') if r['rung'] == 'primary']
     b_primary = [r for r in get_role_rows('reviewer-b') if r['rung'] == 'primary']
     c_primary = [r for r in get_role_rows('reviewer-c') if r['rung'] == 'primary']
@@ -231,8 +232,8 @@ def validate_profile_policy(name, text):
     assert a_primary[0]['base_model'] == 'claude-opus-5-5', (
         f"[{name}] reviewer-a primary captain must be claude-opus-5-5, got {a_primary[0]['model']}"
     )
-    assert b_primary[0]['base_model'] == 'gpt-6.1-sol', (
-        f"[{name}] reviewer-b primary must be gpt-6.1-sol, got {b_primary[0]['model']}"
+    assert b_primary[0]['base_model'] == 'gpt-6.3-astra', (
+        f"[{name}] reviewer-b primary must be gpt-6.3-astra, got {b_primary[0]['model']}"
     )
     assert c_primary[0]['base_model'] == 'gemini-4-neon', (
         f"[{name}] reviewer-c primary must be gemini-4-neon, got {c_primary[0]['model']}"
@@ -247,14 +248,14 @@ def validate_profile_policy(name, text):
         f"[{name}] council primary models must be distinct, got {council_models}"
     )
 
-    # 7. Task reviewer: Sol primary
+    # 7. Task reviewer: Astra primary
     task_rev_primary = [r for r in get_role_rows('task-reviewer') if r['rung'] == 'primary']
     assert task_rev_primary, f"[{name}] missing primary task-reviewer row"
-    assert task_rev_primary[0]['base_model'] == 'gpt-6.1-sol', (
-        f"[{name}] task-reviewer primary must be gpt-6.1-sol, got {task_rev_primary[0]['model']}"
+    assert task_rev_primary[0]['base_model'] == 'gpt-6.3-astra', (
+        f"[{name}] task-reviewer primary must be gpt-6.3-astra, got {task_rev_primary[0]['model']}"
     )
 
-    # 8. Council rungs/backups/single-provider strictly Opus/Sol/Neon; task review stays separate
+    # 8. Council rungs/backups/single-provider strictly Opus/Astra/Neon; task review stays separate
     # No wildcard or mixed backups giving excluded review models
     for r in roles_table:
         if r['role'] == 'task-reviewer': assert r['base_model'] in TASK_MODELS
@@ -294,37 +295,44 @@ def validate_profile_policy(name, text):
                 f"[{name}] implementation/wildcard backup ladder row has forbidden model gemini-4-hydrogen: {row['line']}"
             )
 
-    # 8b. Captaincy stays on Claude first; GPT 6.1 Sol reviews, GPT 6.2 Sol never does.
+    # 8b. Captaincy stays on Claude first; GPT 6.3 Astra carries both review and
+    # non-review Codex rungs, so no retired GPT 6.1/6.2 model may appear at all.
     def ladder(role_name):
         return [(r['rung'], r['provider'], r['base_model'], r['effort']) for r in get_role_rows(role_name)]
     assert ladder('reviewer-a') == [('primary', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('fallback', 'claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('last-resort', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh')], f"[{name}] reviewer-a ladder must be Opus -> Fable -> Neon at xhigh, got {ladder('reviewer-a')}"
-    assert ladder('reviewer-b') == [('primary', 'codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh'), ('fallback', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh'), ('last-resort', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh')], f"[{name}] reviewer-b ladder must be GPT 6.1 Sol -> Neon -> Opus, got {ladder('reviewer-b')}"
-    assert ladder('reviewer-c') == [('primary', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh'), ('fallback', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('last-resort', 'codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh')], f"[{name}] reviewer-c ladder must be Neon -> Opus -> GPT 6.1 Sol, got {ladder('reviewer-c')}"
-    assert ladder('task-reviewer') == [('primary', 'codex', 'gpt-6.1-sol', 'reasoningEffort=high'), ('fallback', 'codex', 'gpt-6.2-astra', 'reasoningEffort=high'), ('last-resort', 'claudeAgent', 'claude-fable-5-2', 'effort=high')], f"[{name}] task-reviewer ladder must be GPT 6.1 Sol -> Astra -> Fable at high, got {ladder('task-reviewer')}"
-    assert [(r['order'], r['roles_raw'], r['provider'], r['base_model'], r['effort']) for r in backup_ladder] == [('3', 'task-reviewer', 'codex', 'gpt-6.1-sol', 'reasoningEffort=high'), ('4', 'task-reviewer', 'codex', 'gpt-6.2-astra', 'reasoningEffort=high'), ('5', 'task-reviewer', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('6', 'reviewer-a,reviewer-b,reviewer-c', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('7', 'reviewer-a', 'claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('8', 'reviewer-a,reviewer-b,reviewer-c', 'codex', 'gpt-6.1-sol', 'reasoningEffort=xhigh'), ('9', 'reviewer-a,reviewer-b,reviewer-c', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh')], f"[{name}] backup ladder must be the seven review-only rows with reviewer-a-only Fable at order 7"
+    assert ladder('reviewer-b') == [('primary', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'), ('fallback', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh'), ('last-resort', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh')], f"[{name}] reviewer-b ladder must be GPT 6.3 Astra -> Neon -> Opus, got {ladder('reviewer-b')}"
+    assert ladder('reviewer-c') == [('primary', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh'), ('fallback', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('last-resort', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh')], f"[{name}] reviewer-c ladder must be Neon -> Opus -> GPT 6.3 Astra, got {ladder('reviewer-c')}"
+    assert ladder('task-reviewer') == [('primary', 'codex', 'gpt-6.3-astra', 'reasoningEffort=high'), ('fallback', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('last-resort', 'antigravity', 'gemini-4-neon', 'thinking_level=high')], f"[{name}] task-reviewer ladder must be GPT 6.3 Astra -> Fable -> Neon at high, got {ladder('task-reviewer')}"
+    assert [(r['order'], r['roles_raw'], r['provider'], r['base_model'], r['effort']) for r in backup_ladder] == [('3', 'task-reviewer', 'codex', 'gpt-6.3-astra', 'reasoningEffort=high'), ('4', 'task-reviewer', 'claudeAgent', 'claude-fable-5-2', 'effort=high'), ('5', 'task-reviewer', 'antigravity', 'gemini-4-neon', 'thinking_level=high'), ('6', 'reviewer-a,reviewer-b,reviewer-c', 'claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('7', 'reviewer-a', 'claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('8', 'reviewer-a,reviewer-b,reviewer-c', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'), ('9', 'reviewer-a,reviewer-b,reviewer-c', 'antigravity', 'gemini-4-neon', 'thinking_level=xhigh')], f"[{name}] backup ladder must be the seven review-only rows with reviewer-a-only Fable at order 7"
     fable_council_rows = [r for r in all_rows if r['base_model'] == CAPTAIN_FALLBACK_MODEL and r['effort'] == 'effort=xhigh']
     assert len(fable_council_rows) == 3, f"[{name}] Fable xhigh must appear exactly on reviewer-a fallback, the reviewer-a backup and single-provider recovery"
     for r in fable_council_rows:
         assert (r.get('role') == 'reviewer-a' or r.get('roles') == ['reviewer-a'] or r['section'] == 'Single-provider review'), f"[{name}] Fable council row must be scoped to reviewer-a: {r['line']}"
     review_rows = ([r for r in roles_table if r['role'] in REVIEW_ROLES | {'task-reviewer'}] + backup_ladder + single_provider_review)
-    for r in review_rows: assert r['base_model'] != 'gpt-6.2-sol', f"[{name}] gpt-6.2-sol must not review: {r['line']}"
+    for r in review_rows:
+        assert r['base_model'] in ALLOWED_REVIEW_MODELS | {CAPTAIN_FALLBACK_MODEL}, f"[{name}] review row must use the closed review set: {r['line']}"
+        assert r['base_model'] not in RETIRED_CODEX_MODELS, f"[{name}] retired GPT model must not review: {r['line']}"
     non_review_rows = [r for r in roles_table if r['role'] not in REVIEW_ROLES | {'task-reviewer'}]
-    for r in non_review_rows: assert r['base_model'] != 'gpt-6.1-sol', f"[{name}] gpt-6.1-sol is review-only: {r['line']}"
-    assert sum(r['base_model'] == 'gpt-6.2-sol' for r in non_review_rows) == 5, f"[{name}] gpt-6.2-sol must stay on the five driver/draft/implementation fallbacks"
+    for r in non_review_rows:
+        assert r['base_model'] not in RETIRED_CODEX_MODELS, f"[{name}] retired GPT model is forbidden on non-review rows: {r['line']}"
+    assert sum(r['base_model'] == 'gpt-6.3-astra' for r in non_review_rows) == 5, f"[{name}] GPT 6.3 Astra must stay on the five driver/draft/implementation fallbacks"
 
     # Exact closed recovery set, including the sole Claude reviewer.
     assert {(r['provider'], r['base_model']) for r in single_provider_review} == {
         ('claudeAgent', 'claude-opus-5-5'), ('antigravity', 'gemini-4-neon'),
-        ('claudeAgent', 'claude-fable-5-2'), ('codex', 'gpt-6.1-sol')}, f"[{name}] incorrect single-provider recovery set"
+        ('claudeAgent', 'claude-fable-5-2'), ('codex', 'gpt-6.3-astra')}, f"[{name}] incorrect single-provider recovery set"
     compaction = get_role_rows('compaction')
     assert compaction[0]['base_model'] == 'gemini-4-hydrogen' and compaction[0]['effort'].endswith('=low')
     for role in ('scout', 'tester', 'patch'):
         rows = get_role_rows(role)
         assert [r['base_model'] for r in rows] == ['deepseek-v4.1-flash', 'gpt-6-luna', 'gemini-4-hydrogen']
-    # 9. Safe efforts <= high everywhere; no Carbon or Gemini 3.8 Flash; council Neon uses xhigh
+    # 9. Safe efforts <= high everywhere; no Carbon, Gemini 3.8 Flash or retired GPT 6.1/6.2 models; council Neon uses xhigh
     for row in all_rows:
         assert row['base_model'] not in ('gemini-4-carbon', 'gemini-3.8-flash'), (
             f"[{name}] retired model {row['base_model']} forbidden in shipped profiles: {row['line']}"
+        )
+        assert row['base_model'] not in RETIRED_CODEX_MODELS, (
+            f"[{name}] retired GPT model {row['base_model']} forbidden in shipped profiles: {row['line']}"
         )
         if row['provider'] == 'codex':
             assert row['base_model'] in CODEX_MODELS, (
