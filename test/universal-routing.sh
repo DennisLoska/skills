@@ -57,10 +57,13 @@ def invoke(text, expected, diagnostic=''):
 
 # Guard replacement fixtures so profile migrations cannot make negative tests no-ops.
 for fixture in (
-    '| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=high |',
+    '| 3 | task-reviewer | claudeAgent | claude-opus-5-5 | effort=high |',
     '| codex | gpt-6.3-astra | reasoningEffort=xhigh |',
     '| driver | fallback | codex | gpt-6.3-astra | reasoningEffort=high |',
     '| implementer | primary | antigravity | gemini-4-neon | thinking_level=high | google |',
+    '| implementer-deep | primary | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |',
+    '| implementer-deep | last-resort | claudeAgent | claude-opus-5-5 | effort=high | anthropic | ok |',
+    '| task-reviewer | primary | claudeAgent | claude-opus-5-5 | effort=high | anthropic | ok |',
 ):
     assert fixture in base, f'missing live mutation fixture: {fixture}'
 for effort in ('xhigh', 'max', 'ultra', 'ultrathink', 'ultracode', 'unknown'):
@@ -73,7 +76,7 @@ for effort in ('xhigh', 'max', 'ultra', 'ultrathink', 'ultracode', 'unknown'):
                 cells[4] = 'reasoningEffort=' + effort
                 lines[i] = '| ' + ' | '.join(cells) + ' |'
         invoke('\n'.join(lines), 1, diagnostic)
-    invoke(base.replace('| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=high |', f'| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort={effort} |'), 1, diagnostic)
+    invoke(base.replace('| 3 | task-reviewer | claudeAgent | claude-opus-5-5 | effort=high |', f'| 3 | task-reviewer | claudeAgent | claude-opus-5-5 | effort={effort} |'), 1, diagnostic)
     invoke(base.replace('| codex | gpt-6.3-astra | reasoningEffort=xhigh |', f'| codex | gpt-6.3-astra | reasoningEffort={effort} |'), 0 if effort == 'xhigh' else 1, '' if effort == 'xhigh' else diagnostic)
 for effort in ('-', 'reasoningEffort=none', 'reasoningEffort=minimal', 'reasoningEffort=low', 'reasoningEffort=medium', 'reasoningEffort=high'):
     invoke(base.replace('| driver | fallback | codex | gpt-6.3-astra | reasoningEffort=high |', f'| driver | fallback | codex | gpt-6.3-astra | {effort} |'), 0)
@@ -83,7 +86,7 @@ invoke(base.replace('| reviewer-c | primary | antigravity | gemini-4-neon | thin
 invoke(base.replace('| implementer | primary | antigravity | gemini-4-neon | thinking_level=high | google |', '| implementer | primary | claudeAgent | claude-opus-5-5 | effort=high | anthropic |'), 0)
 allowed = {'gpt-6.3-astra', 'claude-opus-5-5', 'gemini-4-neon'}
 captain_only = {'claude-fable-5-2'}
-task_allowed = {'gpt-6.3-astra', 'claude-fable-5-2', 'gemini-4-neon'}
+task_allowed = {'claude-opus-5-5', 'claude-fable-5-2', 'gemini-4-neon'}
 retired_codex = {'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'}
 non_review_astra = 0
 section = 'roles'
@@ -100,6 +103,8 @@ for line in base.splitlines():
     elif len(cells) == 7 and cells[0] in ('task-reviewer', 'reviewer-a', 'reviewer-b', 'reviewer-c'):
         permitted = task_allowed if cells[0] == 'task-reviewer' else ((allowed | captain_only) if cells[:2] == ['reviewer-a', 'fallback'] else allowed)
         assert cells[3] in permitted, line
+        if cells[0] == 'task-reviewer':
+            assert cells[3] != 'gpt-6.3-astra', f'task-reviewer keeps GPT 6.3 Astra out of its ladder: {line}'
     elif len(cells) == 7 and cells[1] in ('primary', 'fallback', 'last-resort'):
         assert cells[3].split('/')[-1] not in retired_codex, line
         non_review_astra += cells[3].split('/')[-1] == 'gpt-6.3-astra'

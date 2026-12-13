@@ -992,7 +992,7 @@ if grep -nE '^\| .* \| opencode \| opencode-go/(kimi|qwen3.8-max|deepseek-v4-pro
   cat "$TMPROOT/quad-expensive.out" >&2
   fail "quad profile contains no expensive or purged opencode models in ladder"
 fi
-grep -qF '| task-reviewer | primary | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' "$QUAD_DEST/PROVIDERS.md" || fail "quad task-reviewer primary is codex GPT 6.3 Astra"
+grep -qF '| task-reviewer | primary | claudeAgent | claude-opus-5-5 | effort=high | anthropic | ok |' "$QUAD_DEST/PROVIDERS.md" || fail "quad task-reviewer primary is Claude Code Opus 5.5"
 pass "quad installs cleanly and leaves its delegate-only seats unpinned"
 
 # 53. provider ids accept camelCase but reject underscores and a leading hyphen
@@ -2171,13 +2171,17 @@ backup_ladder() {
 NONREVIEW_ROLES='scout,implementer,implementer-deep,tester,patch'
 backup_ladder "$ROOT/providers/tri.md" >"$TMPROOT/tri-backup-74.txt"
 if grep -qE '^[|] [0-9]+ [|] ([*]|[^|]*(scout|tester|patch|implementer)[^|]*) [|]' "$TMPROOT/tri-backup-74.txt"; then fail "tri forbids operational backups"; fi
-grep -qF '| task-reviewer | codex |' "$TMPROOT/tri-backup-74.txt" || fail "tri backup ladder carries a codex reviewer rung"
+grep -qF '| 3 | task-reviewer | claudeAgent | claude-opus-5-5 | effort=high | anthropic | ok |' "$TMPROOT/tri-backup-74.txt" || fail "tri backup ladder carries the Opus task-reviewer rung"
 backup_ladder "$ROOT/providers/quad.md" >"$TMPROOT/quad-backup-74.txt"
 # Quad ships only task/council review backups.
 if grep -qE '^[|] [0-9]+ [|] ([*]|[^|]*(scout|tester|patch|implementer)[^|]*) [|]' "$TMPROOT/quad-backup-74.txt"; then fail "quad forbids operational backups"; fi
-for rv_prov in codex claudeAgent; do
-  grep -qF "| task-reviewer | $rv_prov |" "$TMPROOT/quad-backup-74.txt" || fail "quad backup ladder carries a $rv_prov review-only rung"
+for rv_row in \
+  '| 3 | task-reviewer | claudeAgent | claude-opus-5-5 | effort=high | anthropic | ok |' \
+  '| 4 | task-reviewer | claudeAgent | claude-fable-5-2 | effort=high | anthropic | ok |' \
+  '| 5 | task-reviewer | antigravity | gemini-4-neon | thinking_level=high | google | ok |'; do
+  grep -qxF "$rv_row" "$TMPROOT/quad-backup-74.txt" || fail "quad backup ladder carries $rv_row"
 done
+if grep -qF '| task-reviewer | codex |' "$TMPROOT/quad-backup-74.txt"; then fail "quad backup ladder carries no codex task-reviewer rung"; fi
 
 for needle in '<skills-dir>/_harness/agents/<seat>.md' spawn_agent invoke_subagent 'without authorship filters'; do
   grep -qF "$needle" "$ROOT/AGENTS.md" || fail "AGENTS.md documents the standalone dispatch adapter via $needle"
@@ -3082,7 +3086,9 @@ for non_oc_combo in antigravity,codex antigravity,claude claude,codex; do
     [ "$(prov_role_rung_pool "$prov_md" implementer primary)" = "antigravity-gemini" ] || fail "--providers implementer primary uses Antigravity Gemini"
     [ "$(prov_role_rung_pool "$prov_md" implementer fallback)" = "claude-code" ] || fail "--providers implementer fallback uses Claude Code"
     [ "$(prov_role_rung_pool "$prov_md" implementer last-resort)" = "codex" ] || fail "--providers implementer last-resort is Sol"
-    [ "$(prov_role_rung_pool "$prov_md" implementer-deep primary)" = "claude-fable" ] || fail "--providers antigravity,claude implementer-deep primary is claudeAgent Fable on the claude-fable pool"
+    [ "$(prov_role_rung_pool "$prov_md" implementer-deep primary)" = "codex" ] || fail "--providers antigravity,claude implementer-deep primary is codex GPT 6.3 Astra on the codex pool"
+    grep -qF '| implementer-deep | primary | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' "$prov_md" || fail "--providers implementer-deep primary uses Codex GPT 6.3 Astra"
+    grep -qF '| implementer-deep | last-resort | claudeAgent | claude-opus-5-5 | effort=high | anthropic | ok |' "$prov_md" || fail "--providers implementer-deep last-resort uses Claude Code Opus"
     grep -qF '| implementer | primary | antigravity | gemini-4-neon | thinking_level=high | google | ok |' "$prov_md" || fail "--providers implementer uses Antigravity Neon"
     grep -qF '| implementer | fallback | claudeAgent | claude-opus-5-5 | effort=high | anthropic | ok |' "$prov_md" || fail "--providers implementer fallback uses Claude Code Opus"
   fi
@@ -3224,7 +3230,7 @@ dual_md="$prov_test_home/.config/opencode/PROVIDERS.md"
 [ "$(seat_cell "$dual_md" reviewer-b 7)" = "openai" ] || fail "--providers antigravity,claude seat B retains OpenAI family"
 [ "$(seat_cell "$dual_md" reviewer-c 5)" = "gemini-4-neon" ] || fail "--providers antigravity,claude seat C primary is Neon"
 [ "$(seat_cell "$dual_md" implementer 5)" = "gemini-4-neon" ] || fail "--providers antigravity,claude implementer primary is gemini-4-neon"
-[ "$(seat_cell "$dual_md" implementer-deep 5)" = "claude-fable-5-2" ] || fail "--providers antigravity,claude implementer-deep primary is claude-fable-5-2"
+[ "$(seat_cell "$dual_md" implementer-deep 5)" = "gpt-6.3-astra" ] || fail "--providers antigravity,claude implementer-deep primary is gpt-6.3-astra"
 
 # Under --providers claude,opencode retain cross-provider independent review
 # models. OpenCode never reviews, including when it is the only connected host.
@@ -3362,7 +3368,7 @@ for cap_effort in effort=xhigh effort=max effort=ultrathink effort=ultracode thi
   awk -v e="$cap_effort" '{ if ($0 == "| driver | last-resort | claudeAgent | claude-fable-5-2 | effort=high | anthropic | ok |") print "| driver | last-resort | claudeAgent | claude-fable-5-2 | " e " | anthropic | ok |"; else print }' "$CAP_BASE" >"$TMPROOT/cap.md"
   cap_reject "role row $cap_effort" "install.sh: profile $CAP_ABS invalid row: driver last-resort: effort above high"
 done
-awk '{ if ($0 == "| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |") print "| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=max | openai | ok |"; else print }' "$CAP_BASE" >"$TMPROOT/cap.md"
+awk '{ if ($0 == "| 3 | task-reviewer | claudeAgent | claude-opus-5-5 | effort=high | anthropic | ok |") print "| 3 | task-reviewer | claudeAgent | claude-opus-5-5 | effort=max | anthropic | ok |"; else print }' "$CAP_BASE" >"$TMPROOT/cap.md"
 cap_reject "backup row effort=max" "install.sh: profile $CAP_ABS invalid backup row: 3: effort above high"
 awk '{ if ($0 == "| codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |") print "| codex | gpt-6.3-astra | reasoningEffort=max | openai | ok |"; else print }' "$CAP_BASE" >"$TMPROOT/cap.md"
 cap_reject "single-provider row reasoningEffort=max" "install.sh: profile $CAP_ABS invalid single-provider row: codex gpt-6.3-astra: effort above high"
@@ -3602,7 +3608,7 @@ check_council_profile() {
   [ "$(seat_cell "$md" reviewer-a 5)" != "" ] && [ "$(seat_cell "$md" reviewer-b 5)" != "" ] && [ "$(seat_cell "$md" reviewer-c 5)" != "" ] || fail "80e: $label carries all three council seats"
   [ "$(seat_cell "$md" reviewer-a 5)" != "$(seat_cell "$md" reviewer-b 5)" ] && [ "$(seat_cell "$md" reviewer-a 5)" != "$(seat_cell "$md" reviewer-c 5)" ] && [ "$(seat_cell "$md" reviewer-b 5)" != "$(seat_cell "$md" reviewer-c 5)" ] || fail "80e: $label council primaries are pairwise-distinct models"
   [ "$(seat_cell "$md" reviewer-a 5)" = "claude-opus-5-5" ] || fail "$label captain is Opus"
-  [ "$(seat_cell "$md" implementer-deep 5)" = "claude-fable-5-2" ] || fail "$label deep implementer is Fable"
+  [ "$(seat_cell "$md" implementer-deep 5)" = "gpt-6.3-astra" ] || fail "$label deep implementer is GPT 6.3 Astra"
   [ "$(seat_cell "$md" implementer 5)" = "gemini-4-neon" ] || fail "$label implementer is Neon"
   [ "$(seat_cell "$md" reviewer-b 5)" = "gpt-6.3-astra" ] || fail "$label seat B is GPT 6.3 Astra"
   [ "$(seat_cell "$md" reviewer-c 5)" = "gemini-4-neon" ] || fail "$label seat C is Neon"
@@ -3630,12 +3636,12 @@ for shipped in quad tri opencode-go codex antigravity claude; do
       'planner|last-resort|antigravity|gemini-4-neon|thinking_level=high|google|ok' \
       'implementer|last-resort|codex|gpt-6.3-astra|reasoningEffort=high|openai|ok' \
       'implementer|fallback|claudeAgent|claude-opus-5-5|effort=high|anthropic|ok' \
-      'implementer-deep|last-resort|antigravity|gemini-4-neon|thinking_level=high|google|ok' \
-      'implementer-deep|fallback|codex|gpt-6.3-astra|reasoningEffort=high|openai|ok' \
-      'task-reviewer|primary|codex|gpt-6.3-astra|reasoningEffort=high|openai|ok' \
+      'implementer-deep|primary|codex|gpt-6.3-astra|reasoningEffort=high|openai|ok' \
+      'implementer-deep|last-resort|claudeAgent|claude-opus-5-5|effort=high|anthropic|ok' \
+      'implementer-deep|fallback|claudeAgent|claude-fable-5-2|effort=high|anthropic|ok' \
+      'task-reviewer|primary|claudeAgent|claude-opus-5-5|effort=high|anthropic|ok' \
       'task-reviewer|fallback|claudeAgent|claude-fable-5-2|effort=high|anthropic|ok' \
       'task-reviewer|last-resort|antigravity|gemini-4-neon|thinking_level=high|google|ok' \
-      'implementer-deep|primary|claudeAgent|claude-fable-5-2|effort=high|anthropic|ok' \
       'reviewer-a|primary|claudeAgent|claude-opus-5-5|effort=xhigh|anthropic|ok' \
       'reviewer-a|fallback|claudeAgent|claude-fable-5-2|effort=xhigh|anthropic|ok' \
       'reviewer-c|last-resort|codex|gpt-6.3-astra|reasoningEffort=xhigh|openai|ok' \
@@ -3678,7 +3684,7 @@ for shipped in quad tri opencode-go codex antigravity claude; do
   if profile_rows "$ROOT/providers/$shipped.md" "Backup ladder" | grep -qE '\|(\*|[^|]*(scout|tester|patch|implementer)[^|]*)\|'; then fail "$shipped operational backup forbidden"; fi
   if profile_rows "$ROOT/providers/$shipped.md" "Quota pools" | grep -q 'antigravity-claude'; then fail "$shipped Claude pool forbidden on Antigravity"; fi
 done
-pass "shipped profiles carry Opus/Fable implementers, the captain council, no OpenCode review, the universal effort cap and single-provider review tables"
+pass "shipped profiles carry GPT 6.3 Astra/Fable/Opus deep implementers, the captain council, no OpenCode review, the universal effort cap and single-provider review tables"
 
 # 80f. Every composition retains the policy even for unselected providers.
 for pv_combo in antigravity claude codex opencode antigravity,claude antigravity,codex antigravity,opencode claude,codex claude,opencode codex,opencode antigravity,claude,codex antigravity,claude,opencode antigravity,codex,opencode claude,codex,opencode antigravity,claude,codex,opencode; do
@@ -3727,7 +3733,7 @@ for bad_effort in reasoningEffort=max reasoningEffort=xhigh variant=max variant=
   grep -qE 'effort above high' "$TMPROOT/cap-na.err" || fail "80h: role row non-Anthropic $bad_effort diagnostic"
 done
 
-awk '{ if ($0 ~ /\| 4 \| task-reviewer \|/) print "| 4 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=max | openai | ok |"; else print }' "$CAP_BASE" >"$TMPROOT/cap-na-b.md"
+awk '{ if ($0 ~ /\| 4 \| task-reviewer \|/) print "| 4 | task-reviewer | claudeAgent | claude-fable-5-2 | effort=max | anthropic | ok |"; else print }' "$CAP_BASE" >"$TMPROOT/cap-na-b.md"
 rc=0
 OPENCODE_CONFIG="$TMPROOT/cap-na-b-dest" "$INSTALL" --profile-file "$TMPROOT/cap-na-b.md" </dev/null >"$TMPROOT/cap-na-b.out" 2>"$TMPROOT/cap-na-b.err" || rc=$?
 [ "$rc" -eq 1 ] || fail "80h: backup row non-Anthropic effort above high exits 1 (got $rc)"
