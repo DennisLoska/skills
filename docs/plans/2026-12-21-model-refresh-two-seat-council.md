@@ -824,4 +824,3 @@ git commit -m "docs(routing): document refreshed ladders and guard against retir
 The specification says any row mentioning `reviewer-c` requires a primary, while the existing designer/planner validator tracks role-table mentions only. Task 1 applies the stricter literal interpretation to explicit C reserve and backup references and leaves wildcard behavior unchanged.
 
 The scout map does not establish whether the active-file scan will identify additional references outside the listed files. Task 4 deliberately reports exact matches before any further scoped corrections.
-
