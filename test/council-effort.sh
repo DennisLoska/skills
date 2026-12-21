@@ -50,10 +50,12 @@ def expect_ok(profile, label):
     result, _ = run(profile)
     assert result.returncode == 0, f'{label}: expected accepted profile, got {result.stderr}'
 
-def expect_rejected(profile, label):
+def expect_rejected(profile, label, expected_diagnostic=None):
     result, codex = run(profile)
     assert result.returncode != 0, f'{label}: expected rejection'
     assert 'effort above high' in result.stderr, f'{label}: unexpected diagnostic: {result.stderr}'
+    if expected_diagnostic is not None:
+        assert expected_diagnostic in result.stderr, f'{label}: expected {expected_diagnostic!r} in stderr, got: {result.stderr}'
     assert not codex.exists(), f'{label}: installer wrote destination before validation'
 
 # Shipped quad configures two council seats (A/B); optional C lives in a custom fixture.
@@ -95,17 +97,27 @@ for roles in ('*', 'reviewer-a,scout', 'reviewer-a,task-reviewer', 'reviewer-a,r
     expect_rejected(fixture, f'{roles} backup')
 
 # Nothing above xhigh is usable in any profile context.
+single_provider_target = '\n| claudeAgent | claude-opus-5-6 | effort=xhigh | anthropic | ok |\n'
+reviewer_a_primary = '\n| reviewer-a | primary | claudeAgent | claude-opus-5-6 | effort=xhigh | anthropic | ok |\n'
+assert quad.count(single_provider_target) == 1, 'expected unique line-anchored single-provider row in quad'
+assert reviewer_a_primary in quad, 'expected reviewer-a primary row in quad'
+
+def replace_single_provider_effort(profile, effort):
+    replacement = f'\n| claudeAgent | claude-opus-5-6 | {effort} | anthropic | ok |\n'
+    updated = profile.replace(single_provider_target, replacement, 1)
+    assert updated != profile, f'single-provider row was not replaced for {effort}'
+    assert reviewer_a_primary in updated, f'reviewer-a primary row was unexpectedly modified for {effort}'
+    return updated
+
 for effort in ('effort=max', 'effort=ultra', 'effort=ultrathink', 'effort=ultracode', 'reasoningEffort=max'):
-    for context, fixture in (
-        ('council seat', replace_effort(quad, 'reviewer-a', 'primary', effort)),
-        ('optional reviewer-c seat', replace_effort(custom_c, 'reviewer-c', 'primary', effort)),
-        ('task reviewer', replace_effort(quad, 'task-reviewer', 'primary', effort)),
-        ('review backup', custom_c + f'\n## Backup ladder\n| 19 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.3-astra | {effort} | openai | ok |\n'),
-        ('single-provider review', quad.replace(
-            '| claudeAgent | claude-opus-5-6 | effort=xhigh | anthropic | ok |',
-            f'| claudeAgent | claude-opus-5-6 | {effort} | anthropic | ok |', 1)),
+    for context, fixture, expected_diagnostic in (
+        ('council seat', replace_effort(quad, 'reviewer-a', 'primary', effort), None),
+        ('optional reviewer-c seat', replace_effort(custom_c, 'reviewer-c', 'primary', effort), None),
+        ('task reviewer', replace_effort(quad, 'task-reviewer', 'primary', effort), None),
+        ('review backup', custom_c + f'\n## Backup ladder\n| 19 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.3-astra | {effort} | openai | ok |\n', None),
+        ('single-provider review', replace_single_provider_effort(quad, effort), 'invalid single-provider row:'),
     ):
-        expect_rejected(fixture, f'{effort} in {context}')
+        expect_rejected(fixture, f'{effort} in {context}', expected_diagnostic=expected_diagnostic)
 
 print('ok: council-only xhigh accepted; ordinary and above-xhigh efforts rejected')
 PY
