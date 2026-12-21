@@ -3080,7 +3080,7 @@ pass "shipped profiles resolve Opus/Sonnet to claude-code and Neon/Helium to ant
 # A rung's usage-limit error records only its resolved pool; provider-wide only on explicit account caps.
 exhausted_bullet="$(grep -F -- '- `exhausted` (' "$ROOT/AGENTS.md")"
 printf '%s\n' "$exhausted_bullet" | grep -qF "records ONLY that rung's resolved pool" || fail "AGENTS.md exhausted bullet scopes the ledger write to the rung's resolved pool"
-printf '%s\n' "$exhausted_bullet" | grep -qF 'a Fable 429 records only the Fable pool, an Opus 429 only `claude-code`' || fail "AGENTS.md exhausted bullet carries the Fable/Opus pool example (model ids stay out of AGENTS.md)"
+printf '%s\n' "$exhausted_bullet" | grep -qF 'an Antigravity 429 records only `antigravity-gemini`, an Opus 429 only `claude-code`' || fail "AGENTS.md documents current pool-scoped quota accounting"
 printf '%s\n' "$exhausted_bullet" | grep -qF 'account/organization-wide spend or billing cap across all models' || fail "AGENTS.md exhausted bullet limits provider-wide records to explicit account caps"
 if printf '%s\n' "$exhausted_bullet" | grep -qF 'provider-wide limits: every pool of that provider'; then
   fail "AGENTS.md exhausted bullet drops the unconditional provider-wide pool record"

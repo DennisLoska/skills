@@ -6,7 +6,7 @@ Use this template when dispatching a code quality reviewer subagent.
 
 **Purpose:** verify the implementation is well-built (clean, tested, maintainable)
 
-**Only dispatch after spec compliance review passes or is explicitly recorded unavailable; unresolved spec findings still block.** One owner for the review contract: use the reviewer instruction block from `skills/council/SKILL.md` verbatim for this single reviewer (do not invoke the council skill via the skill tool, which would start the full 3-seat branch loop), then dispatch a fresh quality reviewer subagent:
+**Only dispatch after spec compliance review passes or is explicitly recorded unavailable; unresolved spec findings still block.** One owner for the review contract: use the reviewer instruction block from `skills/council/SKILL.md` verbatim for this single reviewer (do not invoke the council skill via the skill tool, which would start the full configured council branch loop), then dispatch a fresh quality reviewer subagent:
 
 ```
 dispatch through the AGENTS.md Dispatch Adapter (ad-hoc, NOT a seat): role `task-reviewer` from the active provider profile (`PROVIDERS.md`), without author-model or family exclusions. Record unavailable review as skipped after configured fallback attempts; actual findings and green verification remain required. ALWAYS name a rung. Never let a subagent inherit the driver's model by omission; follow the AGENTS.md Dispatch Adapter rules for `task-reviewer` (no contract line, explicit `Rung:` line). Fresh subagent per review, fresh context per round.

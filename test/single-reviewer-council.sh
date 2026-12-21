@@ -110,7 +110,7 @@ pass "AGENTS.md retains nominal, degraded, and captain mode gates"
 
 # 4d. AGENTS.md stays within size cap
 agents_size="$(wc -c <"$AGENTS_MD")"
-[ "$agents_size" -lt 24000 ] || fail "AGENTS.md size ($agents_size bytes) exceeds 24000 limit"
+[ "$agents_size" -le 24000 ] || fail "AGENTS.md size ($agents_size bytes) exceeds 24000 limit"
 pass "AGENTS.md stays within 24000 byte limit ($agents_size bytes)"
 agents_lines="$(wc -l <"$AGENTS_MD")"
 [ "$agents_lines" -le 150 ] || fail "AGENTS.md line count ($agents_lines) exceeds 150 limit"
@@ -224,6 +224,7 @@ pass "compiled host contracts propagate mode=single across all target hosts"
 # ==============================================================================
 # Audit real source and installed instruction contracts; no test-only verdict engine.
 python3 - "$ROOT" "$HOST_HOME" <<'PYCONTRACT'
+import re
 import sys
 from pathlib import Path
 root, home = map(Path, sys.argv[1:])
@@ -255,11 +256,55 @@ require(land, 'effective last', 'council_verdict: PASS', 'council_verdict: SKIPP
         'mode=unavailable', 'green actual checks', 'zero unresolved accepted findings',
         'same-head available reviewer votes/rulings', '--match-head-commit <sha>',
         'Actual review FAIL', 'stale/missing evidence', 'unrecognized verdict/mode combinations')
+configured_verdicts = (
+    '2/2 PASS with 2 configured',
+    '>= 2/3 PASS with 3 configured',
+    '2/2 PASS after losing one of three configured seats',
+)
+agents = (root / 'AGENTS.md').read_text()
+require(agents, *configured_verdicts)
+assert 'two use degraded' not in agents, 'AGENTS.md obsolete phrase: two use degraded'
+council = (root / 'skills/council/SKILL.md').read_text()
+for phrase in (
+    'configured seat has a validated primary',
+    'no dispatch, skip record, availability penalty or budget cost',
+    'one shared fallback model can occupy only one active seat',
+    '2/2 PASS with 2 configured',
+    '>= 2/3 PASS with 3 configured',
+    '2/2 PASS after losing one of three configured seats',
+    'all active configured seats',
+    'remaining unselected configured seat',
+):
+    assert phrase in council, phrase
+for obsolete in (
+    'configured three-seat council',
+    'two use degraded',
+    'all 3, both in degraded mode',
+):
+    assert obsolete not in council, obsolete
+oneshot = (root / 'skills/oneshot/SKILL.md').read_text()
+assert 'reason=tier-limit-T1' in oneshot, 'oneshot missing reason=tier-limit-T1'
+assert 'unselected configured seats' in oneshot, 'oneshot must scope tier-limit-T1 to unselected configured seats'
+assert re.search(r'nominal\b[^\n.]{0,80}\b(?:2|two) configured', oneshot), \
+    'oneshot must distinguish nominal with 2 configured seats'
+assert re.search(r'degraded\b[^\n.]{0,80}\b(?:3|three) configured', oneshot), \
+    'oneshot must distinguish degraded with 3 configured seats'
+assert 'reason=tier-limit-T1' in land, 'land missing reason=tier-limit-T1'
+assert 'configured members' in land, 'land must scope attempts/skips and tier-limit-T1 to configured members'
+assert re.search(r'nominal\b[^\n.]{0,80}\b(?:2|two) configured', land), \
+    'land must distinguish nominal with 2 configured seats'
+assert re.search(r'degraded\b[^\n.]{0,80}\b(?:3|three) configured', land), \
+    'land must distinguish degraded with 3 configured seats'
+quality_prompt = (root / 'skills/dispatch/quality-reviewer-prompt.md').read_text()
+assert 'full 3-seat branch loop' not in quality_prompt, 'quality prompt keeps obsolete 3-seat loop'
+assert 'full configured council branch loop' in quality_prompt, \
+    'quality prompt must reference full configured council branch loop'
 for harness in ('.codex/AGENTS.md', '.claude/CLAUDE.md', '.gemini/config/rules/HARNESS.md',
                 '.config/opencode/HARNESS.md'):
     text = (home / harness).read_text()
     require(text, canonical, 'council_member:', 'council_verdict: SKIPPED',
-            'green actual verification', 'The same model may author and review.')
+            'green actual verification', 'The same model may author and review.',
+            *configured_verdicts)
     require(text, '| `nominal` |', '| `degraded` |', '| `captain` |', '| `single` |')
 # Installer copies actual source skills; inspect every installed copy without assuming host layout.
 for skill in ('council', 'oneshot', 'land'):

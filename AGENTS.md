@@ -19,10 +19,10 @@
 ## Provider Profiles
 
 - **Location:** `PROVIDERS.md` beside `HARNESS.md` in `<dest>`, bound via `install.sh --profile <name>`, `--profile-file <path>`, or `--providers <list>`. Skills read active `PROVIDERS.md` (source `providers/<profile>.md`).
-- **Role vocabulary:** seats (`agents/*.md`): `scout`, `tester`, `implementer`, `implementer-deep`, `patch`, `reviewer-a` (review captain), `reviewer-b`, `reviewer-c`. Ad-hoc: `task-reviewer`, captain ruling; `designer`/`planner` need primary iff mentioned. Alternatives use role `design`. Advisory (validated, optional, not rendered): `driver`, `compaction`. Require nine dispatched primaries (eight seats + `task-reviewer`).
+- **Role vocabulary:** required primaries (8): seats `scout`, `tester`, `implementer`, `implementer-deep`, `patch`, `reviewer-a` (captain), `reviewer-b` (`agents/*.md`), plus ad-hoc `task-reviewer`. Optional `reviewer-c` (seat), `designer`, `planner` need primary iff mentioned. Captain ruling is ad-hoc; alternatives use `design`. Advisory (validated, optional, not rendered): `driver`, `compaction`.
 - **Columns:** `role | rung | provider | model | effort | family | privacy`. `rung`: `primary`, `fallback`, `last-resort` (ladder order). `provider`: T3 Code instance id (standalone hosts dispatch only their own). `model`: catalog id (`^[A-Za-z0-9][A-Za-z0-9._/-]*$`). `effort`: provider `<option-id>=<value>` <= `high`, or `-` for a verified default <= `high` (council reviewer-a/b/c may use `xhigh`; `-` only in `effort` on dispatched rows, plus `provider`/`model`/`family` on advisory rows, never `rung`/`privacy`). `family`: lowercase (`^[a-z0-9][a-z0-9-]*$`; one across providers). `privacy`: `ok` or `trains` (privacy gate).
 - **Optional sections** (default pool `<provider>/<model>`, no reserve):
-  - `## Quota pools`: `pool | provider | models | window | soft-cap | reserve`. `pool` (`^[a-z0-9][a-z0-9-]*$`, unique) names the bucket; `models` (`^[A-Za-z0-9*][A-Za-z0-9._/*-]*$`) globs `model` for `provider`; `window` (`^[1-9][0-9]*(h|d|w|mo)$`, e.g. `5h`) is the fallback cooldown; `soft-cap` (`-` or positive integer) caps run dispatches before reserving the pool for `reserve` (`-` or comma-separated roles).
+  - `## Quota pools`: `pool | provider | models | window | soft-cap | reserve`. `pool` (`^[a-z0-9][a-z0-9-]*$`, unique) names bucket; `models` (`^[A-Za-z0-9*][A-Za-z0-9._/*-]*$`) globs `model` for `provider`; `window` (`^[1-9][0-9]*(h|d|w|mo)$`, e.g. `5h`) is fallback cooldown; `soft-cap` (`-` or positive integer) caps dispatches before reserving for `reserve` (`-` or comma-separated roles).
   - `## Backup ladder`: `order | roles | provider | model | effort | family | privacy`; unique positive `order`; `roles` `*` or comma-separated dispatched roles, other cells as dispatched rows.
   - `## Single-provider review`: `provider | model | effort | family | privacy` (cells as dispatched rows): council-only distinct models per provider, verified effort <= `xhigh`; no provider-count gate; never widen the profile review allowlist.
 - **Validation (installer):** Outside fences, optional headings select tables, skip `## Project management`; other `## ` headings select roles. Invalid profiles fail before writes (exit 1): missing primary, duplicate primary council model, invalid role/pool/backup/single-provider rows (7/6/7/5 cells). Above-high effort reports `effort above high` except `xhigh` on reviewer-a/b/c, council-only backup (no wildcard or mixed roles), and single-provider rows; reject higher levels everywhere; verify `-` at runtime. Retired roles warn and are ignored. `--prune` keeps unmanaged `<dest>/state/`. `--profile`, `--profile-file`, `--providers` conflict (exit 2). Refresh reuses `# profile`, `# profile-file <abs path>`, `# providers <list>`, `# pm <value>`; missing profile-file exits 2 (`install.sh: profile file not found: <path>`); pre-profile installs keep `opencode-go`.
@@ -52,7 +52,7 @@ Walk each role's rungs in ladder order (`primary -> fallback -> last-resort`; Ro
 - **Balanced seat fallback:** with no eligible primary or same-model alternate, `reviewer-a` walks its ladder in order, then backups by `order`; other seats select a remaining rung or matching backup in the least-dispatched pool this run (`soft_cap_counts`), ties by ladder order then `order`, under eligibility checks.
 - **Quota ledger (`<dest>/state/quota-ledger.tsv`):** machine-local, uncommitted (`pool  provider  exhausted_at  retry_after  source_role  note`). Read per ladder walk, prune `retry_after <= now`. On `exhausted`, record rung `pool` with `retry_after` from error (`Retry-After`, "resets at ...") or `exhausted_at + window` (default `5h`). Success clears its row and increments `soft_cap_counts` in `oneshot-state.md`. Lock via `mkdir <dest>/state/quota-ledger.lock` (break > 60s, remove on exit): read-merge-write `<dest>/state/.quota-ledger.$$.tmp`, `mv -f`, keep later `retry_after`.
 - **Failure classes:**
-  - `exhausted` (HTTP 429, "weekly usage limit", "usage limit reached", "plan limit", "quota", "rate limit reached"): records ONLY that rung's resolved pool (e.g. a Fable 429 records only the Fable pool, an Opus 429 only `claude-code`); record every pool of that provider (same `retry_after`) only for explicit account/organization-wide spend or billing cap across all models. Demote.
+  - `exhausted` (HTTP 429, "weekly usage limit", "usage limit reached", "plan limit", "quota", "rate limit reached"): records ONLY that rung's resolved pool (e.g. an Antigravity 429 records only `antigravity-gemini`, an Opus 429 only `claude-code`); record every pool of that provider (same `retry_after`) only for explicit account/organization-wide spend or billing cap across all models. Demote.
   - `unreachable` (unlisted in `orchestrator_capabilities`, disabled provider, `delegate_task` rejection, no adapter path): skip for the session, announce, no ledger row.
   - `transient` (HTTP 5xx, timeout, stream cut): retry once, then skip that rung for this dispatch (no ledger row).
   - `task failure` (bad output, failing tests): not a budget event; fix/debug caps apply.
@@ -60,11 +60,11 @@ Walk each role's rungs in ladder order (`primary -> fallback -> last-resort`; Ro
 - **Soft cap & reserve:** once a pool's `soft_cap_counts` reaches its `soft-cap`, only `reserve` roles may use it this run.
 - **Seat distinctness (council):** seats run on pairwise-distinct models; a demotion may cross families for balance, never onto a model active on another seat.
 
-**Council availability (all runs):** Apply Risk Tiers seating, then try configured seats and quota/reachability fallbacks, keeping simultaneously active models distinct. Self-review is allowed; authorship never affects eligibility or captaincy. Record `council_member: <seat> <provider/model> status=<reviewed|skipped> reason=<reason> head=<sha>` for attempted/skipped configured members and `captain: <seat> <provider>/<model> head=<sha>` for first healthy seat (A, then B, then C). One available reviewer can PASS with a real final `reviewer_vote: PASS reviewer=<provider/model> head=<sha>`, zero unresolved accepted findings and green actual checks, regardless of provider count, inside or outside oneshot. Sole reviewer is captain; rulings are fresh.
+**Council availability (all runs):** Apply Risk Tiers seating, then try configured seats and quota/reachability fallbacks, keeping active models distinct. Self-review is allowed; authorship never affects eligibility or captaincy. Record `council_member: <seat> <provider/model> status=<reviewed|skipped> reason=<reason> head=<sha>` for attempted/skipped configured members and `captain: <seat> <provider>/<model> head=<sha>` for first healthy seat (A->B->C). One available reviewer can PASS with a real final `reviewer_vote: PASS reviewer=<provider/model> head=<sha>`, zero unresolved accepted findings and green actual checks, regardless of provider count, inside or outside oneshot. Sole reviewer is captain; rulings are fresh.
 
-Zero available reviewers records review skipped: `council_verdict: SKIPPED round=<n> mode=unavailable head=<sha>`, never PASS. Record all configured attempts/skips and reasons; skipped review + green actual checks + matching local/remote HEAD permits merge. No no-tests waiver for single or unavailable review. Existing FAIL votes and unresolved accepted findings remain blocking unless resolved under the captain contract; availability cannot erase them.
+Zero available reviewers records review skipped: `council_verdict: SKIPPED round=<n> mode=unavailable head=<sha>`, never PASS. Record all configured attempts/skips and reasons; skipped review + green actual checks + matching local/remote HEAD permits merge. No no-tests waiver for single/unavailable. Existing FAIL votes and unresolved accepted findings remain blocking until resolved by captain; availability cannot erase them.
 
-Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<provider/model> head=<sha>`. Provider counts and provider audits are not gates. `## Single-provider review` rows are recovery candidates when one provider is reachable; same quota, privacy, effort and active-model checks apply.
+Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<provider/model> head=<sha>`. Provider counts/audits are not gates. `## Single-provider review` rows are recovery candidates when one provider is reachable; same quota/privacy/effort/distinct checks apply.
 
 - **Context-scoped effort ceiling:** Only runtime council seats and captain rulings may use profile-configured `xhigh`; council alone permits above high (max xhigh). Driver, defaults, advisory/design, task-reviewer, fixing and testing remain <= `high`, even with shared reviewer contracts. `max`, `ultra`, `ultrathink`, `ultracode` and equivalents are forbidden everywhere. Verify capabilities; models without `xhigh` use explicit `high`. Defaults need safe options or an unreachable rung; skills never switch the driver.
 - **Task review:** configured task-reviewer ladders/backups without authorship filters; record unavailable reviews as skipped and proceed with green verification.
@@ -78,23 +78,23 @@ Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<prov
     earliest resume: <timestamp>  -> rerun `oneshot` to resume from state
   ```
   Record `earliest_resume` and `soft_cap_counts` in `oneshot-state.md`; on resume re-read the ledger without reopening closed rounds. Put a **Budget** block in the PR body and final report.
-- **Degraded council:** skip unavailable members: two use degraded, one single, zero SKIPPED/unavailable. Availability alone never budget-stops or requires permission.
+- **Degraded council:** Two healthy seats are nominal with two configured, degraded with three. One uses single, zero SKIPPED/unavailable. Availability alone never budget-stops or requires permission.
 - **Rounds:** max 3 council rounds per PR; `T1`/`T2` use only round 1 unless escalated to `T3` under Risk Tiers. A round-3 FAIL stops to the user.
 - **Action-name aliases:** agent files carry both `bash`/`task` and `shell`/`subagent` to enforce denies.
 
 ### Permission rules
 
 - Agent `permissions:` lists are last-match-wins.
-- Read-only seats deny `bash`/`shell` broadly first, then allow narrow git only: `scout` allows `git log`; `reviewer-a`, `reviewer-b`, `reviewer-c` allow `git diff`, `git log`, `git show`.
-- `implementer`, `implementer-deep`, and `tester` allow `bash`/`shell` broadly, then deny destructive patterns (`rm -r*`, `git clean`, `git push`, `pkill`, `killall`) and secret readers (`<cmd> *<secret>*` for `cat`, `head`, `tail`, `less`, `strings`, `xxd`, `sed`, `awk`, `base64`, `od`, `paste`, `printenv`, `env`).
-- `patch` denies `bash` and `shell` broadly and edits files only.
-- All seats deny reads of `.env`, `.env.*`, `.zshrc`, `.zsh_history`, and `.ssh/*` (bare and nested) after its broad read allow.
+- Read-only seats deny `bash`/`shell` broadly, then allow narrow git: `scout` `git log`; `reviewer-a/b/c` `git diff`, `git log`, `git show`.
+- `implementer*`/`tester` allow `bash`/`shell` broadly, then deny destructive (`rm -r*`, `git clean`, `git push`, `pkill`, `killall`) and secret readers (`<cmd> *<secret>*`: `cat`, `head`, `tail`, `less`, `strings`, `xxd`, `sed`, `awk`, `base64`, `od`, `paste`, `printenv`, `env`).
+- `patch` denies `bash`/`shell` broadly; edits files only.
+- All seats deny `.env`, `.env.*`, `.zshrc`, `.zsh_history`, `.ssh/*` (bare/nested) after broad read allow.
 - No seat commits/pushes on `main`/`master`: `implementer*`/`tester` check `git branch --show-current` at Step 0 and refuse there (`tester` never commits); test/commit/push fixers use `implementer*`.
 - Shell/git denies are best-effort, not a sandbox.
 
 ### Review contracts
 
-- Land reads the effective last `council_verdict` in `$(git rev-parse --git-dir)/info/oneshot-state.md`: accept `council_verdict: PASS` (`mode=nominal`, `mode=degraded`, `mode=captain`, `mode=single`) or `council_verdict: SKIPPED` (`mode=unavailable` with recorded configured attempts/skips). Require `head=<sha>` matching local HEAD and remote PR head (`--match-head-commit <sha>`), same-head available review results, zero unresolved accepted findings, and green actual verification (only `T3` nominal retains the no-tests exception below). FAIL, stale/unknown verdicts, and unresolved review failures block. Standalone uses the same recorded evidence.
+- Land reads the effective last `council_verdict` in `$(git rev-parse --git-dir)/info/oneshot-state.md`: accept `council_verdict: PASS` (`mode=nominal`, `mode=degraded`, `mode=captain`, `mode=single`) or `council_verdict: SKIPPED` (`mode=unavailable` with recorded configured attempts/skips). Require `head=<sha>` matching local HEAD and remote PR head (`--match-head-commit <sha>`), same-head available review results, zero unresolved accepted findings, and green actual verification (only `T3` nominal allows no-tests below). FAIL, stale/unknown verdicts, and unresolved review failures block. Standalone uses same evidence.
 
 - `no-tests` is `provisional: no-tests`, never green tests except `T3` nominal mode with no suite, green build/lint and state `no-tests decision: proceed`. CI `BLOCKED_EXTERNAL`: see `make-ci-green` and `land`.
 - Test-running fixers: `implementer` (`implementer-deep` for hard clusters), never `patch`.
@@ -104,7 +104,7 @@ Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<prov
 **Profile review allowlist:** Council: reviewer-a/b/c ladders, council backups, single-provider rows; task reviews: task-reviewer ladders/backups. Never cross or widen either set for unavailable seats. Authorship audit-only; self-review allowed.
 
 - When `GLOSSARY.md` exists, task briefs carry required terms; spec review flags new undefined terms.
-- Normally three fresh reviewers on pairwise-distinct models review the same scope in parallel; round N+1 re-dispatches all active seats together (single-seat re-dispatch across rounds is forbidden outside mode=single). In `T1`, select one healthy seat A -> B -> C; record unselected seats with `reason=tier-limit-T1`. Findings: `path:line: emoji severity: problem. fix.` (red bug, yellow risk, blue nit on request only); FAIL requires a red. No praise/scope creep.
+- Configured seats have validated primaries (`A`, `B`, optional `C`); unconfigured seats cost nothing, emit no records. Dispatch fresh selected seats on distinct models in parallel; round N+1 re-dispatches all active configured seats together (single-seat re-dispatch across rounds is forbidden outside mode=single). `T1` picks one healthy configured seat `A -> B -> C`, recording `reason=tier-limit-T1` only for unselected configured seats. Findings: `path:line: emoji severity: problem. fix.` (red bug, yellow risk, blue nit if requested); FAIL requires a red. No praise/scope creep.
 - **Review captain:** `reviewer-a`, else first healthy of `reviewer-b`, `reviewer-c`; record `captain: <seat> <provider>/<model>`. Captain reviews like any seat; in every tier, after the driver's severity check, if any seat voted FAIL or any red exists (else skip; valid yellows auto-defer), driver dispatches a **captain ruling** (fresh subagent, captain's rung) with merged deduplicated findings (ids, seats), diff, spec, plan; output:
   ```text
   <finding-id>: accept | defer | reject: <one-line reason>
@@ -117,12 +117,12 @@ Single verdict: `council_verdict: PASS|FAIL round=<n> mode=single reviewer=<prov
 
   | mode | PASS condition |
   | --- | --- |
-  | `nominal` | 3 healthy seats, >= 2/3 PASS, zero unresolved accepted findings, no unresolved dissenting FAIL (dissenting findings resolved via `defer`/`reject` ruling; no unexplained FAIL), green tests (or the `T3`-only `no-tests` exception) |
-  | `degraded` | 2/2 healthy seats PASS (one seat lost), zero unresolved accepted findings, green tests |
+  | `nominal` | All configured seats healthy: 2/2 PASS with 2 configured or >= 2/3 PASS with 3 configured; zero unresolved accepted findings, no unresolved dissenting FAIL (captain `defer`/`reject`; no unexplained FAIL), green tests (or `T3`-only `no-tests` exception) |
+  | `degraded` | 2/2 PASS after losing one of three configured seats, zero unresolved accepted findings, green tests |
   | `single` | 1 available configured reviewer final PASS, zero unresolved accepted findings, green actual checks; no no-tests exception |
   | `captain` | captain verdict PASS overriding FAIL votes (every finding behind a FAIL vote deferred or rejected), zero unresolved accepted findings, green tests (no `no-tests` exception) |
 
-  Captain mode works in any round with 2 or 3 healthy seats; single keeps its final reviewer vote after rulings.
+  Captain mode works in any round with >= 2 healthy seats; single keeps its final reviewer vote after rulings.
 
   `unavailable` records SKIPPED with zero reviewers and green actual verification, never PASS.
 - **Author metadata:** `author_families`/`author_models` identify the rungs (`implementer*`, `tester`, `patch`, CI/council fixers) producing branch commits recorded in state. Audit only; never eligibility or vote gates.
