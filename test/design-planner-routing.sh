@@ -69,14 +69,14 @@ assert res.returncode == 0, f"Quad install failed: {res.stderr}"
 rendered_providers = (opencode_dir / 'PROVIDERS.md').read_text()
 
 # Required quad roles for designer and planner:
-# Both roles: primary claudeAgent/claude-fable-5-2 effort=high, fallback codex/gpt-6.3-astra reasoningEffort=high, and last-resort antigravity/gemini-4-neon thinking_level=high.
+# Both roles: primary claudeAgent/claude-opus-5-6 effort=high, fallback codex/gpt-6.3-astra reasoningEffort=high, and last-resort antigravity/gemini-4-neon thought_level=high.
 quad_rows = [
-    r'\|\s*designer\s*\|\s*primary\s*\|\s*claudeAgent\s*\|\s*claude-fable-5-2\s*\|\s*effort=high\s*\|\s*anthropic\s*\|\s*ok\s*\|',
+    r'\|\s*designer\s*\|\s*primary\s*\|\s*claudeAgent\s*\|\s*claude-opus-5-6\s*\|\s*effort=high\s*\|\s*anthropic\s*\|\s*ok\s*\|',
     r'\|\s*designer\s*\|\s*fallback\s*\|\s*codex\s*\|\s*gpt-6\.3-astra\s*\|\s*reasoningEffort=high\s*\|\s*openai\s*\|\s*ok\s*\|',
-    r'\|\s*designer\s*\|\s*last-resort\s*\|\s*antigravity\s*\|\s*gemini-4-neon\s*\|\s*thinking_level=high\s*\|\s*google\s*\|\s*ok\s*\|',
-    r'\|\s*planner\s*\|\s*primary\s*\|\s*claudeAgent\s*\|\s*claude-fable-5-2\s*\|\s*effort=high\s*\|\s*anthropic\s*\|\s*ok\s*\|',
+    r'\|\s*designer\s*\|\s*last-resort\s*\|\s*antigravity\s*\|\s*gemini-4-neon\s*\|\s*thought_level=high\s*\|\s*google\s*\|\s*ok\s*\|',
+    r'\|\s*planner\s*\|\s*primary\s*\|\s*claudeAgent\s*\|\s*claude-opus-5-6\s*\|\s*effort=high\s*\|\s*anthropic\s*\|\s*ok\s*\|',
     r'\|\s*planner\s*\|\s*fallback\s*\|\s*codex\s*\|\s*gpt-6\.3-astra\s*\|\s*reasoningEffort=high\s*\|\s*openai\s*\|\s*ok\s*\|',
-    r'\|\s*planner\s*\|\s*last-resort\s*\|\s*antigravity\s*\|\s*gemini-4-neon\s*\|\s*thinking_level=high\s*\|\s*google\s*\|\s*ok\s*\|',
+    r'\|\s*planner\s*\|\s*last-resort\s*\|\s*antigravity\s*\|\s*gemini-4-neon\s*\|\s*thought_level=high\s*\|\s*google\s*\|\s*ok\s*\|',
 ]
 for pattern in quad_rows:
     assert re.search(pattern, rendered_providers), f"Missing quad row matching pattern: {pattern}"
@@ -143,7 +143,7 @@ clean_quad = '\n'.join(clean_quad_lines)
 # A. Reject effort above high
 for role in ('designer', 'planner'):
     for effort in ('effort=xhigh', 'reasoningEffort=ultra', 'effort=max'):
-        fixture = clean_quad + f"\n| {role} | primary | claudeAgent | claude-fable-5-2 | {effort} | anthropic | ok |\n"
+        fixture = clean_quad + f"\n| {role} | primary | claudeAgent | claude-opus-5-6 | {effort} | anthropic | ok |\n"
         res, opencode_dir, codex_dir, _ = run_install(profile_text=fixture, target='codex')
         assert res.returncode != 0, f"Expected failure for {role} with {effort}, but succeeded"
         assert 'effort above high' in res.stderr, f"Expected 'effort above high' in stderr for {role} {effort}, got: {res.stderr}"
@@ -152,7 +152,7 @@ for role in ('designer', 'planner'):
 # B. Reject duplicate rung
 for role in ('designer', 'planner'):
     fixture = clean_quad + f"""
-| {role} | primary | claudeAgent | claude-fable-5-2 | effort=high | anthropic | ok |
+| {role} | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
 | {role} | primary | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
 """
     res, opencode_dir, codex_dir, _ = run_install(profile_text=fixture, target='codex')
@@ -178,9 +178,9 @@ print("ok: generic validator rejects above-high, duplicate-rung, and missing-pri
 # ---------------------------------------------------------------------------
 print("Checking reserve and backup ladder role eligibility for designer and planner...")
 valid_roles_fixture = clean_quad + """
-| designer | primary | claudeAgent | claude-fable-5-2 | effort=high | anthropic | ok |
+| designer | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
 | designer | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
-| planner | primary | claudeAgent | claude-fable-5-2 | effort=high | anthropic | ok |
+| planner | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
 | planner | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
 """
 
@@ -188,7 +188,7 @@ valid_roles_fixture = clean_quad + """
 backup_fixture = valid_roles_fixture + """
 ## Backup ladder
 
-| 19 | designer,planner | claudeAgent | claude-fable-5-2 | effort=high | anthropic | ok |
+| 19 | designer,planner | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
 """
 res, opencode_dir, codex_dir, _ = run_install(profile_text=backup_fixture, target='codex')
 assert res.returncode == 0, f"Expected backup ladder with designer,planner to be accepted, failed with: {res.stderr}"

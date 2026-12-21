@@ -56,47 +56,54 @@ def expect_rejected(profile, label):
     assert 'effort above high' in result.stderr, f'{label}: unexpected diagnostic: {result.stderr}'
     assert not codex.exists(), f'{label}: installer wrote destination before validation'
 
-# Council seat rungs may use xhigh; per-task review remains an ordinary role.
-for role in ('reviewer-a', 'reviewer-b', 'reviewer-c'):
+# Shipped quad configures two council seats (A/B); optional C lives in a custom fixture.
+custom_c = quad + '\n## Custom roles\n| reviewer-c | primary | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |\n'
+
+for role in ('reviewer-a', 'reviewer-b'):
     expect_ok(replace_effort(quad, role, 'primary', 'effort=xhigh'), f'{role} primary')
 
+# Shipped backup ladder rows 4-6 and all three single-provider recovery rows.
+for required in (
+    '| 4 | reviewer-a | claudeAgent | claude-opus-5-6 | effort=xhigh | anthropic | ok |',
+    '| 5 | reviewer-a,reviewer-b | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |',
+    '| 6 | reviewer-b | antigravity | gemini-4-neon | thought_level=xhigh | google | ok |',
+    '| claudeAgent | claude-opus-5-6 | effort=xhigh | anthropic | ok |',
+    '| codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |',
+    '| antigravity | gemini-4-neon | thought_level=xhigh | google | ok |',
+):
+    assert required in quad, f'missing shipped council row: {required}'
+expect_ok(quad, 'shipped two-seat council profile')
+expect_ok(custom_c, 'custom three-seat profile with optional reviewer-c')
+expect_ok(replace_effort(custom_c, 'reviewer-c', 'primary', 'reasoningEffort=xhigh'), 'optional reviewer-c primary')
+
 # Exclusively council reviewer backup rows may use xhigh.
-review_backup = quad + '\n## Backup ladder\n| 19 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |\n'
+review_backup = custom_c + '\n## Backup ladder\n| 19 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |\n'
 expect_ok(review_backup, 'reviewer-only backup')
-
-# The reviewer-a-only Fable captaincy backup is council-only and may use xhigh.
-assert '| 7 | reviewer-a | claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |' in quad, 'missing shipped reviewer-a-only Fable xhigh backup row'
-assert '| reviewer-a | fallback | claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |' in quad, 'missing shipped reviewer-a Fable xhigh fallback rung'
-expect_ok(quad, 'shipped reviewer-a-only Fable xhigh backup')
-captain_backup = quad + '\n## Backup ladder\n| 20 | reviewer-a | claudeAgent | claude-fable-5-2 | effort=xhigh | anthropic | ok |\n'
-expect_ok(captain_backup, 'appended reviewer-a-only Fable xhigh backup')
-
-# Single-provider review rows are also council-only.
-single_review = quad
-assert '| claudeAgent | claude-opus-5-5 | effort=xhigh | anthropic | ok |' in single_review
-expect_ok(single_review, 'single-provider review row')
+two_seat_backup = quad + '\n## Backup ladder\n| 19 | reviewer-a,reviewer-b | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |\n'
+expect_ok(two_seat_backup, 'two-seat reviewer backup')
 
 # Ordinary roles, task-reviewer, driver/advisory roles and non-exclusive backups reject xhigh.
 for role in ('scout', 'implementer', 'implementer-deep', 'tester', 'patch', 'task-reviewer', 'driver', 'designer', 'planner'):
     if role == 'driver':
-        fixture = replace_effort(quad, 'driver', 'primary', 'thinking_level=xhigh')
+        fixture = replace_effort(quad, 'driver', 'primary', 'thought_level=xhigh')
     else:
         fixture = replace_effort(quad, role, 'primary', 'effort=xhigh')
     expect_rejected(fixture, f'{role} primary')
 
-for roles in ('*', 'reviewer-a,scout', 'reviewer-a,task-reviewer'):
-    fixture = quad + f'\n## Backup ladder\n| 19 | {roles} | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |\n'
+for roles in ('*', 'reviewer-a,scout', 'reviewer-a,task-reviewer', 'reviewer-a,reviewer-c,scout'):
+    fixture = custom_c + f'\n## Backup ladder\n| 19 | {roles} | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |\n'
     expect_rejected(fixture, f'{roles} backup')
 
 # Nothing above xhigh is usable in any profile context.
 for effort in ('effort=max', 'effort=ultra', 'effort=ultrathink', 'effort=ultracode', 'reasoningEffort=max'):
     for context, fixture in (
         ('council seat', replace_effort(quad, 'reviewer-a', 'primary', effort)),
+        ('optional reviewer-c seat', replace_effort(custom_c, 'reviewer-c', 'primary', effort)),
         ('task reviewer', replace_effort(quad, 'task-reviewer', 'primary', effort)),
-        ('review backup', quad + f'\n## Backup ladder\n| 19 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.3-astra | {effort} | openai | ok |\n'),
+        ('review backup', custom_c + f'\n## Backup ladder\n| 19 | reviewer-a,reviewer-b,reviewer-c | codex | gpt-6.3-astra | {effort} | openai | ok |\n'),
         ('single-provider review', quad.replace(
-            '| claudeAgent | claude-opus-5-5 | effort=xhigh | anthropic | ok |',
-            f'| claudeAgent | claude-opus-5-5 | {effort} | anthropic | ok |', 1)),
+            '| claudeAgent | claude-opus-5-6 | effort=xhigh | anthropic | ok |',
+            f'| claudeAgent | claude-opus-5-6 | {effort} | anthropic | ok |', 1)),
     ):
         expect_rejected(fixture, f'{effort} in {context}')
 
