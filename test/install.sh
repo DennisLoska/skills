@@ -2274,9 +2274,52 @@ grep -qF 'never the driver'\''s path' "$ROOT/AGENTS.md" || fail "AGENTS.md forbi
 [ "$(wc -c <"$ROOT/AGENTS.md")" -lt 24000 ] || fail "AGENTS.md stays under the 24000-byte rule limit (rendered headers checked above)"
 [ "$(wc -c <"$TMPROOT/prof-home-tri/.codex/AGENTS.md")" -lt 32768 ] || fail "rendered combined tri instructions stay within the 32768-byte host limit"
 
-if grep -rnE 'opencode-go/|req/5h|#(low|medium|high|xhigh|max)\b|gpt-[0-9]|gemini-[0-9]|claude-(opus|sonnet|haiku|fable)' "$ROOT/AGENTS.md" "$ROOT/skills" "$ROOT/agents" >"$TMPROOT/leak-74.out" 2>&1; then
+if grep -rnE 'opencode-go/|req/5h|#(low|medium|high|xhigh|max)\b|gpt-[0-9]|gemini-[0-9]|gemini-helium|claude-(opus|sonnet|haiku|fa''ble)' "$ROOT/AGENTS.md" "$ROOT/skills" "$ROOT/agents" >"$TMPROOT/leak-74.out" 2>&1; then
   cat "$TMPROOT/leak-74.out" >&2
   fail "AGENTS.md, skills/ and agents/ carry no model ids or host quota strings"
+fi
+if ! python3 - "$ROOT" >"$TMPROOT/retired-74.out" 2>&1 <<'PYRETIRED'
+from pathlib import Path
+import re
+import sys
+
+root = Path(sys.argv[1])
+patterns = [
+    r'\b' + 'fa' + r'ble\b',
+    'claude-' + 'fa' + 'ble',
+    r'\b' + 'hydro' + r'gen\b',
+    'gemini-4-' + 'hydro' + 'gen',
+    'claude-opus-5-' + '5',
+    r'\bopus\s+5' + r'\.5\b',
+    'thinking' + '_level',
+]
+retired = re.compile('|'.join(patterns), re.I)
+paths = {root / 'AGENTS.md', root / 'install.sh'}
+paths.update(root.glob('*.md'))
+for directory in ('providers', 'agents', 'skills', 'docs', 'test'):
+    for path in (root / directory).rglob('*'):
+        if not path.is_file() or path.is_symlink():
+            continue
+        rel = path.relative_to(root)
+        if rel.parts[:2] in {('docs', 'specs'), ('docs', 'plans')}:
+            continue
+        paths.add(path)
+
+failures = []
+for path in sorted(paths):
+    data = path.read_bytes()
+    if b'\0' in data:
+        continue
+    for number, line in enumerate(data.decode('utf-8', errors='replace').splitlines(), 1):
+        if retired.search(line):
+            failures.append(f'{path.relative_to(root)}:{number}: {line}')
+if failures:
+    raise SystemExit('\n'.join(failures))
+print('ok: no retired model names, ids, pools or Gemini option keys in active files')
+PYRETIRED
+then
+  cat "$TMPROOT/retired-74.out" >&2
+  fail "active files carry no retired model names, ids, pools or Gemini option keys"
 fi
 # Draft handoff may name provider transports. The five lifecycle skills may
 # name T3 tools; provider names elsewhere and model IDs remain forbidden.
