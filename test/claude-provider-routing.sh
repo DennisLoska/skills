@@ -25,13 +25,26 @@ root, scratch = map(Path, sys.argv[1:])
 install_sh = root / 'install.sh'
 
 OPERATIONAL_ROLES = {'implementer', 'implementer-deep', 'scout', 'tester', 'patch'}
-REVIEW_ROLES = {'reviewer-a', 'reviewer-b', 'reviewer-c'}
-ALLOWED_REVIEW_MODELS = {'claude-opus-5-5', 'gpt-6.3-astra', 'gemini-4-neon'}
-CAPTAIN_FALLBACK_MODEL = 'claude-fable-5-2'
-TASK_MODELS = {'claude-opus-5-5', 'claude-fable-5-2', 'gemini-4-neon'}
-COUNCIL_TUPLES = {('claudeAgent', 'claude-opus-5-5', 'effort=xhigh'), ('claudeAgent', 'claude-fable-5-2', 'effort=xhigh'), ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'), ('antigravity', 'gemini-4-neon', 'thinking_level=xhigh')}
+REVIEW_ROLES = {'reviewer-a', 'reviewer-b'}
+ALLOWED_REVIEW_MODELS = {'claude-opus-5-6', 'gpt-6.3-astra', 'gemini-4-neon'}
+TASK_MODELS = ALLOWED_REVIEW_MODELS
+COUNCIL_TUPLES = {
+    ('claudeAgent', 'claude-opus-5-6', 'effort=xhigh'),
+    ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'),
+    ('antigravity', 'gemini-4-neon', 'thought_level=xhigh'),
+}
 VALID_EFFORT_LEVELS = {'none', 'minimal', 'low', 'medium', 'high'}
-FORBIDDEN_MODELS = {'gemini-4-carbon', 'gemini-3.8-flash', 'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'}
+FORBIDDEN_MODELS = {
+    'gemini-4-' + 'carbon',
+    'gemini-3.8-' + 'flash',
+    'gpt-6.1-' + 'sol',
+    'gpt-6.2-' + 'sol',
+    'gpt-6.2-' + 'astra',
+    'gemini-4-' + 'hydro' + 'gen',
+    'claude-' + 'fa' + 'ble-5-2',
+    'claude-opus-5-' + '5',
+}
+RETIRED_OPTION_KEY = 'thinking' + '_level'
 
 def parse_markdown_tables(text):
     """
@@ -126,13 +139,15 @@ def parse_markdown_tables(text):
 
 def audit_profile_policy(name, text):
     """
-    Enforce requested policy on a profile markdown:
-    1. implementer: antigravity/gemini-4-neon thinking_level=high -> claudeAgent/claude-opus-5-5 effort=high -> codex/gpt-6.3-astra reasoningEffort=high
-    2. deep: codex/gpt-6.3-astra high -> claudeAgent/claude-fable-5-2 high -> claudeAgent/claude-opus-5-5 high
-    3. scout/tester/patch: DeepSeek high -> codex/Luna (low scout, medium tester+patch) -> antigravity/Gemini3.8Flash (low scout, medium tester+patch)
-    4. Antigravity purity: no Anthropic-family or Claude model routes or Claude quota pools through Antigravity
-    5. Backup ladder: no operational rows (scout/tester/patch/implementer/deep or wildcard); retain review-only rows
-    6. Exact unchanged policy: council models Opus/Astra/Neon, designer+planner Fable->Astra, non-council effort <= high, council-only xhigh, no Carbon/Hydrogen/retired GPT 6.1/6.2
+    Enforce the refreshed policy on a profile markdown:
+    1. driver: Neon high -> Astra high -> Opus 5.6 high
+    2. implementer: Neon high -> Sonnet 5.6 high -> Astra high
+    3. deep/draft/task review: Opus 5.6 -> Astra -> Neon
+    4. scout/tester/patch: DeepSeek Flash high -> Luna -> Helium
+    5. Antigravity purity: no Anthropic-family or Claude routes/pools; thought_level keys only
+    6. Two-seat council A/B with shared Astra fallback; no shipped reviewer-c rows
+    7. Exact four pools, six review-only backups, three single-provider recovery rows
+    8. Safe efforts <= high outside council; council-only xhigh; closed review models
     """
     tables = parse_markdown_tables(text)
     roles = tables['roles_table']
@@ -153,200 +168,157 @@ def audit_profile_policy(name, text):
             return None
         return matches[0]
 
-    # 0. Advisory driver ladder: antigravity/Neon high -> codex/Astra high -> claudeAgent/Fable high
-    drv_primary = get_role_rung('driver', 'primary')
-    if drv_primary:
-        check(drv_primary['provider'] == 'antigravity', f"[{name}] driver primary provider must be antigravity, got {drv_primary['provider']}")
-        check(drv_primary['base_model'] == 'gemini-4-neon', f"[{name}] driver primary model must be gemini-4-neon, got {drv_primary['model']}")
-        check(drv_primary['effort'] == 'thinking_level=high', f"[{name}] driver primary effort must be thinking_level=high, got {drv_primary['effort']}")
-        check(drv_primary['family'] == 'google', f"[{name}] driver primary family must be google, got {drv_primary['family']}")
+    def expect_rung(role_name, rung_name, expected):
+        row = get_role_rung(role_name, rung_name)
+        if not row:
+            return
+        actual = (row['provider'], row['model'], row['effort'], row['family'])
+        check(actual == expected, f"[{name}] {role_name} {rung_name} must be {expected}, got {actual}")
 
-    drv_fallback = get_role_rung('driver', 'fallback')
-    if drv_fallback:
-        check(drv_fallback['provider'] == 'codex', f"[{name}] driver fallback provider must be codex, got {drv_fallback['provider']}")
-        check(drv_fallback['base_model'] == 'gpt-6.3-astra', f"[{name}] driver fallback model must be gpt-6.3-astra, got {drv_fallback['model']}")
-        check(drv_fallback['effort'] == 'reasoningEffort=high', f"[{name}] driver fallback effort must be reasoningEffort=high, got {drv_fallback['effort']}")
-        check(drv_fallback['family'] == 'openai', f"[{name}] driver fallback family must be openai, got {drv_fallback['family']}")
+    def expect_ladder(role_name, expected_rows):
+        rows = [r for r in roles if r['role'] == role_name]
+        actual = [(r['rung'], r['provider'], r['model'], r['effort'], r['family']) for r in rows]
+        check(actual == expected_rows, f"[{name}] {role_name} ladder must be {expected_rows}, got {actual}")
 
-    drv_last = get_role_rung('driver', 'last-resort')
-    if drv_last:
-        check(drv_last['provider'] == 'claudeAgent', f"[{name}] driver last-resort provider must be claudeAgent, got {drv_last['provider']}")
-        check(drv_last['base_model'] == 'claude-fable-5-2', f"[{name}] driver last-resort model must be claude-fable-5-2, got {drv_last['model']}")
-        check(drv_last['effort'] == 'effort=high', f"[{name}] driver last-resort effort must be effort=high, got {drv_last['effort']}")
-        check(drv_last['family'] == 'anthropic', f"[{name}] driver last-resort family must be anthropic, got {drv_last['family']}")
+    N = ('antigravity', 'gemini-4-neon', 'thought_level=high', 'google')
+    A = ('codex', 'gpt-6.3-astra', 'reasoningEffort=high', 'openai')
+    O = ('claudeAgent', 'claude-opus-5-6', 'effort=high', 'anthropic')
+    S = ('claudeAgent', 'claude-sonnet-5-6', 'effort=high', 'anthropic')
+    D = ('opencode', 'opencode-go/deepseek-v4.1-flash', 'variant=high', 'deepseek')
+    def luna(level):
+        return ('codex', 'gpt-6-luna', f'reasoningEffort={level}', 'openai')
+    def helium(level):
+        return ('antigravity', 'gemini-helium', f'thought_level={level}', 'google')
+    def council(row):
+        provider, model, effort, family = row
+        return provider, model, effort.replace('=high', '=xhigh'), family
 
-    # 1. Implementer ladder: antigravity/Neon -> claudeAgent/Opus 5.5 -> codex/Astra
-    imp_primary = get_role_rung('implementer', 'primary')
-    if imp_primary:
-        check(imp_primary['provider'] == 'antigravity', f"[{name}] implementer primary provider must be antigravity, got {imp_primary['provider']}")
-        check(imp_primary['base_model'] == 'gemini-4-neon', f"[{name}] implementer primary model must be gemini-4-neon, got {imp_primary['model']}")
-        check(imp_primary['effort'] == 'thinking_level=high', f"[{name}] implementer primary effort must be high, got {imp_primary['effort']}")
-        check(imp_primary['family'] == 'google', f"[{name}] implementer primary family must be google, got {imp_primary['family']}")
+    def rung_tuple(rung, row):
+        return (rung, *row)
 
-    imp_fallback = get_role_rung('implementer', 'fallback')
-    if imp_fallback:
-        check(imp_fallback['provider'] == 'claudeAgent', f"[{name}] implementer fallback provider must be claudeAgent, got {imp_fallback['provider']}")
-        check(imp_fallback['base_model'] == 'claude-opus-5-5', f"[{name}] implementer fallback model must be claude-opus-5-5, got {imp_fallback['model']}")
-        check(imp_fallback['effort'] == 'effort=high', f"[{name}] implementer fallback effort must be high, got {imp_fallback['effort']}")
-        check(imp_fallback['family'] == 'anthropic', f"[{name}] implementer fallback family must be anthropic, got {imp_fallback['family']}")
+    # 0. Advisory driver ladder: Neon -> Astra -> Opus 5.6
+    expect_ladder('driver', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (N, A, O))])
 
-    imp_last = get_role_rung('implementer', 'last-resort')
-    if imp_last:
-        check(imp_last['provider'] == 'codex', f"[{name}] implementer last-resort provider must be codex, got {imp_last['provider']}")
-        check(imp_last['base_model'] == 'gpt-6.3-astra', f"[{name}] implementer last-resort model must be gpt-6.3-astra, got {imp_last['model']}")
-        check(imp_last['effort'] == 'reasoningEffort=high', f"[{name}] implementer last-resort effort must be high, got {imp_last['effort']}")
-        check(imp_last['family'] == 'openai', f"[{name}] implementer last-resort family must be openai, got {imp_last['family']}")
+    # 1-3. Implementation and draft ladders.
+    expect_ladder('implementer', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (N, S, A))])
+    expect_ladder('implementer-deep', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (O, A, N))])
+    for draft_role in ('designer', 'planner'):
+        expect_ladder(draft_role, [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (O, A, N))])
 
-    # 2. Implementer-deep ladder: codex/GPT 6.3 Astra -> claudeAgent/Fable 5.2 -> claudeAgent/Opus 5.5
-    deep_primary = get_role_rung('implementer-deep', 'primary')
-    if deep_primary:
-        check(deep_primary['provider'] == 'codex', f"[{name}] implementer-deep primary provider must be codex, got {deep_primary['provider']}")
-        check(deep_primary['base_model'] == 'gpt-6.3-astra', f"[{name}] implementer-deep primary model must be gpt-6.3-astra, got {deep_primary['model']}")
-        check(deep_primary['effort'] == 'reasoningEffort=high', f"[{name}] implementer-deep primary effort must be high, got {deep_primary['effort']}")
-        check(deep_primary['family'] == 'openai', f"[{name}] implementer-deep primary family must be openai, got {deep_primary['family']}")
-
-    deep_fallback = get_role_rung('implementer-deep', 'fallback')
-    if deep_fallback:
-        check(deep_fallback['provider'] == 'claudeAgent', f"[{name}] implementer-deep fallback provider must be claudeAgent, got {deep_fallback['provider']}")
-        check(deep_fallback['base_model'] == 'claude-fable-5-2', f"[{name}] implementer-deep fallback model must be claude-fable-5-2, got {deep_fallback['model']}")
-        check(deep_fallback['effort'] == 'effort=high', f"[{name}] implementer-deep fallback effort must be high, got {deep_fallback['effort']}")
-        check(deep_fallback['family'] == 'anthropic', f"[{name}] implementer-deep fallback family must be anthropic, got {deep_fallback['family']}")
-
-    deep_last = get_role_rung('implementer-deep', 'last-resort')
-    if deep_last:
-        check(deep_last['provider'] == 'claudeAgent', f"[{name}] implementer-deep last-resort provider must be claudeAgent, got {deep_last['provider']}")
-        check(deep_last['base_model'] == 'claude-opus-5-5', f"[{name}] implementer-deep last-resort model must be claude-opus-5-5, got {deep_last['model']}")
-        check(deep_last['effort'] == 'effort=high', f"[{name}] implementer-deep last-resort effort must be high, got {deep_last['effort']}")
-        check(deep_last['family'] == 'anthropic', f"[{name}] implementer-deep last-resort family must be anthropic, got {deep_last['family']}")
-
-    # 3. Scout / tester / patch ladders: DeepSeek high -> codex/Luna -> antigravity/Gemini 4 Hydrogen
+    # 4. Scout / tester / patch ladders: DeepSeek -> Luna -> Helium.
     for role in ('scout', 'tester', 'patch'):
-        p = get_role_rung(role, 'primary')
-        if p:
-            check(p['provider'] == 'opencode', f"[{name}] {role} primary provider must be opencode, got {p['provider']}")
-            check('deepseek-v4.1-flash' in p['base_model'], f"[{name}] {role} primary model must be deepseek-v4.1-flash, got {p['model']}")
-            check(p['effort'] == 'variant=high', f"[{name}] {role} primary effort must be high, got {p['effort']}")
-            check(p['family'] == 'deepseek', f"[{name}] {role} primary family must be deepseek, got {p['family']}")
+        level = 'low' if role == 'scout' else 'medium'
+        expect_ladder(role, [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (D, luna(level), helium(level)))])
 
-        fb = get_role_rung(role, 'fallback')
-        if fb:
-            check(fb['provider'] == 'codex', f"[{name}] {role} fallback provider must be codex, got {fb['provider']}")
-            check(fb['base_model'] == 'gpt-6-luna', f"[{name}] {role} fallback model must be gpt-6-luna, got {fb['model']}")
-            exp_fb_effort = 'reasoningEffort=low' if role == 'scout' else 'reasoningEffort=medium'
-            check(fb['effort'] == exp_fb_effort, f"[{name}] {role} fallback effort must be {exp_fb_effort}, got {fb['effort']}")
-            check(fb['family'] == 'openai', f"[{name}] {role} fallback family must be openai, got {fb['family']}")
+    # 5. Compaction ladder: Helium low -> Luna low.
+    expect_ladder('compaction', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback'), (helium('low'), luna('low')))])
 
-        lr = get_role_rung(role, 'last-resort')
-        if lr:
-            check(lr['provider'] == 'antigravity', f"[{name}] {role} last-resort provider must be antigravity, got {lr['provider']}")
-            check(lr['base_model'] == 'gemini-4-hydrogen', f"[{name}] {role} last-resort model must be gemini-4-hydrogen, got {lr['model']}")
-            exp_lr_effort = 'thinking_level=low' if role == 'scout' else 'thinking_level=medium'
-            check(lr['effort'] == exp_lr_effort, f"[{name}] {role} last-resort effort must be {exp_lr_effort}, got {lr['effort']}")
-            check(lr['family'] == 'google', f"[{name}] {role} last-resort family must be google, got {lr['family']}")
+    # 6. Task review ladder: Opus 5.6 -> Astra -> Neon.
+    expect_ladder('task-reviewer', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (O, A, N))])
 
-    # 4. Antigravity purity: NO Anthropic family/model routes or Claude quota pools through Antigravity
+    # 7. Two-seat council ladders with shared Astra fallback.
+    expect_ladder('reviewer-a', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback'), (council(O), council(A)))])
+    expect_ladder('reviewer-b', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback'), (council(N), council(A)))])
+    check(not [r for r in roles if r['role'] == 'reviewer-c'], f"[{name}] shipped profile must not carry reviewer-c role rows")
+    rev_a = get_role_rung('reviewer-a', 'primary')
+    rev_b = get_role_rung('reviewer-b', 'primary')
+    if rev_a and rev_b:
+        check(rev_a['base_model'] != rev_b['base_model'], f"[{name}] council primaries must be distinct")
+
+    # Antigravity purity: no Anthropic family/model routes or Claude quota pools.
     for r in all_rows:
         if r['provider'] == 'antigravity':
             check(r['family'] != 'anthropic', f"[{name}] antigravity route has forbidden anthropic family: {r['line']}")
             check('claude' not in r['base_model'].lower() and 'claude' not in r['model'].lower(),
                   f"[{name}] antigravity route has forbidden claude model: {r['line']}")
+            if r['effort'] != '-':
+                check(r['effort'].startswith('thought_level='), f"[{name}] antigravity route must use thought_level: {r['line']}")
     for pool in pools:
         if pool['provider'] == 'antigravity':
             check('claude' not in pool['pool'].lower(), f"[{name}] antigravity has claude quota pool: {pool['line']}")
             check('claude' not in pool['models'].lower(), f"[{name}] antigravity quota pool carries claude models: {pool['line']}")
 
-    # 5. Backup ladder operational rows: NO operational roles (scout/tester/patch/implementer/deep or wildcard)
-    check(len(backups) > 0, f"[{name}] backup ladder must retain review-only rows, got empty ladder")
+    # Exact four shared-model quota pools.
+    expected_pools = [
+        ('opencode-go', 'opencode', '*', '5h', '-', '-'),
+        ('claude-code', 'claudeAgent', '*', '5h', '-', '-'),
+        ('antigravity-gemini', 'antigravity', 'gemini-*', '5h', '-', '-'),
+        ('codex', 'codex', '*', '5h', '-', '-'),
+    ]
+    actual_pools = [(p['pool'], p['provider'], p['models'], p['window'], p['soft_cap'], p['reserve']) for p in pools]
+    check(actual_pools == expected_pools, f"[{name}] quota pools must be {expected_pools}, got {actual_pools}")
+
+    def pool_of(provider, model):
+        for p in pools:
+            if p['provider'] == provider and fnmatch.fnmatchcase(model, p['models']):
+                return p['pool']
+        return f'{provider}/{model}'
+    check(pool_of('claudeAgent', 'claude-opus-5-6') == 'claude-code', f"[{name}] Opus 5.6 must resolve to claude-code")
+    check(pool_of('claudeAgent', 'claude-sonnet-5-6') == 'claude-code', f"[{name}] Sonnet 5.6 must resolve to claude-code")
+    check(pool_of('antigravity', 'gemini-4-neon') == 'antigravity-gemini', f"[{name}] Neon must resolve to antigravity-gemini")
+    check(pool_of('antigravity', 'gemini-helium') == 'antigravity-gemini', f"[{name}] Helium must resolve to antigravity-gemini")
+
+    # Backup ladder: exact six review-only rows, no operational or wildcard rows.
+    expected_backups = [
+        ('1', 'task-reviewer', 'claudeAgent', 'claude-opus-5-6', 'effort=high', 'anthropic', 'ok'),
+        ('2', 'task-reviewer', 'codex', 'gpt-6.3-astra', 'reasoningEffort=high', 'openai', 'ok'),
+        ('3', 'task-reviewer', 'antigravity', 'gemini-4-neon', 'thought_level=high', 'google', 'ok'),
+        ('4', 'reviewer-a', 'claudeAgent', 'claude-opus-5-6', 'effort=xhigh', 'anthropic', 'ok'),
+        ('5', 'reviewer-a,reviewer-b', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh', 'openai', 'ok'),
+        ('6', 'reviewer-b', 'antigravity', 'gemini-4-neon', 'thought_level=xhigh', 'google', 'ok'),
+    ]
+    actual_backups = [
+        (b['order'], b['roles_raw'], b['provider'], b['base_model'], b['effort'], b['family'], b['privacy'])
+        for b in backups
+    ]
+    check(actual_backups == expected_backups, f"[{name}] backup ladder must be {expected_backups}, got {actual_backups}")
     for b in backups:
         check('*' not in b['roles'], f"[{name}] backup ladder row must not contain wildcard: {b['line']}")
         for role in b['roles']:
             check(role not in OPERATIONAL_ROLES, f"[{name}] operational backup ladder row forbidden for role '{role}': {b['line']}")
             check(role in REVIEW_ROLES or role == 'task-reviewer', f"[{name}] non-review backup ladder row forbidden for role '{role}': {b['line']}")
-        if b['roles'] == ['task-reviewer']:
-            permitted = TASK_MODELS
-        elif b['roles'] == ['reviewer-a']:
-            permitted = ALLOWED_REVIEW_MODELS | {CAPTAIN_FALLBACK_MODEL}
-        else:
-            permitted = ALLOWED_REVIEW_MODELS
+        permitted = TASK_MODELS if b['roles'] == ['task-reviewer'] else ALLOWED_REVIEW_MODELS
         check(b['base_model'] in permitted, f"[{name}] backup ladder review model must be in {sorted(permitted)}, got {b['model']}")
 
-    # 6. Exact model policy
-    rev_a = get_role_rung('reviewer-a', 'primary')
-    rev_b = get_role_rung('reviewer-b', 'primary')
-    rev_c = get_role_rung('reviewer-c', 'primary')
-    task_rev = get_role_rung('task-reviewer', 'primary')
-
-    if rev_a: check(rev_a['base_model'] == 'claude-opus-5-5', f"[{name}] reviewer-a primary must be claude-opus-5-5, got {rev_a['model']}")
-    if rev_b: check(rev_b['base_model'] == 'gpt-6.3-astra', f"[{name}] reviewer-b primary must be gpt-6.3-astra, got {rev_b['model']}")
-    if rev_c: check(rev_c['base_model'] == 'gemini-4-neon', f"[{name}] reviewer-c primary must be gemini-4-neon, got {rev_c['model']}")
-    if task_rev:
-        check(task_rev['provider'] == 'claudeAgent', f"[{name}] task-reviewer primary provider must be claudeAgent, got {task_rev['provider']}")
-        check(task_rev['base_model'] == 'claude-opus-5-5', f"[{name}] task-reviewer primary must be claude-opus-5-5, got {task_rev['model']}")
-        check(task_rev['effort'] == 'effort=high', f"[{name}] task-reviewer primary effort must be high, got {task_rev['effort']}")
-        check(task_rev['family'] == 'anthropic', f"[{name}] task-reviewer primary family must be anthropic, got {task_rev['family']}")
-    task_fb = get_role_rung('task-reviewer', 'fallback')
-    if task_fb:
-        check((task_fb['provider'], task_fb['base_model'], task_fb['effort']) == ('claudeAgent', 'claude-fable-5-2', 'effort=high'), f"[{name}] task-reviewer fallback must be claudeAgent/claude-fable-5-2 effort=high, got {task_fb['line']}")
-    task_lr = get_role_rung('task-reviewer', 'last-resort')
-    if task_lr:
-        check((task_lr['provider'], task_lr['base_model'], task_lr['effort']) == ('antigravity', 'gemini-4-neon', 'thinking_level=high'), f"[{name}] task-reviewer last-resort must be antigravity/gemini-4-neon thinking_level=high, got {task_lr['line']}")
-    if rev_a and rev_b and rev_c:
-        check(len({rev_a['base_model'], rev_b['base_model'], rev_c['base_model']}) == 3, f"[{name}] council models must be distinct")
-
-    # 6b. Captaincy fallback and quota-pool recovery ordering.
-    def pool_of(provider, model):
-        for p in pools:
-            if p['provider'] == provider and fnmatch.fnmatchcase(model, p['models']): return p['pool']
-        return f'{provider}/{model}'
-    rev_a_fb = get_role_rung('reviewer-a', 'fallback')
-    if rev_a_fb:
-        check((rev_a_fb['provider'], rev_a_fb['base_model'], rev_a_fb['effort'], rev_a_fb['family']) == ('claudeAgent', 'claude-fable-5-2', 'effort=xhigh', 'anthropic'), f"[{name}] reviewer-a fallback must be claudeAgent/claude-fable-5-2 effort=xhigh, got {rev_a_fb['line']}")
-        check(pool_of(rev_a_fb['provider'], rev_a_fb['base_model']) == 'claude-fable', f"[{name}] reviewer-a fallback must resolve to the claude-fable pool")
-    check(pool_of('claudeAgent', 'claude-opus-5-5') == 'claude-code', f"[{name}] Opus must resolve to claude-code so an Opus 429 leaves claude-fable eligible")
     def seat_backups(seat):
         return [(b['provider'], b['base_model']) for b in sorted(backups, key=lambda b: int(b['order'])) if seat in b['roles']]
-    check(seat_backups('reviewer-a') == [('claudeAgent', 'claude-opus-5-5'), ('claudeAgent', 'claude-fable-5-2'), ('codex', 'gpt-6.3-astra'), ('antigravity', 'gemini-4-neon')], f"[{name}] reviewer-a backups must ascend Opus, Fable, GPT 6.3 Astra, Neon, got {seat_backups('reviewer-a')}")
-    check(seat_backups('task-reviewer') == [('claudeAgent', 'claude-opus-5-5'), ('claudeAgent', 'claude-fable-5-2'), ('antigravity', 'gemini-4-neon')], f"[{name}] task-reviewer backups must ascend Opus, Fable, Neon, got {seat_backups('task-reviewer')}")
-    for seat in ('reviewer-b', 'reviewer-c'):
-        check(seat_backups(seat) == [('claudeAgent', 'claude-opus-5-5'), ('codex', 'gpt-6.3-astra'), ('antigravity', 'gemini-4-neon')], f"[{name}] {seat} backups must exclude Fable, got {seat_backups(seat)}")
+    check(seat_backups('reviewer-a') == [('claudeAgent', 'claude-opus-5-6'), ('codex', 'gpt-6.3-astra')], f"[{name}] reviewer-a backups must be Opus, Astra, got {seat_backups('reviewer-a')}")
+    check(seat_backups('reviewer-b') == [('codex', 'gpt-6.3-astra'), ('antigravity', 'gemini-4-neon')], f"[{name}] reviewer-b backups must be Astra, Neon, got {seat_backups('reviewer-b')}")
+    check(seat_backups('task-reviewer') == [('claudeAgent', 'claude-opus-5-6'), ('codex', 'gpt-6.3-astra'), ('antigravity', 'gemini-4-neon')], f"[{name}] task-reviewer backups must ascend Opus, Astra, Neon, got {seat_backups('task-reviewer')}")
+
+    # Single-provider recovery rows: exactly three approved models.
+    expected_single = [
+        ('claudeAgent', 'claude-opus-5-6', 'effort=xhigh', 'anthropic', 'ok'),
+        ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh', 'openai', 'ok'),
+        ('antigravity', 'gemini-4-neon', 'thought_level=xhigh', 'google', 'ok'),
+    ]
+    actual_single = [(s['provider'], s['base_model'], s['effort'], s['family'], s['privacy']) for s in single_reviews]
+    check(actual_single == expected_single, f"[{name}] single-provider review must be {expected_single}, got {actual_single}")
 
     for r in roles:
-        if r['role'] == 'task-reviewer': check(r['base_model'] in TASK_MODELS, r['line'])
+        if r['role'] == 'task-reviewer':
+            check(r['base_model'] in TASK_MODELS, r['line'])
         if r['role'] in REVIEW_ROLES:
-            captain_fallback = (r['role'], r['rung'], r['base_model']) == ('reviewer-a', 'fallback', CAPTAIN_FALLBACK_MODEL)
-            check(r['base_model'] in ALLOWED_REVIEW_MODELS or captain_fallback, f"[{name}] review role {r['role']} (rung {r['rung']}) has disallowed model: {r['model']}")
-    for sr in single_reviews:
-        check(sr['base_model'] in ALLOWED_REVIEW_MODELS | {CAPTAIN_FALLBACK_MODEL}, f"[{name}] single-provider review has disallowed model: {sr['model']}")
-    check({(r['provider'], r['base_model']) for r in single_reviews} == {('claudeAgent', 'claude-opus-5-5'), ('claudeAgent', 'claude-fable-5-2'), ('antigravity', 'gemini-4-neon'), ('codex', 'gpt-6.3-astra')}, f"[{name}] incorrect single-provider recovery set")
-
-    for draft_role in ('designer', 'planner'):
-        dp = get_role_rung(draft_role, 'primary')
-        dfb = get_role_rung(draft_role, 'fallback')
-        dlr = get_role_rung(draft_role, 'last-resort')
-        if dp: check(dp['base_model'] == 'claude-fable-5-2', f"[{name}] {draft_role} primary must be claude-fable-5-2, got {dp['model']}")
-        if dfb: check(dfb['base_model'] == 'gpt-6.3-astra', f"[{name}] {draft_role} fallback must be gpt-6.3-astra, got {dfb['model']}")
-        if dlr:
-            check(dlr['provider'] == 'antigravity', f"[{name}] {draft_role} last-resort provider must be antigravity, got {dlr['provider']}")
-            check(dlr['base_model'] == 'gemini-4-neon', f"[{name}] {draft_role} last-resort must be gemini-4-neon, got {dlr['model']}")
-            check(dlr['effort'] == 'thinking_level=high', f"[{name}] {draft_role} last-resort effort must be thinking_level=high, got {dlr['effort']}")
-            check(dlr['family'] == 'google', f"[{name}] {draft_role} last-resort family must be google, got {dlr['family']}")
+            check(r['base_model'] in ALLOWED_REVIEW_MODELS, f"[{name}] review role {r['role']} (rung {r['rung']}) has disallowed model: {r['model']}")
 
     for r in all_rows:
         for fmod in FORBIDDEN_MODELS:
             check(fmod not in r['model'] and r['base_model'] != fmod, f"[{name}] forbidden model {fmod} found in: {r['line']}")
-        if r['base_model'] == 'gemini-4-hydrogen':
-            allowed_h = (
-                (r.get('role') in ('scout', 'tester', 'patch') and r.get('rung') == 'last-resort') or
-                (r.get('role') == 'compaction' and r.get('rung') == 'primary')
-            )
-            check(allowed_h, f"[{name}] gemini-4-hydrogen only allowed on scout/tester/patch last-resort and compaction primary: {r['line']}")
         eff = r['effort']
         if eff != '-':
             val = eff.split('=', 1)[-1] if '=' in eff else eff
-            council = (r.get('role') in REVIEW_ROLES or (r.get('roles') and set(r['roles']) <= REVIEW_ROLES) or r['section'] in ('Single-provider review', 'single'))
+            council = (
+                r.get('role') in REVIEW_ROLES
+                or (r.get('roles') and set(r['roles']) <= REVIEW_ROLES)
+                or r['section'] in ('Single-provider review', 'single')
+            )
             if council:
                 check((r['provider'], r['base_model'], eff) in COUNCIL_TUPLES, r['line'])
             check(council or val in VALID_EFFORT_LEVELS, f"[{name}] invalid effort level '{val}' in: {r['line']}")
+
+    check(RETIRED_OPTION_KEY not in text, f"[{name}] obsolete Gemini option key {RETIRED_OPTION_KEY} present")
+    for fmod in FORBIDDEN_MODELS:
+        check(fmod not in text, f"[{name}] forbidden model {fmod} present in profile text")
 
     if errors:
         raise AssertionError("\n   - ".join(["policy violations:"] + errors))

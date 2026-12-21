@@ -481,6 +481,13 @@ require(
     "captain ladder precedence must come before balanced seat fallback",
 )
 
+verdict = section(council, "## Verdict phase")
+contains(verdict, (
+    "2/2 PASS with 2 configured",
+    ">= 2/3 PASS with 3 configured",
+    "2/2 PASS after losing one of three configured seats",
+), "council configured-seat verdict modes")
+
 merge = section(council, "## Merge phase")
 contains(merge, (
     "T1/T2",
@@ -753,54 +760,87 @@ contains(routing_risk, (
     "unless a previously accepted unresolved finding is re-raised",
     "accepts only blocking in-scope defects",
 ), "routing doc ruling trigger")
-contains(section(routing, "## Roles in every shipped policy"), (
-    "GPT 6.3 Astra (`gpt-6.3-astra`), Codex",
-    "captain ladder precedence",
-), "routing doc review roles")
-contains(section(routing, "## Closed review set and availability"), (
-    "only Opus 5.5, GPT 6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon",
-    "Fable 5.2 (`claude-fable-5-2`) on Seat A only",
-    "never a second concurrent Fable seat",
-    "Task-reviewer retains **Opus 5.5, Fable and Gemini 4 Neon at high**",
-), "routing doc closed review set")
-rule_doc = section(routing, "## Roles in every shipped policy")
-deep_doc = next((line for line in rule_doc.splitlines() if line.startswith("| `implementer-deep`")), "")
-require(deep_doc, "routing doc is missing the implementer-deep role row")
-contains(deep_doc, (
-    "GPT 6.3 Astra (`gpt-6.3-astra`), Codex",
-    "Fable 5.2",
-    "Opus 5.5",
-), "routing doc implementer-deep row")
-require(
-    deep_doc.index("GPT 6.3 Astra") < deep_doc.index("Fable 5.2") < deep_doc.index("Opus 5.5"),
-    "routing doc implementer-deep must read GPT 6.3 Astra -> Fable 5.2 -> Opus 5.5",
-)
-require("Gemini 4 Neon" not in deep_doc,
-        "routing doc implementer-deep retains the retired Neon last-resort")
-task_doc = next((line for line in rule_doc.splitlines() if line.startswith("| `task-reviewer`")), "")
-require(task_doc, "routing doc is missing the task-reviewer role row")
-contains(task_doc, (
-    "Opus 5.5 (`claude-opus-5-5`), Claude Code",
-    "Fable 5.2",
+roles_doc = section(routing, "## Roles in every shipped policy")
+skills_doc = section(routing, "## All 12 skills")
+
+def table_row(table, name):
+    matches = [
+        line for line in table.splitlines()
+        if line.startswith(f"| `{name}`")
+    ]
+    require(len(matches) == 1, f"expected one row for {name}")
+    return matches[0]
+
+def ordered(row, names):
+    cursor = 0
+    for name in names:
+        position = row.find(name, cursor)
+        require(position >= 0, f"missing or out-of-order {name}: {row}")
+        cursor = position + len(name)
+
+for role in ('designer', 'planner', 'implementer-deep', 'task-reviewer'):
+    ordered(table_row(roles_doc, role),
+            ('Opus 5.6', 'GPT 6.3 Astra', 'Gemini 4 Neon'))
+
+ordered(table_row(roles_doc, 'driver'),
+        ('Gemini 4 Neon', 'GPT 6.3 Astra', 'Opus 5.6'))
+ordered(table_row(roles_doc, 'implementer'),
+        ('Gemini 4 Neon', 'Sonnet 5.6', 'GPT 6.3 Astra'))
+
+for role in ('scout', 'tester', 'patch'):
+    ordered(table_row(roles_doc, role),
+            ('Deepseek', 'Luna', 'Gemini Helium'))
+
+ordered(table_row(roles_doc, 'reviewer-a'), ('Opus 5.6', 'GPT 6.3 Astra'))
+ordered(table_row(roles_doc, 'reviewer-b'), ('Gemini 4 Neon', 'GPT 6.3 Astra'))
+ordered(table_row(roles_doc, 'compaction'), ('Gemini Helium', 'Luna'))
+require('| `reviewer-c`' not in roles_doc, 'shipped role table configures C')
+
+skill_terms = {
+    'codebase-design': ('designer', 'Opus 5.6', 'GPT 6.3 Astra', 'Neon'),
+    'council': ('Opus 5.6', 'Gemini 4 Neon', 'GPT 6.3 Astra', 'xhigh'),
+    'debug': ('Deepseek', 'Neon', 'Opus 5.6'),
+    'dispatch': ('Deepseek', 'Neon', 'deep → Opus 5.6',
+                 '`task-reviewer` → Opus 5.6', 'GPT 6.3 Astra'),
+    'domain-modeling': ('designer', 'Opus 5.6', 'GPT 6.3 Astra', 'Neon'),
+    'land': ('tester', 'Deepseek'),
+    'make-ci-green': ('tester', 'Neon', 'Opus 5.6'),
+    'oneshot': ('driver', 'owning skills'),
+    'plan': ('planner', 'Opus 5.6', 'GPT 6.3 Astra', 'Neon'),
+    'shape': ('designer', 'Opus 5.6', 'GPT 6.3 Astra', 'Neon'),
+    'tdd': ('tester', 'Neon', 'deep → Opus 5.6'),
+    'verify': ('tester', 'Deepseek', 'debug'),
+}
+for skill, terms in skill_terms.items():
+    contains(table_row(skills_doc, skill), terms, f'{skill} routing')
+require(sum(line.startswith('| `') for line in skills_doc.splitlines()) == 12,
+        'expected exactly twelve skill rows')
+
+closed_review = section(routing, "## Closed review set and availability")
+contains(closed_review, (
+    "Opus 5.6",
+    "GPT 6.3 Astra",
     "Gemini 4 Neon",
-), "routing doc task-reviewer row")
-require(
-    task_doc.index("Opus 5.5") < task_doc.index("Fable 5.2") < task_doc.index("Gemini 4 Neon"),
-    "routing doc task-reviewer must read Opus 5.5 -> Fable 5.2 -> Gemini 4 Neon",
-)
-require("GPT 6.3 Astra" not in task_doc,
-        "routing doc task-reviewer retains the retired GPT 6.3 Astra primary")
-skill_doc = section(routing, "## All 12 skills")
-dispatch_doc = next((line for line in skill_doc.splitlines() if line.startswith("| `dispatch`")), "")
-require(dispatch_doc, "routing doc is missing the dispatch skill row")
-contains(dispatch_doc, (
-    "`task-reviewer` → Opus 5.5",
-    "deep → GPT 6.3 Astra",
-), "routing doc dispatch row")
-require("deep → Fable" not in routing,
-        "routing doc retains the retired deep -> Fable assignment")
-require("only Opus 5.5, Sol, and Gemini 4 Neon" not in routing,
-        "routing doc retains the retired three-model review set wording")
+    "mode=single",
+    "two configured",
+    "three configured",
+), "routing doc closed review set")
+require("distinct" in closed_review.lower(),
+        "routing doc closed review set must state the distinct active-model rule")
+
+portability = section(routing, "## Provider selection and portability")
+contains(portability, (
+    "`claude-code`",
+    "`antigravity-gemini`",
+), "routing doc shared quota pools")
+portability_lines = portability.splitlines()
+require(any("Standalone Antigravity" in line and "`implementer-deep`" in line
+            for line in portability_lines),
+        "routing doc missing standalone Antigravity implementer-deep route")
+require(any("Standalone Codex" in line and "`task-reviewer`" in line
+            for line in portability_lines),
+        "routing doc missing standalone Codex task-reviewer route")
+
 for retired_model in ("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"):
     require(retired_model not in routing,
             f"routing doc retains retired model {retired_model}")

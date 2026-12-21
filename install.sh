@@ -1501,7 +1501,7 @@ verify_agy_rule() {
   ' "$rule_file"
 }
 
-REQUIRED_ROLES='scout implementer implementer-deep patch tester reviewer-a reviewer-b reviewer-c task-reviewer'
+REQUIRED_ROLES='scout implementer implementer-deep patch tester reviewer-a reviewer-b task-reviewer'
 
 validate_profile() {
   PROFILE_NAME="$2" REQUIRED_ROLES="$REQUIRED_ROLES" awk -F '|' '
@@ -1512,8 +1512,8 @@ validate_profile() {
         known[ordered[i]] = 1
         dispatched[ordered[i]] = 1
       }
-      known["designer"] = known["planner"] = 1
-      dispatched["designer"] = dispatched["planner"] = 1
+      known["designer"] = known["planner"] = known["reviewer-c"] = 1
+      dispatched["designer"] = dispatched["planner"] = dispatched["reviewer-c"] = 1
       known["driver"] = known["compaction"] = 1
       section = "roles"
     }
@@ -1576,6 +1576,7 @@ validate_profile() {
           for (j = 1; j <= m; j++) {
             if (rlist[j] == "reviewer-esc") { esc_ignored = 1; continue }
             if (rlist[j] == "" || !(rlist[j] in known)) invalid_pool("invalid reserve")
+            if (rlist[j] == "reviewer-c") mentioned["reviewer-c"] = 1
           }
         }
         next
@@ -1594,6 +1595,7 @@ validate_profile() {
           for (j = 1; j <= m; j++) {
             if (blist[j] == "reviewer-esc") { esc_ignored = 1; continue }
             if (blist[j] == "" || !(blist[j] in dispatched)) invalid_backup("invalid roles")
+            if (blist[j] == "reviewer-c") mentioned["reviewer-c"] = 1
           }
         }
         if ($4 !~ /^[A-Za-z0-9][A-Za-z0-9-]*$/) invalid_backup("invalid provider")
@@ -1655,7 +1657,7 @@ validate_profile() {
         }
       }
       for (role in mentioned) {
-        if ((role == "designer" || role == "planner") && !(role in primary)) {
+        if ((role == "designer" || role == "planner" || role == "reviewer-c") && !(role in primary)) {
           printf "install.sh: profile %s incomplete: %s\n", profile, role > "/dev/stderr"
           exit 1
         }
@@ -1663,7 +1665,9 @@ validate_profile() {
       # Primary council seats use distinct models; authorship is audit-only.
       split("reviewer-a reviewer-b reviewer-c", seats, " ")
       for (i = 1; i <= 3; i++) {
+        if (primary_model[seats[i]] == "") continue
         for (j = i + 1; j <= 3; j++) {
+          if (primary_model[seats[j]] == "") continue
           if (primary_model[seats[i]] == primary_model[seats[j]]) {
             printf "install.sh: profile %s invariant violated: %s and %s share primary model %s\n", profile, seats[i], seats[j], primary_model[seats[i]] > "/dev/stderr"
             exit 1

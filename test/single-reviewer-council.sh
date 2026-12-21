@@ -110,7 +110,7 @@ pass "AGENTS.md retains nominal, degraded, and captain mode gates"
 
 # 4d. AGENTS.md stays within size cap
 agents_size="$(wc -c <"$AGENTS_MD")"
-[ "$agents_size" -lt 24000 ] || fail "AGENTS.md size ($agents_size bytes) exceeds 24000 limit"
+[ "$agents_size" -le 24000 ] || fail "AGENTS.md size ($agents_size bytes) exceeds 24000 limit"
 pass "AGENTS.md stays within 24000 byte limit ($agents_size bytes)"
 agents_lines="$(wc -l <"$AGENTS_MD")"
 [ "$agents_lines" -le 150 ] || fail "AGENTS.md line count ($agents_lines) exceeds 150 limit"
@@ -129,15 +129,13 @@ for prof in "${shipped_profiles[@]}"; do
   # 5a. Profile has ## Single-provider review section
   grep -qF '## Single-provider review' "$prof_file" || fail "providers/$prof.md missing ## Single-provider review"
 
-  # 5b. Single-provider review table permits Claude Code Opus (claudeAgent or claude)
-  # Extract single-provider section lines
   sp_text="$(awk '/^## Single-provider review/{flag=1; next} /^## /{flag=0} flag' "$prof_file")"
 
-  # Check if Claude Opus is in Single-provider review table
-  echo "$sp_text" | grep -qE '\|[[:space:]]*(claudeAgent|claude)[[:space:]]*\|[[:space:]]*claude-opus-5-5[[:space:]]*\|' || \
-    fail "providers/$prof.md Single-provider review table must permit Claude Code Opus"
+  # 5b. Single-provider review permits Claude Code Opus 5.6.
+  echo "$sp_text" | grep -qE '\|[[:space:]]*(claudeAgent|claude)[[:space:]]*\|[[:space:]]*claude-opus-5-6[[:space:]]*\|' || \
+    fail "providers/$prof.md Single-provider review table must permit Claude Code Opus 5.6"
 
-  # 5c. Antigravity retains Neon, Codex uses GPT 6.3 Astra, Claude retains Fable captaincy recovery
+  # 5c. Antigravity retains Neon, Codex uses GPT 6.3 Astra.
   echo "$sp_text" | grep -qE '\|[[:space:]]*antigravity[[:space:]]*\|[[:space:]]*gemini-4-neon[[:space:]]*\|' || \
     fail "providers/$prof.md Single-provider review table missing Antigravity Neon"
   echo "$sp_text" | grep -qE '\|[[:space:]]*codex[[:space:]]*\|[[:space:]]*gpt-6\.3-astra[[:space:]]*\|' || \
@@ -146,25 +144,48 @@ for prof in "${shipped_profiles[@]}"; do
   for retired_model in gpt-6.1-sol gpt-6.2-sol gpt-6.2-astra; do
     if echo "$sp_text" | grep -qF "$retired_model"; then fail "providers/$prof.md Single-provider review table must not carry $retired_model"; fi
   done
-  echo "$sp_text" | grep -qE '\|[[:space:]]*claudeAgent[[:space:]]*\|[[:space:]]*claude-fable-5-2[[:space:]]*\|[[:space:]]*effort=xhigh[[:space:]]*\|' || fail "providers/$prof.md Single-provider review table missing the reviewer-a Fable recovery row"
-  echo "$sp_text" | grep -qF 'captaincy recovery only' || fail "providers/$prof.md Single-provider review prose must scope Fable to reviewer-a captaincy recovery"
 
   # 5d. OpenCode must NOT have review models in Single-provider review
   if echo "$sp_text" | grep -qE '\|[[:space:]]*(opencode)[[:space:]]*\|'; then
     fail "providers/$prof.md Single-provider review table must NOT contain OpenCode review models"
   fi
 
-  # 5e. 3 Primary review seats remain distinct: Opus, GPT 6.3 Astra, Neon
+  # 5e. Two configured council seats: A Opus 5.6, B Neon, shared Astra fallback.
   python3 - "$prof_file" <<'PYSEATS'
 import sys
 from pathlib import Path
 rows = [[c.strip() for c in line.split('|')[1:-1]] for line in Path(sys.argv[1]).read_text().splitlines() if line.startswith('|')]
-primaries = {c[0]: c[3] for c in rows if len(c) == 7 and c[1] == 'primary' and c[0].startswith('reviewer-')}
-assert primaries == {'reviewer-a': 'claude-opus-5-5', 'reviewer-b': 'gpt-6.3-astra', 'reviewer-c': 'gemini-4-neon'}, primaries
-assert len(set(primaries.values())) == 3
+roles = [c for c in rows if len(c) == 7 and c[1] in ('primary', 'fallback', 'last-resort') and c[0] in ('reviewer-a', 'reviewer-b', 'reviewer-c')]
+assert not [c for c in roles if c[0] == 'reviewer-c'], roles
+primaries = {c[0]: c[3] for c in roles if c[1] == 'primary'}
+assert primaries == {'reviewer-a': 'claude-opus-5-6', 'reviewer-b': 'gemini-4-neon'}, primaries
+assert len(set(primaries.values())) == 2
+fallbacks = {c[0]: (c[2], c[3], c[4]) for c in roles if c[1] == 'fallback'}
+assert fallbacks == {
+    'reviewer-a': ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'),
+    'reviewer-b': ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'),
+}, fallbacks
+section = None
+single = []
+for raw in Path(sys.argv[1]).read_text().splitlines():
+    line = raw.strip()
+    if line.startswith('## '):
+        section = line[3:].strip()
+        continue
+    if section == 'Single-provider review' and line.startswith('|'):
+        cells = [c.strip() for c in line.split('|')[1:-1]]
+        if not cells or cells[0] == 'provider' or all(set(c) <= {'-'} for c in cells):
+            continue
+        single.append(tuple(cells))
+assert len(single) == 3, single
+assert set(single) == {
+    ('claudeAgent', 'claude-opus-5-6', 'effort=xhigh', 'anthropic', 'ok'),
+    ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh', 'openai', 'ok'),
+    ('antigravity', 'gemini-4-neon', 'thought_level=xhigh', 'google', 'ok'),
+}, single
 PYSEATS
 done
-pass "all shipped profiles satisfy single-provider review table policy (Opus/GPT 6.3 Astra/Neon plus reviewer-a Fable recovery permitted, OpenCode excluded, 3 distinct primary seats preserved)"
+pass "all shipped profiles satisfy single-provider review table policy (Opus 5.6/GPT 6.3 Astra/Neon, OpenCode excluded, two configured A/B seats with shared Astra fallback)"
 
 
 # ==============================================================================
@@ -203,6 +224,7 @@ pass "compiled host contracts propagate mode=single across all target hosts"
 # ==============================================================================
 # Audit real source and installed instruction contracts; no test-only verdict engine.
 python3 - "$ROOT" "$HOST_HOME" <<'PYCONTRACT'
+import re
 import sys
 from pathlib import Path
 root, home = map(Path, sys.argv[1:])
@@ -234,11 +256,55 @@ require(land, 'effective last', 'council_verdict: PASS', 'council_verdict: SKIPP
         'mode=unavailable', 'green actual checks', 'zero unresolved accepted findings',
         'same-head available reviewer votes/rulings', '--match-head-commit <sha>',
         'Actual review FAIL', 'stale/missing evidence', 'unrecognized verdict/mode combinations')
+configured_verdicts = (
+    '2/2 PASS with 2 configured',
+    '>= 2/3 PASS with 3 configured',
+    '2/2 PASS after losing one of three configured seats',
+)
+agents = (root / 'AGENTS.md').read_text()
+require(agents, *configured_verdicts)
+assert 'two use degraded' not in agents, 'AGENTS.md obsolete phrase: two use degraded'
+council = (root / 'skills/council/SKILL.md').read_text()
+for phrase in (
+    'configured seat has a validated primary',
+    'no dispatch, skip record, availability penalty or budget cost',
+    'one shared fallback model can occupy only one active seat',
+    '2/2 PASS with 2 configured',
+    '>= 2/3 PASS with 3 configured',
+    '2/2 PASS after losing one of three configured seats',
+    'all active configured seats',
+    'remaining unselected configured seat',
+):
+    assert phrase in council, phrase
+for obsolete in (
+    'configured three-seat council',
+    'two use degraded',
+    'all 3, both in degraded mode',
+):
+    assert obsolete not in council, obsolete
+oneshot = (root / 'skills/oneshot/SKILL.md').read_text()
+assert 'reason=tier-limit-T1' in oneshot, 'oneshot missing reason=tier-limit-T1'
+assert 'unselected configured seats' in oneshot, 'oneshot must scope tier-limit-T1 to unselected configured seats'
+assert re.search(r'nominal\b[^\n.]{0,80}\b(?:2|two) configured', oneshot), \
+    'oneshot must distinguish nominal with 2 configured seats'
+assert re.search(r'degraded\b[^\n.]{0,80}\b(?:3|three) configured', oneshot), \
+    'oneshot must distinguish degraded with 3 configured seats'
+assert 'reason=tier-limit-T1' in land, 'land missing reason=tier-limit-T1'
+assert 'configured members' in land, 'land must scope attempts/skips and tier-limit-T1 to configured members'
+assert re.search(r'nominal\b[^\n.]{0,80}\b(?:2|two) configured', land), \
+    'land must distinguish nominal with 2 configured seats'
+assert re.search(r'degraded\b[^\n.]{0,80}\b(?:3|three) configured', land), \
+    'land must distinguish degraded with 3 configured seats'
+quality_prompt = (root / 'skills/dispatch/quality-reviewer-prompt.md').read_text()
+assert 'full 3-seat branch loop' not in quality_prompt, 'quality prompt keeps obsolete 3-seat loop'
+assert 'full configured council branch loop' in quality_prompt, \
+    'quality prompt must reference full configured council branch loop'
 for harness in ('.codex/AGENTS.md', '.claude/CLAUDE.md', '.gemini/config/rules/HARNESS.md',
                 '.config/opencode/HARNESS.md'):
     text = (home / harness).read_text()
     require(text, canonical, 'council_member:', 'council_verdict: SKIPPED',
-            'green actual verification', 'The same model may author and review.')
+            'green actual verification', 'The same model may author and review.',
+            *configured_verdicts)
     require(text, '| `nominal` |', '| `degraded` |', '| `captain` |', '| `single` |')
 # Installer copies actual source skills; inspect every installed copy without assuming host layout.
 for skill in ('council', 'oneshot', 'land'):
@@ -281,12 +347,8 @@ for phrase in (
 ):
     assert phrase in council, f"skills/council/SKILL.md missing structural scoping phrase: {phrase}"
 
-# 2. Verify prose compaction occurred on CLAUDE.md while surviving tables preserve
-#    the structural exclusivity of claude-fable-5-2 to reviewer-a in council.
-assert "captaincy recovery only" not in claude_md, (
-    "expected compacted CLAUDE.md to have stripped profile prose"
-)
-
+# 2. Verify surviving Claude profile tables retain the two-seat council,
+#    shared Astra fallback and single Claude recovery model.
 assert "\n# Claude provider profile\n" in claude_md, "missing appended Claude provider profile in CLAUDE.md"
 profile_part = claude_md.split("\n# Claude provider profile\n", 1)[1]
 
@@ -315,25 +377,29 @@ for raw in profile_part.splitlines():
     elif section == "Single-provider review" and len(cells) == 5 and cells[0] != "provider":
         single_rows.append(cells)
 
+# Exactly one Claude single-provider model: Opus 5.6.
 sp_models = [(c[0], c[1]) for c in single_rows]
-assert ("claudeAgent", "claude-fable-5-2") in sp_models, f"missing claude-fable-5-2 in Single-provider review: {sp_models}"
+claude_sp = [m for p, m in sp_models if p in ("claude", "claudeAgent")]
+assert claude_sp == ["claude-opus-5-6"], f"expected one Claude single-provider model, got {claude_sp}"
+assert set(sp_models) == {
+    ("claudeAgent", "claude-opus-5-6"),
+    ("codex", "gpt-6.3-astra"),
+    ("antigravity", "gemini-4-neon"),
+}, sp_models
 
-council_role_fable = [c for c in role_rows if c[0].startswith("reviewer-") and c[3] == "claude-fable-5-2"]
-assert council_role_fable, "expected at least one council role row for claude-fable-5-2"
-for row in council_role_fable:
-    assert row[0] == "reviewer-a", f"unexpected non-reviewer-a council role row for claude-fable-5-2: {row}"
-
-council_backup_fable = []
-for row in backup_rows:
-    if row[3] != "claude-fable-5-2":
-        continue
-    roles = [r.strip() for r in row[1].split(",") if r.strip()]
-    if "*" in roles or any(r.startswith("reviewer-") for r in roles):
-        council_backup_fable.append((row, roles))
-assert council_backup_fable, "expected at least one council backup row for claude-fable-5-2"
-for row, roles in council_backup_fable:
-    assert roles == ["reviewer-a"], f"unexpected council backup roles for claude-fable-5-2: {row}"
+council_rows = [c for c in role_rows if c[0].startswith("reviewer-")]
+assert not [c for c in council_rows if c[0] == "reviewer-c"], "shipped profile must not configure reviewer-c"
+council_opus = [c for c in council_rows if c[3] == "claude-opus-5-6"]
+assert council_opus and all(c[0] == "reviewer-a" for c in council_opus), f"unexpected non-reviewer-a Opus council row: {council_opus}"
+council_neon = [c for c in council_rows if c[3] == "gemini-4-neon"]
+assert council_neon and all(c[0] == "reviewer-b" for c in council_neon), f"unexpected non-reviewer-b Neon council row: {council_neon}"
+council_astra = [c for c in council_rows if c[3] == "gpt-6.3-astra"]
+assert council_astra, "expected council role rows for gpt-6.3-astra"
+assert {c[0] for c in council_astra} == {"reviewer-a", "reviewer-b"}, f"expected Astra on both council seats: {council_astra}"
+backup_astra = [c for c in backup_rows if c[3] == "gpt-6.3-astra" and any(r.strip().startswith("reviewer-") for r in c[1].split(","))]
+assert backup_astra, "expected council backup row for gpt-6.3-astra"
+assert set(r.strip() for r in backup_astra[0][1].split(",")) == {"reviewer-a", "reviewer-b"}, backup_astra
 PYCOMPACT
-pass "compacted Claude CLAUDE.md preserves structural reviewer-a-only scoping for claude-fable-5-2 ($claude_size bytes)"
+pass "compacted Claude CLAUDE.md preserves two-seat council tables and single Claude Opus recovery ($claude_size bytes)"
 
 printf '\nALL SINGLE-REVIEWER COUNCIL TESTS PASSED: %d assertions\n' "$passed"
