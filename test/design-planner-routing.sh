@@ -102,23 +102,32 @@ assert not (opencode_dir / 'agents/planner.md').exists(), "planner native agent 
 print("ok: quad profile renders designer and planner rows without native agent files")
 
 # ---------------------------------------------------------------------------
-# 2. Test legacy profiles lacking both designer and planner install unchanged
+# 2. Test legacy profiles lacking optional roles install unchanged
 # ---------------------------------------------------------------------------
-print("Checking legacy profile lacking designer and planner installs unchanged...")
-res, opencode_dir, _, _ = run_install(profile_text='\n'.join(l for l in base_quad.splitlines() if not re.match(r'^\| (designer|planner) \|', l)), target='opencode')
+print("Checking legacy profile lacking optional designer, planner and reviewer-c rows installs unchanged...")
+def legacy_profile(text):
+    lines = []
+    for line in text.splitlines():
+        if re.match(r'^\| (designer|planner|reviewer-c) \|', line):
+            continue
+        lines.append(line.replace(',reviewer-c', ''))
+    return '\n'.join(lines)
+
+legacy_quad = legacy_profile(base_quad)
+res, opencode_dir, _, _ = run_install(profile_text=legacy_quad, target='opencode')
 assert res.returncode == 0, f"Legacy profile install failed: {res.stderr}"
 
-required_9_roles = [
+required_8_roles = [
     'scout', 'implementer', 'implementer-deep', 'patch', 'tester',
-    'reviewer-a', 'reviewer-b', 'reviewer-c', 'task-reviewer'
+    'reviewer-a', 'reviewer-b', 'task-reviewer'
 ]
 tri_providers = (opencode_dir / 'PROVIDERS.md').read_text()
-for role in required_9_roles:
+for role in required_8_roles:
     assert re.search(rf'\|\s*{role}\s*\|\s*primary\s*\|', tri_providers), f"Missing required role {role} in legacy profile install"
 
-assert not re.search(r'\|\s*designer\s*\|', tri_providers), "Legacy profile should not have designer role"
-assert not re.search(r'\|\s*planner\s*\|', tri_providers), "Legacy profile should not have planner role"
-print("ok: legacy profiles lacking designer and planner install unchanged with 9 required roles")
+for role in ('designer', 'planner', 'reviewer-c'):
+    assert not re.search(rf'\|\s*{role}\s*\|', tri_providers), f"Legacy profile should not have {role} role"
+print("ok: legacy profiles lacking optional roles install unchanged with 8 required roles")
 
 # ---------------------------------------------------------------------------
 # 3. Test generic validator rejections before writes (above-high, duplicate, missing-primary)
@@ -249,9 +258,9 @@ for required in ('When `designer` is configured', 'When `designer` is absent',
     assert required in alternatives, required
 source = install_sh.read_text()
 required = re.search(r"^REQUIRED_ROLES='([^']+)'", source, re.M).group(1).split()
-assert required == required_9_roles, required
+assert required == required_8_roles, required
 # Missing original required roles must still fail even with optional roles.
-for role in required_9_roles:
+for role in required_8_roles:
     fixture = '\n'.join(line for line in base_quad.splitlines()
                         if not re.match(rf'^\| {role} \|', line))
     result, _, dest, _ = run_install(profile_text=fixture)
@@ -263,6 +272,26 @@ for role in ('designer', 'planner'):
     result, _, dest, _ = run_install(profile_text=fixture)
     assert result.returncode == 1 and 'effort above high' in result.stderr, result.stderr
     assert not dest.exists()
-print("ok: installed handoffs, worker guards, native adapters and unchanged required nine")
+# Optional reviewer-c stays supported when explicitly configured as a third seat.
+reviewer_c_fixture = legacy_quad.replace(
+    '## Quota pools\n',
+    '## Quota pools\n\n| custom-c-pool | codex | custom-* | 5h | 1 | reviewer-c |\n'
+) + """
+## Custom roles
+| reviewer-c | primary | codex | custom-review-c | reasoningEffort=xhigh | openai | ok |
+
+## Backup ladder
+| 99 | reviewer-c | codex | custom-review-c | reasoningEffort=xhigh | openai | ok |
+"""
+result, _, dest, _ = run_install(profile_text=reviewer_c_fixture)
+assert result.returncode == 0, result.stderr
+assert dest.exists(), "optional reviewer-c primary installs"
+# Explicit optional reviewer-c references without a primary must fail cleanly.
+for rung in ('fallback', 'last-resort'):
+    fixture = legacy_quad + f"\n## Custom roles\n| reviewer-c | {rung} | codex | custom-review-c | reasoningEffort=xhigh | openai | ok |\n"
+    result, _, dest, _ = run_install(profile_text=fixture)
+    assert result.returncode == 1 and 'incomplete: reviewer-c' in result.stderr, result.stderr
+    assert not dest.exists(), rung
+print("ok: installed handoffs, worker guards, native adapters and unchanged required eight")
 print(f"ALL DESIGNER/PLANNER ROUTING TESTS PASSED: {count + 1} installer cases, 5 check groups")
 PY

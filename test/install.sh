@@ -723,7 +723,7 @@ cmp -s "$(expected_profile "$ROOT/providers/opencode-go.md")" "$PROFILE_DEST/PRO
 pass "PROVIDERS.md respects collision, force, symlink and prune rules"
 
 # 44. every required role is validated (including the ad-hoc task reviewer)
-for role in scout implementer implementer-deep patch tester reviewer-a reviewer-b reviewer-c task-reviewer; do
+for role in scout implementer implementer-deep patch tester reviewer-a reviewer-b task-reviewer; do
   awk -F '|' -v role="$role" '!($2 == " " role " " && $3 == " primary ")' "$ROOT/providers/tri.md" >"$FIXTURE/providers/broken.md"
   rc=0
   OPENCODE_CONFIG="$TMPROOT/incomplete-dest" "$FIXTURE/install.sh" --profile broken >"$TMPROOT/role.out" 2>"$TMPROOT/role.err" || rc=$?
@@ -731,7 +731,73 @@ for role in scout implementer implementer-deep patch tester reviewer-a reviewer-
   grep -qxF "install.sh: profile broken incomplete: $role" "$TMPROOT/role.err" || fail "missing primary names $role"
   [ ! -e "$TMPROOT/incomplete-dest" ] || fail "missing $role creates nothing"
 done
-pass "all nine required roles (reviewer-c included) must have a primary rung"
+pass "all eight required roles must have a primary rung"
+
+# Optional reviewer-c: two- and three-seat profiles validate and install.
+awk '
+  /^[|] reviewer-c [|]/ { next }
+  { gsub(/,reviewer-c/, ""); print }
+' "$ROOT/providers/tri.md" >"$TMPROOT/two-seat.md"
+
+cp "$TMPROOT/two-seat.md" "$TMPROOT/three-seat.md"
+printf '\n## Custom roles\n| reviewer-c | primary | codex | custom-review-c | reasoningEffort=xhigh | openai | ok |\n' \
+  >>"$TMPROOT/three-seat.md"
+
+for seats in two three; do
+  seat_dest="$TMPROOT/$seats-seat-dest"
+  OPENCODE_CONFIG="$seat_dest" "$INSTALL" --target opencode \
+    --profile-file "$TMPROOT/$seats-seat.md" --pm none </dev/null \
+    >"$TMPROOT/$seats-seat.out" 2>&1 ||
+    { cat "$TMPROOT/$seats-seat.out" >&2; fail "$seats-seat install"; }
+  for mode in --force --verify --doctor; do
+    OPENCODE_CONFIG="$seat_dest" "$INSTALL" --target opencode "$mode" \
+      </dev/null >"$TMPROOT/$seats-seat-check.out" 2>&1 ||
+      { cat "$TMPROOT/$seats-seat-check.out" >&2; fail "$seats-seat $mode"; }
+  done
+  [ -f "$seat_dest/agents/reviewer-c.md" ] ||
+    fail "optional reviewer-c contract remains installed"
+done
+! grep -q '^| reviewer-c |' "$TMPROOT/two-seat-dest/PROVIDERS.md" ||
+  fail "two-seat profile gained a reviewer-c row"
+grep -qF '| reviewer-c | primary | codex | custom-review-c |' \
+  "$TMPROOT/three-seat-dest/PROVIDERS.md" ||
+  fail "three-seat profile lost reviewer-c"
+
+for kind in fallback duplicate backup-only reserve-only; do
+  bad="$TMPROOT/invalid-seat-$kind.md"
+  cp "$TMPROOT/two-seat.md" "$bad"
+  case "$kind" in
+    fallback)
+      printf '\n## Custom roles\n| reviewer-c | fallback | codex | custom-review-c | reasoningEffort=high | openai | ok |\n' >>"$bad"
+      diagnostic='incomplete: reviewer-c'
+      ;;
+    duplicate)
+      printf '\n## Custom roles\n' >>"$bad"
+      awk '/^[|] reviewer-a [|] primary [|]/ {
+        sub(/reviewer-a/, "reviewer-c"); print
+      }' "$TMPROOT/two-seat.md" >>"$bad"
+      diagnostic='reviewer-a and reviewer-c share primary model'
+      ;;
+    backup-only)
+      printf '\n## Backup ladder\n| 99 | reviewer-c | codex | custom-review-c | reasoningEffort=xhigh | openai | ok |\n' >>"$bad"
+      diagnostic='incomplete: reviewer-c'
+      ;;
+    reserve-only)
+      printf '\n## Quota pools\n| custom-c-pool | codex | custom-* | 5h | 1 | reviewer-c |\n' >>"$bad"
+      diagnostic='incomplete: reviewer-c'
+      ;;
+  esac
+  rc=0
+  OPENCODE_CONFIG="$TMPROOT/bad-seat-$kind" "$INSTALL" \
+    --target opencode --profile-file "$bad" --pm none </dev/null \
+    >"$TMPROOT/bad-seat.out" 2>"$TMPROOT/bad-seat.err" || rc=$?
+  [ "$rc" -eq 1 ] || fail "$kind reviewer-c exits 1"
+  grep -qF "$diagnostic" "$TMPROOT/bad-seat.err" ||
+    fail "$kind reviewer-c diagnostic"
+  [ ! -e "$TMPROOT/bad-seat-$kind" ] ||
+    fail "$kind reviewer-c created destination"
+done
+pass "optional reviewer-c validates and preserves three-seat compatibility"
 
 # 45. table order cannot override ladder order; unrelated rows are ignored
 cp -R "$ROOT/agents" "$FIXTURE/agents"
