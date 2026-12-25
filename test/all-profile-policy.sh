@@ -14,6 +14,7 @@ python3 - "$ROOT" "$scratch" <<'PY'
 import itertools
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -21,10 +22,16 @@ root, scratch = map(Path, sys.argv[1:])
 install_sh = root / 'install.sh'
 
 N = ('antigravity', 'gemini-4-neon', 'thought_level=high', 'google')
+N_MED = ('antigravity', 'gemini-4-neon', 'thought_level=medium', 'google')
 A = ('codex', 'gpt-6.3-astra', 'reasoningEffort=high', 'openai')
+A_MED = ('codex', 'gpt-6.3-astra', 'reasoningEffort=medium', 'openai')
 O = ('claudeAgent', 'claude-opus-5-6', 'effort=high', 'anthropic')
+O_MED = ('claudeAgent', 'claude-opus-5-6', 'effort=medium', 'anthropic')
 S = ('claudeAgent', 'claude-sonnet-5-6', 'effort=high', 'anthropic')
-D = ('opencode', 'opencode-go/deepseek-v4.1-flash', 'variant=high', 'deepseek')
+S_MED = ('claudeAgent', 'claude-sonnet-5-6', 'effort=medium', 'anthropic')
+
+def deepseek(level):
+    return ('opencode', 'opencode-go/deepseek-v4.1-flash', f'variant={level}', 'deepseek')
 
 def luna(level):
     return ('codex', 'gpt-6-luna', f'reasoningEffort={level}', 'openai')
@@ -37,23 +44,23 @@ def council(row):
     return provider, model, effort.replace('=high', '=xhigh'), family
 
 EXPECTED = {
-    'driver': [N, A, O],
+    'driver': [N_MED, A_MED, O_MED],
     'designer': [O, A, N],
     'planner': [O, A, N],
-    'scout': [D, luna('low'), helium('low')],
+    'scout': [deepseek('low'), luna('low'), helium('low')],
     'implementer': [N, S, A],
     'implementer-deep': [O, A, N],
-    'tester': [D, luna('medium'), helium('medium')],
-    'patch': [D, luna('medium'), helium('medium')],
-    'task-reviewer': [O, A, N],
+    'tester': [deepseek('medium'), luna('medium'), helium('medium')],
+    'patch': [deepseek('medium'), luna('medium'), helium('medium')],
+    'task-reviewer': [N_MED, S_MED, A_MED],
     'reviewer-a': [council(O), council(A)],
     'reviewer-b': [council(N), council(A)],
     'compaction': [helium('low'), luna('low')],
 }
 EXPECTED_BACKUPS = [
-    ('1', 'task-reviewer', *O, 'ok'),
-    ('2', 'task-reviewer', *A, 'ok'),
-    ('3', 'task-reviewer', *N, 'ok'),
+    ('1', 'task-reviewer', *N_MED, 'ok'),
+    ('2', 'task-reviewer', *S_MED, 'ok'),
+    ('3', 'task-reviewer', *A_MED, 'ok'),
     ('4', 'reviewer-a', *council(O), 'ok'),
     ('5', 'reviewer-a,reviewer-b', *council(A), 'ok'),
     ('6', 'reviewer-b', *council(N), 'ok'),
@@ -67,7 +74,7 @@ EXPECTED_POOLS = [
 ]
 REVIEW_ROLES = {'reviewer-a', 'reviewer-b'}
 ALLOWED_REVIEW_MODELS = {O[1], A[1], N[1]}
-TASK_MODELS = ALLOWED_REVIEW_MODELS
+TASK_MODELS = {N[1], S[1], A[1]}
 COUNCIL_TUPLES = {row[:3] for row in map(council, (O, A, N))}
 CODEX_MODELS = {'gpt-6.3-astra', 'gpt-6-luna'}
 RETIRED_MODELS = {
@@ -200,6 +207,7 @@ def validate_profile_policy(name, text):
 
     # Retired model identifiers and obsolete Gemini option keys are forbidden.
     assert RETIRED_OPTION_KEY not in text, f"[{name}] obsolete Gemini option key {RETIRED_OPTION_KEY} present"
+    assert not re.search(r'gpt-6\.[0-9]+-sol', text), f"[{name}] retired gpt-6.*-sol model present in profile"
     for retired in RETIRED_MODELS:
         assert retired not in text, f"[{name}] retired model {retired} present in profile"
 
@@ -230,12 +238,7 @@ def validate_profile_policy(name, text):
                 f"[{name}] invalid effort level '{val}' in: {row['line']}"
             )
 
-    # Review rows use only the closed {Opus 5.6, Astra, Neon} set; task review matches it.
-    review_rows = [r for r in roles_table if r['role'] in REVIEW_ROLES | {'task-reviewer'}] + backup_ladder + single_provider_review
-    for r in review_rows:
-        assert r['base_model'] in ALLOWED_REVIEW_MODELS, (
-            f"[{name}] review row must use the closed review set: {r['line']}"
-        )
+    # Review rows: council uses {Opus 5.6, Astra, Neon}; task-reviewer uses {Neon, Sonnet 5.6, Astra}.
     for r in roles_table:
         if r['role'] == 'task-reviewer':
             assert r['base_model'] in TASK_MODELS, r['line']
@@ -243,6 +246,15 @@ def validate_profile_policy(name, text):
             assert r['base_model'] in ALLOWED_REVIEW_MODELS, (
                 f"[{name}] review role has disallowed model: {r['line']}"
             )
+    for r in backup_ladder:
+        permitted = TASK_MODELS if r['roles'] == ['task-reviewer'] else ALLOWED_REVIEW_MODELS
+        assert r['base_model'] in permitted, (
+            f"[{name}] backup row has disallowed model: {r['line']}"
+        )
+    for r in single_provider_review:
+        assert r['base_model'] in ALLOWED_REVIEW_MODELS, (
+            f"[{name}] single-provider row must use the closed council review set: {r['line']}"
+        )
 
     # No wildcard or mixed review/non-review backup rows.
     for row in backup_ladder:
@@ -338,6 +350,9 @@ for combo in combos:
                       home / '.gemini/config/rules/HARNESS.md',
                       home / '.gemini/config/rules/PROVIDERS.md'):
         assert not forbidden.exists(), f"always-on file should not be generated: {forbidden}"
+    for agent_md in (home / '.claude/agents').glob('*.md'):
+        fm = agent_md.read_text().split('---', 2)[1]
+        assert 'Grep' not in fm and 'Glob' not in fm, f"Claude agent frontmatter must omit Grep/Glob: {agent_md}"
     print(f"ok: dynamic profile --providers {combo}: policy, preference, refresh, verify, doctor, host caps")
 
 print("ALL PROFILES SATISFY UNIVERSAL POLICY AUDIT: 6 shipped identical bodies, 15 generated, 45 all-host install/refresh/verify/doctor runs")

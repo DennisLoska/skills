@@ -4,30 +4,30 @@ All six shipped profiles and every `--providers` combination share the same mode
 
 ## Role distribution
 
-- **Driver:** Antigravity `gemini-4-neon` at `thought_level=high`, falling back to Codex `gpt-6.3-astra` at `reasoningEffort=high`, then Claude Code Opus 5.6 (`claude-opus-5-6`) at `effort=high` as last resort. Invoking a skill does not switch the driver.
+- **Driver:** Antigravity `gemini-4-neon` at `thought_level=medium`, falling back to Codex `gpt-6.3-astra` at `reasoningEffort=medium`, then Claude Code Opus 5.6 (`claude-opus-5-6`) at `effort=medium` as last resort. Invoking a skill does not switch the driver.
 - **Design and planning drafts:** `designer` (`shape`, `domain-modeling`, `codebase-design`) and `planner` (`plan`) delegate read-only drafts to Claude Code Opus 5.6 (`claude-opus-5-6`) at `effort=high`, falling back to Codex GPT 6.3 Astra (`gpt-6.3-astra`) at `reasoningEffort=high`, then Antigravity Gemini 4 Neon (`gemini-4-neon`) at `thought_level=high`. The driver owns conversation, approvals, canonical artifacts and phase advancement.
-- **Discovery, testing, patching:** OpenCode Go Deepseek V4.1 Flash at `variant=high`, then Codex GPT 6 Luna (`gpt-6-luna`) and Antigravity Gemini Helium (`gemini-helium`) at `low` for discovery (`scout`) or `medium` for testing (`tester`) and patching (`patch`).
+- **Discovery, testing, patching:** OpenCode Go Deepseek V4.1 Flash (`variant=low` for `scout`, `variant=medium` for `tester` and `patch`), then Codex GPT 6 Luna (`gpt-6-luna`) and Antigravity Gemini Helium (`gemini-helium`) at `low` for discovery (`scout`) or `medium` for testing (`tester`) and patching (`patch`).
 - **Implementation:** Antigravity Gemini 4 Neon primary at `thought_level=high` (falling back to Claude Code Sonnet 5.6 (`claude-sonnet-5-6`) at `effort=high`, then terminal Codex GPT 6.3 Astra at `reasoningEffort=high`), and Claude Code Opus 5.6 deep (`implementer-deep`) primary at `effort=high` (falling back to Codex GPT 6.3 Astra at `reasoningEffort=high`, then terminal Antigravity Gemini 4 Neon at `thought_level=high`).
-- **Per-task review:** Claude Code Opus 5.6 at `effort=high`, then Codex GPT 6.3 Astra at `reasoningEffort=high`, then Antigravity Gemini 4 Neon at `thought_level=high`; self-review is allowed.
+- **Wave / milestone task review:** Antigravity Gemini 4 Neon (`gemini-4-neon`) at `thought_level=medium`, then Claude Code Sonnet 5.6 (`claude-sonnet-5-6`) at `effort=medium`, then Codex GPT 6.3 Astra (`gpt-6.3-astra`) at `reasoningEffort=medium`; self-review is allowed.
 - **Council:** Two configured council seats: Opus 5.6 is preferred captain (`reviewer-a`) at `effort=xhigh`, and Gemini 4 Neon is Seat B (`reviewer-b`) at `thought_level=xhigh`; no `reviewer-c` seat is configured. Both seats share Codex GPT 6.3 Astra at `reasoningEffort=xhigh` as fallback, and Astra can occupy only one active seat at a time (Astra-only availability runs in `mode=single`). Council fallbacks, backups and captain rulings use only these models and efforts. Simultaneously active models stay distinct; self-review is allowed and unavailable members are skipped.
 - **Compaction:** Antigravity Gemini Helium at `thought_level=low`, then Codex GPT 6 Luna at `reasoningEffort=low`.
 
 ## Budget facts and provider load split
 
-Antigravity carries only Gemini routes on the shared `antigravity-gemini` (`gemini-*`) quota pool, using `thought_level`: Gemini 4 Neon for driver primary, primary implementation, `implementer-deep`/`designer`/`planner`/`task-reviewer` last-resort, and council Seat B (`reviewer-b`), plus Gemini Helium (`gemini-helium`) for operational last-resort (`scout`, `tester`, `patch`) and compaction. Claude Code (`claudeAgent`) carries Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`) on the shared `claude-code` (`*`) quota pool: Opus 5.6 for deep implementation primary, `designer`/`planner`/`task-reviewer` primary, driver last-resort, and preferred review captain (`reviewer-a`), plus Sonnet 5.6 for standard implementation fallback. Codex carries GPT 6.3 Astra for `driver`/`designer`/`planner`/`implementer-deep`/`task-reviewer` fallbacks, `implementer` last-resort, and shared council fallback (`reviewer-a`/`reviewer-b`), plus GPT 6 Luna for operational fallbacks and compaction, on `codex`. OpenCode Go carries only Deepseek Flash on `opencode-go` for cheap non-review work. Non-council effort is at most `high`; only council seats and captain rulings permit `xhigh`. Defaults require context-scoped runtime verification; max/ultra/ultrathink/ultracode are forbidden everywhere.
+Antigravity carries only Gemini routes on the shared `antigravity-gemini` (`gemini-*`) quota pool, using `thought_level`: Gemini 4 Neon for driver primary (`medium`), `task-reviewer` primary (`medium`), primary implementation (`high`), `implementer-deep`/`designer`/`planner` last-resort (`high`), and council Seat B (`reviewer-b`, `xhigh`), plus Gemini Helium (`gemini-helium`) for operational last-resort (`scout` `low`, `tester`/`patch` `medium`) and compaction (`low`). Claude Code (`claudeAgent`) carries Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`) on the shared `claude-code` (`*`) quota pool: Opus 5.6 for deep implementation primary (`high`), `designer`/`planner` primary (`high`), driver last-resort (`medium`), and preferred review captain (`reviewer-a`, `xhigh`), plus Sonnet 5.6 for standard implementation fallback (`high`) and `task-reviewer` fallback (`medium`). Codex carries GPT 6.3 Astra for `driver` fallback (`medium`), `designer`/`planner`/`implementer-deep` fallbacks (`high`), `implementer` last-resort (`high`), `task-reviewer` last-resort (`medium`), and shared council fallback (`reviewer-a`/`reviewer-b`, `xhigh`), plus GPT 6 Luna for operational fallbacks and compaction, on `codex`. OpenCode Go carries only Deepseek Flash on `opencode-go` for cheap non-review work (`low` for `scout`, `medium` for `tester`/`patch`). Non-council effort is at most `high`; only council seats and captain rulings permit `xhigh`. Defaults require context-scoped runtime verification; max/ultra/ultrathink/ultracode are forbidden everywhere.
 
 | role | rung | provider | model | effort | family | privacy |
 | --- | --- | --- | --- | --- | --- | --- |
-| driver | primary | antigravity | gemini-4-neon | thought_level=high | google | ok |
-| driver | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
-| driver | last-resort | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
+| driver | primary | antigravity | gemini-4-neon | thought_level=medium | google | ok |
+| driver | fallback | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |
+| driver | last-resort | claudeAgent | claude-opus-5-6 | effort=medium | anthropic | ok |
 | designer | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
 | designer | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
 | designer | last-resort | antigravity | gemini-4-neon | thought_level=high | google | ok |
 | planner | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
 | planner | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
 | planner | last-resort | antigravity | gemini-4-neon | thought_level=high | google | ok |
-| scout | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=high | deepseek | ok |
+| scout | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=low | deepseek | ok |
 | scout | fallback | codex | gpt-6-luna | reasoningEffort=low | openai | ok |
 | scout | last-resort | antigravity | gemini-helium | thought_level=low | google | ok |
 | implementer | primary | antigravity | gemini-4-neon | thought_level=high | google | ok |
@@ -36,15 +36,15 @@ Antigravity carries only Gemini routes on the shared `antigravity-gemini` (`gemi
 | implementer-deep | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
 | implementer-deep | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
 | implementer-deep | last-resort | antigravity | gemini-4-neon | thought_level=high | google | ok |
-| tester | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=high | deepseek | ok |
+| tester | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=medium | deepseek | ok |
 | tester | fallback | codex | gpt-6-luna | reasoningEffort=medium | openai | ok |
 | tester | last-resort | antigravity | gemini-helium | thought_level=medium | google | ok |
-| patch | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=high | deepseek | ok |
+| patch | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=medium | deepseek | ok |
 | patch | fallback | codex | gpt-6-luna | reasoningEffort=medium | openai | ok |
 | patch | last-resort | antigravity | gemini-helium | thought_level=medium | google | ok |
-| task-reviewer | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
-| task-reviewer | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
-| task-reviewer | last-resort | antigravity | gemini-4-neon | thought_level=high | google | ok |
+| task-reviewer | primary | antigravity | gemini-4-neon | thought_level=medium | google | ok |
+| task-reviewer | fallback | claudeAgent | claude-sonnet-5-6 | effort=medium | anthropic | ok |
+| task-reviewer | last-resort | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |
 | reviewer-a | primary | claudeAgent | claude-opus-5-6 | effort=xhigh | anthropic | ok |
 | reviewer-a | fallback | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |
 | reviewer-b | primary | antigravity | gemini-4-neon | thought_level=xhigh | google | ok |
@@ -67,9 +67,9 @@ Only review backup rows ship; operational last-resort rungs are terminal. Resolv
 
 | order | roles | provider | model | effort | family | privacy |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |
-| 2 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |
-| 3 | task-reviewer | antigravity | gemini-4-neon | thought_level=high | google | ok |
+| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium | google | ok |
+| 2 | task-reviewer | claudeAgent | claude-sonnet-5-6 | effort=medium | anthropic | ok |
+| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |
 | 4 | reviewer-a | claudeAgent | claude-opus-5-6 | effort=xhigh | anthropic | ok |
 | 5 | reviewer-a,reviewer-b | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |
 | 6 | reviewer-b | antigravity | gemini-4-neon | thought_level=xhigh | google | ok |
@@ -88,7 +88,7 @@ Council tries configured seats and fallbacks, skipping unavailable/exhausted mem
 
 The `driver` row stays advisory; the installer validates it when present, never requires it, and never renders it. Two setups are supported:
 
-1. **Standalone host (without T3 Code):** OpenCode, Codex, Antigravity (Gemini session), or Claude Code runs same-provider rungs natively via Dispatch Adapter Path 2/Path 3 (respecting terminal operational rungs; single-provider users can also bind `--profile opencode-go|codex|antigravity|claude`). On standalone Antigravity, `implementer-deep` is reachable via Gemini 4 Neon last-resort; on standalone Codex, `task-reviewer` is reachable via GPT 6.3 Astra fallback. Under every shipped profile on OpenCode, `implementer`, `implementer-deep`, and the council seats have no `opencode` ladder rung and install unpinned (never using Path 2).
+1. **Standalone host (without T3 Code):** OpenCode, Codex, Antigravity (Gemini session), or Claude Code runs same-provider rungs natively via Dispatch Adapter Path 2/Path 3 (respecting terminal operational rungs; single-provider users can also bind `--profile opencode-go|codex|antigravity|claude`). On standalone Antigravity, `implementer-deep` is reachable via Gemini 4 Neon last-resort; on standalone Codex, `task-reviewer` is reachable via GPT 6.3 Astra last-resort. Under every shipped profile on OpenCode, `implementer`, `implementer-deep`, and the council seats have no `opencode` ladder rung and install unpinned (never using Path 2).
 2. **Any T3 Code provider session:** `./install.sh --target all` populates standalone roots and any T3 Antigravity instances (`skills/_harness/`), dispatching across all connected providers via `delegate_task` with child-enforced permissions.
 
 ## Privacy

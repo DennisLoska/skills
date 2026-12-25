@@ -26,15 +26,15 @@ Non-council work uses explicit provider-native options at `low`, `medium`, or `h
 
 | Role | Primary model and provider | Effort / routing notes |
 | --- | --- | --- |
-| `driver` (advisory) | Gemini 4 Neon (`gemini-4-neon`), Antigravity | `thought_level=high`; fallback GPT 6.3 Astra (`gpt-6.3-astra`), Codex `reasoningEffort=high`; last-resort Opus 5.6 (`claude-opus-5-6`), Claude Code `effort=high`; stays in-session. |
+| `driver` (advisory) | Gemini 4 Neon (`gemini-4-neon`), Antigravity | `thought_level=medium`; fallback GPT 6.3 Astra (`gpt-6.3-astra`), Codex `reasoningEffort=medium`; last-resort Opus 5.6 (`claude-opus-5-6`), Claude Code `effort=medium`; stays in-session. |
 | `designer` (optional ad-hoc) | Opus 5.6 (`claude-opus-5-6`), Claude Code | Read-only design draft, `effort=high`; fallback GPT 6.3 Astra/Codex `reasoningEffort=high`; last-resort Gemini 4 Neon (`gemini-4-neon`)/Antigravity `thought_level=high`. |
 | `planner` (optional ad-hoc) | Opus 5.6, Claude Code | Read-only implementation-plan draft, `effort=high`; fallback GPT 6.3 Astra/Codex `high`; last-resort Gemini 4 Neon/Antigravity `high`. |
-| `scout` | Deepseek V4.1 Flash (`opencode-go/deepseek-v4.1-flash`), OpenCode Go | `variant=high`; fallback GPT6 Luna (`gpt-6-luna`, `low`); terminal Gemini Helium (`gemini-helium`, Antigravity `thought_level=low`). |
-| `tester` | Deepseek V4.1 Flash, OpenCode Go | High; fallback GPT6 Luna (`medium`); terminal Gemini Helium (`thought_level=medium`). |
-| `patch` | Deepseek V4.1 Flash, OpenCode Go | High; fallback GPT6 Luna (`medium`); terminal Gemini Helium (`thought_level=medium`); 1-2 file edits without test runs. |
+| `scout` | Deepseek V4.1 Flash (`opencode-go/deepseek-v4.1-flash`), OpenCode Go | `variant=low`; fallback GPT6 Luna (`gpt-6-luna`, `low`); terminal Gemini Helium (`gemini-helium`, Antigravity `thought_level=low`). |
 | `implementer` | Gemini 4 Neon (`gemini-4-neon`), Antigravity | `thought_level=high`; Sonnet 5.6 (`claude-sonnet-5-6`) fallback on Claude Code (`effort=high`); terminal GPT 6.3 Astra (`gpt-6.3-astra`) on Codex (`reasoningEffort=high`). |
 | `implementer-deep` | Opus 5.6 (`claude-opus-5-6`), Claude Code | `effort=high`; GPT 6.3 Astra (`gpt-6.3-astra`) fallback on Codex (`reasoningEffort=high`); terminal Gemini 4 Neon (`gemini-4-neon`) on Antigravity (`thought_level=high`). |
-| `task-reviewer` (ad-hoc) | Opus 5.6 (`claude-opus-5-6`), Claude Code | `effort=high`; GPT 6.3 Astra then Gemini 4 Neon. T2 merged reviews and T3 sequential/final task reviews use this role; T1 skips task review. |
+| `tester` | Deepseek V4.1 Flash, OpenCode Go | `variant=medium`; fallback GPT6 Luna (`medium`); terminal Gemini Helium (`thought_level=medium`). |
+| `patch` | Deepseek V4.1 Flash, OpenCode Go | `variant=medium`; fallback GPT6 Luna (`medium`); terminal Gemini Helium (`thought_level=medium`); 1-2 file edits without test runs. |
+| `task-reviewer` (ad-hoc) | Gemini 4 Neon (`gemini-4-neon`), Antigravity | `thought_level=medium`; fallback Sonnet 5.6 (`claude-sonnet-5-6`, Claude Code `effort=medium`), last-resort GPT 6.3 Astra (`gpt-6.3-astra`, Codex `reasoningEffort=medium`). T2 merged wave/milestone reviews and T3 sequential/final wave reviews use this role; T1 skips task review. |
 | `reviewer-a` (preferred captain) | Opus 5.6, Claude Code | `effort=xhigh`; strict ladder Opus 5.6, then GPT 6.3 Astra (`gpt-6.3-astra`, Codex `reasoningEffort=xhigh`), then backups in ascending `order` (captain ladder precedence, never load-balanced); review backups only from the closed review set below. |
 | `reviewer-b` | Gemini 4 Neon, Antigravity | `thought_level=xhigh`; fallback GPT 6.3 Astra (`reasoningEffort=xhigh`); balanced seat fallback with active-model distinctness check; review backups only from the closed review set below. |
 | Captain ruling | Current healthy captain's model/rung | Fresh read-only council dispatch, captain rung effort (at most xhigh). |
@@ -45,14 +45,14 @@ Shipped profiles configure two council seats (`reviewer-a` and `reviewer-b`); cu
 
 ## All 12 skills
 
-The recommended driver is Gemini 4 Neon (`high`), falling back to GPT 6.3 Astra (`high`), then Opus 5.6 (`high`). When the effective Risk Tier calls for draft delegation, design and planning drafts use Opus 5.6, GPT 6.3 Astra fallback, and Gemini 4 Neon last resort; invoking a skill keeps the driver session and its gates in place.
+The recommended driver is Gemini 4 Neon (`medium`), falling back to GPT 6.3 Astra (`medium`), then Opus 5.6 (`medium`). When the effective Risk Tier calls for draft delegation, design and planning drafts use Opus 5.6, GPT 6.3 Astra fallback, and Gemini 4 Neon last resort; invoking a skill keeps the driver session and its gates in place.
 
 | Skill | In-session responsibility | Delegated seats/roles and primary models |
 | --- | --- | --- |
 | `codebase-design` | Module/interface decisions and canonical artifacts | `scout` → Deepseek; `designer` → Opus 5.6, GPT 6.3 Astra fallback, Neon last resort; design-it-twice uses distinct reachable designer families (Opus 5.6, GPT 6.3 Astra, Neon). |
 | `council` | Orchestrate review, verify findings and record verdicts | A/captain → Opus 5.6 (`xhigh`), B → Gemini 4 Neon (`xhigh`), shared fallback → GPT 6.3 Astra (`xhigh`); fresh captain rulings only on a FAIL vote, surviving red or re-raised accepted finding; accepted-finding fixers → Neon or Opus 5.6; `tester` → Deepseek. |
 | `debug` | Root-cause discipline and escalation decisions | `scout` and `tester` → Deepseek for discovery and reproduction/checks; fixers → Neon, or Opus 5.6 for resistant bugs. |
-| `dispatch` | Plan/task orchestration and review loop | `tester` and `patch` → Deepseek; `implementer` → Neon; deep → Opus 5.6; `task-reviewer` → Opus 5.6 (GPT 6.3 Astra then Gemini 4 Neon). |
+| `dispatch` | Plan/task orchestration and review loop | `tester` and `patch` → Deepseek; `implementer` → Neon; deep → Opus 5.6; `task-reviewer` → Gemini 4 Neon (`medium`, Sonnet 5.6 then GPT 6.3 Astra). |
 | `domain-modeling` | Glossary/ADR decisions and domain terminology | `scout` → Deepseek when discovery needs delegation; substantive draft via `designer` → Opus 5.6, GPT 6.3 Astra fallback, Neon last resort. |
 | `land` | Branch/PR/merge decisions and backlog handoff | No dedicated landing model; uses `tester` → Deepseek; verification, council, and CI use their owning skills. |
 | `make-ci-green` | Monitor checks, assess findings, orchestrate fixes | `tester` → Deepseek for logs/reruns; fixers → Neon or Opus 5.6; `patch` is not a test-running fixer. |
@@ -72,7 +72,7 @@ Eight dispatched roles are required. Designer, planner and reviewer-c each requi
 
 ## Closed review set and availability
 
-Shipped task and council review use **only Opus 5.6 (`claude-opus-5-6`), GPT 6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon (`gemini-4-neon`)** across review ladders, backups, captain rulings and single-provider recovery. Task review uses `high`; council seats and fresh captain rulings may use `xhigh`. The council exception never covers task review, fixers, testing or the driver. Sonnet, Helium, Luna, and Deepseek have no shipped review route.
+Shipped council review uses **only Opus 5.6 (`claude-opus-5-6`), GPT 6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon (`gemini-4-neon`)** across council ladders, council backups, captain rulings and single-provider recovery (at `xhigh`). Shipped wave/milestone `task-reviewer` uses **only Gemini 4 Neon (`gemini-4-neon`), Sonnet 5.6 (`claude-sonnet-5-6`), and GPT 6.3 Astra (`gpt-6.3-astra`)** at `medium`. The council exception never covers task review, fixers, testing or the driver. Helium, Luna, and Deepseek have no shipped review route, and `gpt-6.*-sol` is completely retired from all roles.
 
 The same model may author and review. Only simultaneously active council models must remain distinct. Authorship never filters review eligibility or transfers captaincy.
 
@@ -88,6 +88,6 @@ Council tries the configured members required by the effective tier, then quota/
 
 `--providers` retains and refreshes the canonical selected connection list. It preserves fixed provider paths and shared quota pools: Opus 5.6 and Sonnet 5.6 use Claude Code and share `claude-code`; Gemini 4 Neon and Gemini Helium use Antigravity and share `antigravity-gemini`; GPT 6.3 Astra and GPT6 Luna use Codex on `codex`; Deepseek uses OpenCode Go on `opencode-go`. Obsolete ledger entries expire normally. No provider instance aliases are invented. All profiles retain cross-provider roles, including Deepseek scout on OpenCode even when OpenCode was not selected. Selection does not filter policy or replace missing models.
 
-Standalone Antigravity can reach `implementer-deep` via Gemini 4 Neon's last-resort rung. Standalone Codex can reach `task-reviewer` via GPT 6.3 Astra's fallback rung. Standalone Claude Code uses Opus 5.6 for deep work and Sonnet 5.6 for `implementer` fallback. OpenCode retains `scout`/`tester`/`patch` native pins and has no configured council models. Unavailable paths demote under the adapter; unavailable exact draft ladders stop. Unavailable reviewers are skipped; one available reviewer proceeds, zero records SKIPPED. `--profile`, `--profile-file`, and `--providers` remain mutually exclusive; custom legacy profiles may omit draft roles.
+Standalone Antigravity can reach `implementer-deep` via Gemini 4 Neon's last-resort rung. Standalone Codex can reach `task-reviewer` via GPT 6.3 Astra's last-resort rung. Standalone Claude Code uses Opus 5.6 for deep work and Sonnet 5.6 for `implementer` and `task-reviewer` fallback. OpenCode retains `scout`/`tester`/`patch` native pins and has no configured council models. Unavailable paths demote under the adapter; unavailable exact draft ladders stop. Unavailable reviewers are skipped; one available reviewer proceeds, zero records SKIPPED. `--profile`, `--profile-file`, and `--providers` remain mutually exclusive; custom legacy profiles may omit draft roles.
 
 Operational migration: refreshing a shipped profile adopts the fixed ladders above. For scout, tester, patch and both implementation seats, an explicit last-resort is terminal: ineligibility or routing failure stops the original role without terminal alternates, sibling hand-off or any backup rows; a transient retries once. Primary/fallback keep same-model alternates. Task failures keep fix/debug caps. Shipped backups are review-only. Custom profiles without explicit operational last-resort retain legacy sibling/backup routing. Operational terminal failures still stop the original role on standalone hosts; provider selection does not replace models or guarantee a complete pipeline. Review, design and planner policy is unchanged.

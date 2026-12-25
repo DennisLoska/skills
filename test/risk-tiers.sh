@@ -778,9 +778,12 @@ def ordered(row, names):
         require(position >= 0, f"missing or out-of-order {name}: {row}")
         cursor = position + len(name)
 
-for role in ('designer', 'planner', 'implementer-deep', 'task-reviewer'):
+for role in ('designer', 'planner', 'implementer-deep'):
     ordered(table_row(roles_doc, role),
             ('Opus 5.6', 'GPT 6.3 Astra', 'Gemini 4 Neon'))
+
+ordered(table_row(roles_doc, 'task-reviewer'),
+        ('Gemini 4 Neon', 'Sonnet 5.6', 'GPT 6.3 Astra'))
 
 ordered(table_row(roles_doc, 'driver'),
         ('Gemini 4 Neon', 'GPT 6.3 Astra', 'Opus 5.6'))
@@ -801,7 +804,7 @@ skill_terms = {
     'council': ('Opus 5.6', 'Gemini 4 Neon', 'GPT 6.3 Astra', 'xhigh'),
     'debug': ('Deepseek', 'Neon', 'Opus 5.6'),
     'dispatch': ('Deepseek', 'Neon', 'deep → Opus 5.6',
-                 '`task-reviewer` → Opus 5.6', 'GPT 6.3 Astra'),
+                 '`task-reviewer` → Gemini 4 Neon', 'Sonnet 5.6', 'GPT 6.3 Astra'),
     'domain-modeling': ('designer', 'Opus 5.6', 'GPT 6.3 Astra', 'Neon'),
     'land': ('tester', 'Deepseek'),
     'make-ci-green': ('tester', 'Neon', 'Opus 5.6'),

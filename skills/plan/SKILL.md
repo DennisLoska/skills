@@ -28,6 +28,8 @@ Assume a skilled developer who knows almost nothing about the toolset or problem
 
 **Announce at start:** "I'm using the plan skill to create the implementation plan."
 
+**Standalone usability:** works standalone across all supported hosts and providers without requiring `oneshot-state.md` or a full `oneshot` run.
+
 **Context:** work happens on the active feature branch in the current checkout or git worktree.
 
 **Save plans to:** `docs/plans/YYYY-MM-DD-<feature-name>.md`
@@ -46,7 +48,7 @@ Before defining tasks, map which files get created or modified and what each one
 - Files that change together live together. Split by responsibility, not by technical layer.
 - In existing codebases, follow established patterns. Don't unilaterally restructure, but if a file being modified has grown unwieldy, including a split in the plan is reasonable.
 
-This structure drives task decomposition. Each task should produce self-contained changes that make sense independently.
+This structure drives task decomposition. Each task should produce self-contained changes that make sense independently. Group related small edits into cohesive tasks rather than micro-task sprawl, and note when a 1-2 file mechanical, CSS, copy, config, or rename task needs no test run so `dispatch` can route it to `patch`.
 
 ## Bite-Sized Task Granularity
 

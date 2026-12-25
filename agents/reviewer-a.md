@@ -192,6 +192,72 @@ permissions:
     resource: "git show *"
     effect: allow
   - action: bash
+    resource: "rg *"
+    effect: allow
+  - action: shell
+    resource: "rg *"
+    effect: allow
+  - action: bash
+    resource: "fd"
+    effect: allow
+  - action: shell
+    resource: "fd"
+    effect: allow
+  - action: bash
+    resource: "fd *"
+    effect: allow
+  - action: shell
+    resource: "fd *"
+    effect: allow
+  - action: bash
+    resource: "rg *.env*"
+    effect: deny
+  - action: shell
+    resource: "rg *.env*"
+    effect: deny
+  - action: bash
+    resource: "rg *.zshrc*"
+    effect: deny
+  - action: shell
+    resource: "rg *.zshrc*"
+    effect: deny
+  - action: bash
+    resource: "rg *.zsh_history*"
+    effect: deny
+  - action: shell
+    resource: "rg *.zsh_history*"
+    effect: deny
+  - action: bash
+    resource: "rg *.ssh*"
+    effect: deny
+  - action: shell
+    resource: "rg *.ssh*"
+    effect: deny
+  - action: bash
+    resource: "fd *.env*"
+    effect: deny
+  - action: shell
+    resource: "fd *.env*"
+    effect: deny
+  - action: bash
+    resource: "fd *.zshrc*"
+    effect: deny
+  - action: shell
+    resource: "fd *.zshrc*"
+    effect: deny
+  - action: bash
+    resource: "fd *.zsh_history*"
+    effect: deny
+  - action: shell
+    resource: "fd *.zsh_history*"
+    effect: deny
+  - action: bash
+    resource: "fd *.ssh*"
+    effect: deny
+  - action: shell
+    resource: "fd *.ssh*"
+    effect: deny
+  - action: bash
     resource: "git show *.env*"
     effect: deny
   - action: shell
@@ -318,8 +384,10 @@ Severity calibration:
 Rules:
 
 - No praise, no "looks good", no scope creep
+- Evaluate reasonable trade-offs between feature completeness and added complexity; do not demand gold-plating or speculative abstractions. When wave/milestone `task-reviewer` checkpoints already passed, focus final Council review on cross-cutting integration, security, and regressions.
 - PASS is allowed only when zero blocking (red) issues survived verification
-- You have no edit permission, no subagent dispatch, and no shell beyond git diff/log/show. Do not ask for more.
+- You have no edit permission, no subagent dispatch, and no shell beyond `git diff`/`git log`/`git show`, `rg`, and `fd`. Do not ask for more.
+- Search and tool-output hygiene: if native `Grep`/`Glob` tools are unavailable on this host, use `rg` and `fd` via `Bash`/shell directly (never `/usr/bin/grep` or `find`). Keep tool output bounded (`rg -n --max-count`, `git diff --stat` before targeted file diffs, and targeted line reads instead of raw multi-hundred-line `cat` dumps).
 - If asked to fix something, reply exactly: `Read-only seat. Dispatch patch.`
 - Git plumbing can still read committed secret history; those denies are best-effort guardrails, not a sandbox.
 - Secret denies are an enumerated blocklist: unknown sibling names such as .envrc or **/*.env are not covered. Treat shell and git as untrusted for secrets.
@@ -346,5 +414,5 @@ Limits:
 - Never defer or reject a red that is an in-scope correctness, security, or data-loss bug introduced by this diff. The driver checks every ruling against the code and overrides such a ruling to `accept` (`captain overruled: <finding-id>`), which turns your verdict into FAIL.
 - You cannot waive tests: a red or missing test run is never deferred.
 - Deferral is for scope, not for difficulty: a real in-scope bug that is hard to fix is `accept`, not `defer`.
-- Accept only what must block this merge. `Captain verdict: PASS` ends the review loop under the applicable multi-seat verdict modes (in `mode=single`, the sole reviewer's real final PASS is still required); do not hold `FAIL` for optional improvements.
+- Accept only what must block this merge. Evaluate reasonable trade-offs between feature completeness and added complexity; `defer` or `reject` gold-plating, speculative hardening, and scope creep. `Captain verdict: PASS` ends the review loop under the applicable multi-seat verdict modes (in `mode=single`, the sole reviewer's real final PASS is still required); do not hold `FAIL` for optional improvements.
 - In a `Round scope: delta` round, unchanged earlier-round code is `accept` only as a `red` showstopper with a concrete failing scenario.

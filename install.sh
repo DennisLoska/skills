@@ -2236,16 +2236,16 @@ for i in "${!rels[@]}"; do
       elif [ "$TARGET_HOST" = "claude" ]; then
         case "$seat" in
           scout|reviewer-a|reviewer-b|reviewer-c)
-            cc_tools="Read, Glob, Grep, Bash"
+            cc_tools="Read, Bash"
             ;;
           patch)
-            cc_tools="Read, Edit, Write, Glob, Grep"
+            cc_tools="Read, Edit, Write"
             ;;
           implementer|implementer-deep|tester)
-            cc_tools="Read, Edit, Write, Glob, Grep, Bash"
+            cc_tools="Read, Edit, Write, Bash"
             ;;
           *)
-            cc_tools="Read, Glob, Grep"
+            cc_tools="Read"
             ;;
         esac
         rendered="$(mktemp "${TMPDIR:-/tmp}/harness-agent.XXXXXXXX")"

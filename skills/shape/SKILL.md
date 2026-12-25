@@ -22,6 +22,8 @@ The driver reads/applies the returned draft against canonical docs and owns conv
 
 Turn ideas into validated specs through collaborative dialogue. Understand the project, ask questions one at a time, present the design, get approval (or record auto-approval when `auto-approve: true` is set), then hand off to planning.
 
+**Standalone usability:** works standalone across all supported hosts and providers without requiring `oneshot-state.md` or a full `oneshot` run.
+
 <HARD-GATE>
 Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until a design has been presented and the user has approved it. This applies to EVERY project regardless of perceived simplicity. Exception: when auto-approve is set, the design is recorded as auto-approved and the gate is satisfied.
 </HARD-GATE>

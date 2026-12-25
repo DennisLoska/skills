@@ -27,7 +27,7 @@ install_sh = root / 'install.sh'
 OPERATIONAL_ROLES = {'implementer', 'implementer-deep', 'scout', 'tester', 'patch'}
 REVIEW_ROLES = {'reviewer-a', 'reviewer-b'}
 ALLOWED_REVIEW_MODELS = {'claude-opus-5-6', 'gpt-6.3-astra', 'gemini-4-neon'}
-TASK_MODELS = ALLOWED_REVIEW_MODELS
+TASK_MODELS = {'gemini-4-neon', 'claude-sonnet-5-6', 'gpt-6.3-astra'}
 COUNCIL_TUPLES = {
     ('claudeAgent', 'claude-opus-5-6', 'effort=xhigh'),
     ('codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh'),
@@ -181,10 +181,15 @@ def audit_profile_policy(name, text):
         check(actual == expected_rows, f"[{name}] {role_name} ladder must be {expected_rows}, got {actual}")
 
     N = ('antigravity', 'gemini-4-neon', 'thought_level=high', 'google')
+    N_MED = ('antigravity', 'gemini-4-neon', 'thought_level=medium', 'google')
     A = ('codex', 'gpt-6.3-astra', 'reasoningEffort=high', 'openai')
+    A_MED = ('codex', 'gpt-6.3-astra', 'reasoningEffort=medium', 'openai')
     O = ('claudeAgent', 'claude-opus-5-6', 'effort=high', 'anthropic')
+    O_MED = ('claudeAgent', 'claude-opus-5-6', 'effort=medium', 'anthropic')
     S = ('claudeAgent', 'claude-sonnet-5-6', 'effort=high', 'anthropic')
-    D = ('opencode', 'opencode-go/deepseek-v4.1-flash', 'variant=high', 'deepseek')
+    S_MED = ('claudeAgent', 'claude-sonnet-5-6', 'effort=medium', 'anthropic')
+    def deepseek(level):
+        return ('opencode', 'opencode-go/deepseek-v4.1-flash', f'variant={level}', 'deepseek')
     def luna(level):
         return ('codex', 'gpt-6-luna', f'reasoningEffort={level}', 'openai')
     def helium(level):
@@ -196,8 +201,8 @@ def audit_profile_policy(name, text):
     def rung_tuple(rung, row):
         return (rung, *row)
 
-    # 0. Advisory driver ladder: Neon -> Astra -> Opus 5.6
-    expect_ladder('driver', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (N, A, O))])
+    # 0. Advisory driver ladder: Neon -> Astra -> Opus 5.6 (all medium)
+    expect_ladder('driver', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (N_MED, A_MED, O_MED))])
 
     # 1-3. Implementation and draft ladders.
     expect_ladder('implementer', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (N, S, A))])
@@ -208,13 +213,13 @@ def audit_profile_policy(name, text):
     # 4. Scout / tester / patch ladders: DeepSeek -> Luna -> Helium.
     for role in ('scout', 'tester', 'patch'):
         level = 'low' if role == 'scout' else 'medium'
-        expect_ladder(role, [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (D, luna(level), helium(level)))])
+        expect_ladder(role, [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (deepseek(level), luna(level), helium(level)))])
 
     # 5. Compaction ladder: Helium low -> Luna low.
     expect_ladder('compaction', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback'), (helium('low'), luna('low')))])
 
-    # 6. Task review ladder: Opus 5.6 -> Astra -> Neon.
-    expect_ladder('task-reviewer', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (O, A, N))])
+    # 6. Task review ladder: Neon medium -> Sonnet 5.6 medium -> Astra medium.
+    expect_ladder('task-reviewer', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback', 'last-resort'), (N_MED, S_MED, A_MED))])
 
     # 7. Two-seat council ladders with shared Astra fallback.
     expect_ladder('reviewer-a', [rung_tuple(r, row) for r, row in zip(('primary', 'fallback'), (council(O), council(A)))])
@@ -260,9 +265,9 @@ def audit_profile_policy(name, text):
 
     # Backup ladder: exact six review-only rows, no operational or wildcard rows.
     expected_backups = [
-        ('1', 'task-reviewer', 'claudeAgent', 'claude-opus-5-6', 'effort=high', 'anthropic', 'ok'),
-        ('2', 'task-reviewer', 'codex', 'gpt-6.3-astra', 'reasoningEffort=high', 'openai', 'ok'),
-        ('3', 'task-reviewer', 'antigravity', 'gemini-4-neon', 'thought_level=high', 'google', 'ok'),
+        ('1', 'task-reviewer', 'antigravity', 'gemini-4-neon', 'thought_level=medium', 'google', 'ok'),
+        ('2', 'task-reviewer', 'claudeAgent', 'claude-sonnet-5-6', 'effort=medium', 'anthropic', 'ok'),
+        ('3', 'task-reviewer', 'codex', 'gpt-6.3-astra', 'reasoningEffort=medium', 'openai', 'ok'),
         ('4', 'reviewer-a', 'claudeAgent', 'claude-opus-5-6', 'effort=xhigh', 'anthropic', 'ok'),
         ('5', 'reviewer-a,reviewer-b', 'codex', 'gpt-6.3-astra', 'reasoningEffort=xhigh', 'openai', 'ok'),
         ('6', 'reviewer-b', 'antigravity', 'gemini-4-neon', 'thought_level=xhigh', 'google', 'ok'),
@@ -284,7 +289,7 @@ def audit_profile_policy(name, text):
         return [(b['provider'], b['base_model']) for b in sorted(backups, key=lambda b: int(b['order'])) if seat in b['roles']]
     check(seat_backups('reviewer-a') == [('claudeAgent', 'claude-opus-5-6'), ('codex', 'gpt-6.3-astra')], f"[{name}] reviewer-a backups must be Opus, Astra, got {seat_backups('reviewer-a')}")
     check(seat_backups('reviewer-b') == [('codex', 'gpt-6.3-astra'), ('antigravity', 'gemini-4-neon')], f"[{name}] reviewer-b backups must be Astra, Neon, got {seat_backups('reviewer-b')}")
-    check(seat_backups('task-reviewer') == [('claudeAgent', 'claude-opus-5-6'), ('codex', 'gpt-6.3-astra'), ('antigravity', 'gemini-4-neon')], f"[{name}] task-reviewer backups must ascend Opus, Astra, Neon, got {seat_backups('task-reviewer')}")
+    check(seat_backups('task-reviewer') == [('antigravity', 'gemini-4-neon'), ('claudeAgent', 'claude-sonnet-5-6'), ('codex', 'gpt-6.3-astra')], f"[{name}] task-reviewer backups must ascend Neon, Sonnet, Astra, got {seat_backups('task-reviewer')}")
 
     # Single-provider recovery rows: exactly three approved models.
     expected_single = [

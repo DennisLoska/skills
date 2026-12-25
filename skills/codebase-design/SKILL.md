@@ -22,6 +22,8 @@ The driver reads/applies the returned draft against canonical docs and owns conv
 
 Design **deep modules**: much behavior behind a small interface, placed at a clean seam, testable through that interface. Aim: leverage for callers, locality for maintainers, testability for everyone.
 
+**Standalone usability:** works standalone across all supported hosts and providers without requiring `oneshot-state.md` or a full `oneshot` run.
+
 ## Glossary
 
 Use these terms exactly when discussing module interfaces in this skill. No substitutes: never "component", "service", "API", or "boundary" for Module, Interface, or Seam. Other skills may use ordinary words.

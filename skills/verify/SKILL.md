@@ -15,6 +15,8 @@ Claiming work is complete without verification is dishonesty, not efficiency.
 
 **Core principle:** evidence before claims, always.
 
+**Standalone usability:** works standalone across all supported hosts and providers without requiring `oneshot-state.md` or a full `oneshot` run.
+
 **Violating the letter of this rule is violating the spirit of this rule.**
 
 ## The Iron Law
