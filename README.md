@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="docs/assets/logo.svg" alt="Cybernetic SDLC Harness logo" width="64" height="64">
+</p>
+
 # Cybernetic SDLC Harness
 
 `oneshot` turns a request in your coding agent into a tested, reviewed pull request. By default, you approve the design, approve the implementation plan, and decide whether to merge. Between those decisions, the agent delegates the work and tracks each fix through verification.
