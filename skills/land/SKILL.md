@@ -13,6 +13,8 @@ If `# Cybernetic SDLC Harness` (`HARNESS.md`) or the active provider profile (`P
 
 Finish a development branch: PR body that leads with the problem, then the merge decision, the backlog tickets for deferred council findings, and the handoff back to default.
 
+**Standalone usability:** works standalone on any feature branch or PR across all supported hosts and providers without requiring `oneshot-state.md` or full `oneshot` state (use current-session verification/review evidence and PR `## Backlog` bullets directly when `oneshot-state.md` is absent, and omit pipeline-only `## Risk tier` / `## Budget` boilerplate when no pipeline state exists).
+
 **Model routing:** no model calls of its own; it coordinates. Subagents come from the implementation roles (active provider profile, AGENTS.md Dispatch Adapter) when needed for fixes.
 
 ## Part 1 - File the PR (oneshot Phase 5)

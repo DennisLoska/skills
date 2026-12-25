@@ -32,11 +32,11 @@ for required in (
     '| reviewer-b | fallback | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |',
     '| 5 | reviewer-a,reviewer-b | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |',
     '| reviewer-b | primary | antigravity | gemini-4-neon | thought_level=xhigh | google | ok |',
-    '| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |',
+    '| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium | google | ok |',
     '| implementer | primary | antigravity | gemini-4-neon | thought_level=high | google | ok |',
     '| implementer-deep | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |',
     '| implementer-deep | last-resort | antigravity | gemini-4-neon | thought_level=high | google | ok |',
-    '| task-reviewer | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |',
+    '| task-reviewer | last-resort | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |',
 ):
     assert required in quad_profile, f'missing shipped profile policy fixture: {required}'
 base = quad_profile
@@ -63,13 +63,13 @@ def invoke(text, expected, diagnostic=''):
 
 # Guard replacement fixtures so profile migrations cannot make negative tests no-ops.
 for fixture in (
-    '| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high |',
+    '| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium |',
     '| codex | gpt-6.3-astra | reasoningEffort=xhigh |',
-    '| driver | fallback | codex | gpt-6.3-astra | reasoningEffort=high |',
+    '| driver | fallback | codex | gpt-6.3-astra | reasoningEffort=medium |',
     '| implementer | primary | antigravity | gemini-4-neon | thought_level=high | google |',
     '| implementer-deep | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |',
     '| implementer-deep | last-resort | antigravity | gemini-4-neon | thought_level=high | google | ok |',
-    '| task-reviewer | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |',
+    '| task-reviewer | primary | antigravity | gemini-4-neon | thought_level=medium | google | ok |',
     '| reviewer-b | primary | antigravity | gemini-4-neon | thought_level=xhigh | google | ok |',
 ):
     assert fixture in base, f'missing live mutation fixture: {fixture}'
@@ -96,10 +96,10 @@ for effort in ('xhigh', 'max', 'ultra', 'ultrathink', 'ultracode', 'unknown'):
         mutated = '\n'.join(lines)
         assert mutated != base, f'{role} mutation unchanged'
         invoke(mutated, 1, diagnostic)
-    invoke(base.replace('| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high |', f'| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort={effort} |'), 1, diagnostic)
+    invoke(base.replace('| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium |', f'| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level={effort} |'), 1, diagnostic)
     invoke(base.replace('| codex | gpt-6.3-astra | reasoningEffort=xhigh |', f'| codex | gpt-6.3-astra | reasoningEffort={effort} |'), 0 if effort == 'xhigh' else 1, '' if effort == 'xhigh' else diagnostic)
 for effort in ('-', 'reasoningEffort=none', 'reasoningEffort=minimal', 'reasoningEffort=low', 'reasoningEffort=medium', 'reasoningEffort=high'):
-    invoke(base.replace('| driver | fallback | codex | gpt-6.3-astra | reasoningEffort=high |', f'| driver | fallback | codex | gpt-6.3-astra | {effort} |'), 0)
+    invoke(base.replace('| driver | fallback | codex | gpt-6.3-astra | reasoningEffort=medium |', f'| driver | fallback | codex | gpt-6.3-astra | {effort} |'), 0)
 custom_c = base + '\n## Custom roles\n| reviewer-c | primary | codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |\n'
 invoke(custom_c, 0)
 c_dup = custom_c.replace('| reviewer-c | primary | codex | gpt-6.3-astra |', '| reviewer-c | primary | codex | claude-opus-5-6 |')
@@ -115,7 +115,7 @@ invoke(b_dup, 1, 'share primary model claude-opus-5-6')
 # self-review is allowed without captain handoff.
 invoke(base.replace('| implementer | primary | antigravity | gemini-4-neon | thought_level=high | google |', '| implementer | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic |'), 0)
 allowed = {'gpt-6.3-astra', 'claude-opus-5-6', 'gemini-4-neon'}
-task_allowed = allowed
+task_allowed = {'gemini-4-neon', 'claude-sonnet-5-6', 'gpt-6.3-astra'}
 retired_codex = {'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'}
 retired_models = {
     'gemini-4-carbon', 'gemini-3.8-flash',
@@ -126,7 +126,7 @@ retired_models = {
 }
 retired_option_key = 'thinking' + '_level'
 non_review_astra = 0
-task_astra_fallback = False
+task_astra_last_resort = False
 section = 'roles'
 for line in base.splitlines():
     if line.startswith('## '): section = line[3:].strip()
@@ -141,14 +141,14 @@ for line in base.splitlines():
     elif len(cells) == 7 and cells[0] in ('task-reviewer', 'reviewer-a', 'reviewer-b', 'reviewer-c'):
         permitted = task_allowed if cells[0] == 'task-reviewer' else allowed
         assert cells[3] in permitted, line
-        if cells[0] == 'task-reviewer' and cells[1] == 'fallback':
+        if cells[0] == 'task-reviewer' and cells[1] == 'last-resort':
             assert cells[3] == 'gpt-6.3-astra', line
-            task_astra_fallback = True
+            task_astra_last_resort = True
     elif len(cells) == 7 and cells[1] in ('primary', 'fallback', 'last-resort'):
         assert cells[3].split('/')[-1] not in retired_codex, line
         non_review_astra += cells[3].split('/')[-1] == 'gpt-6.3-astra'
 assert non_review_astra == 5, non_review_astra
-assert task_astra_fallback, 'task-reviewer fallback must be GPT 6.3 Astra'
+assert task_astra_last_resort, 'task-reviewer last-resort must be GPT 6.3 Astra'
 # Audit configured rows rather than forbidden-level prose or negative fixtures.
 profiles = sorted((root / 'providers').glob('*.md'))
 for profile in profiles:

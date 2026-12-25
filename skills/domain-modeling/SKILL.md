@@ -22,6 +22,8 @@ The driver reads/applies the returned draft against canonical docs and owns conv
 
 Actively build and sharpen the project's domain model as you design. Challenge terms, invent edge-case scenarios, and write the glossary and decisions down the moment they crystallize.
 
+**Standalone usability:** works standalone across all supported hosts and providers without requiring `oneshot-state.md` or a full `oneshot` run.
+
 **Not this skill:** merely reading `GLOSSARY.md` for vocabulary. Any skill can do that in one line. This skill applies when you are changing the model, not just consuming it.
 
 ## File layout

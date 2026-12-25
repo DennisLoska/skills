@@ -17,6 +17,8 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 **Core principle:** If you didn't watch the test fail, you don't know whether it tests the right thing.
 
+**Standalone usability:** works standalone across all supported hosts and providers without requiring `oneshot-state.md` or a full `oneshot` run.
+
 **Violating the letter of the rules is violating the spirit of the rules.**
 
 ## When to Use

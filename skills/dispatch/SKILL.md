@@ -9,7 +9,9 @@ description: Use when executing an implementation plan with independent tasks in
 
 **Context-scoped effort ceiling:** Non-council work, including driver sessions, defaults, advisory/design work, task-reviewer, fixing and testing, must never request or inherit effort above `high`. Only runtime council reviewer-a/b/c seats and fresh captain rulings may use profile-configured `xhigh`; council is the only skill permitting above high, with maximum `xhigh`. `max`, `ultra`, `ultrathink`, `ultracode`, and equivalent higher levels are forbidden everywhere. Verify provider capabilities before dispatch; use explicit provider-native options from `PROVIDERS.md`. Models without `xhigh` support use explicit `high` in council. Unknown/unsafe defaults require an explicit safe option or an unreachable rung; non-council defaults must be verified at most `high`. Shared reviewer contracts do not grant task reviews the council exception. Invoking a skill never changes the driver session or its ceiling.
 
-Execute a plan by dispatching a fresh subagent per task, with task review selected by the effective risk tier (full two-stage review in T3).
+Execute a plan by dispatching a fresh subagent per task, with wave/milestone task review selected by the effective risk tier (full two-stage review in T3).
+
+**Standalone usability:** works standalone against any plan file across all supported hosts and providers without requiring `oneshot-state.md` or full `oneshot` pipeline state.
 
 **Why subagents:** delegate tasks to agents with isolated context. By precisely crafting their instructions and context, they stay focused and succeed at their task. They never inherit this session's context or history: construct exactly what they need. This also preserves the main session's context for coordination work.
 
@@ -158,9 +160,9 @@ On a usage-limit/429 error (`exhausted`, recorded in `<dest>/state/quota-ledger.
 
 **Seat matrix (route every test/implementation step through a named seat agent; models and effort levels per the active provider profile):**
 - Red step for a task with behaviour to test -> `tester` (writes failing tests in the working tree without committing), followed by `implementer` (green + refactor + commit).
-- Default single-task or mechanical work, and parallel fan-out (several `implementer` instances) -> `implementer`.
+- 1-2 file mechanical, CSS, copy, config, or rename edits needing no test run -> actively prefer `patch` instead of spawning a heavy `implementer` run.
+- Default cohesive task work (group related small edits into cohesive tasks rather than micro-task sprawl) and parallel fan-out -> `implementer`.
 - Multi-file architecture, concurrency, or a bug that resisted one standard attempt -> `implementer-deep`.
-- 1-2 file surgical edits with no test run -> `patch`.
 
 Confidential briefs: when a task brief is marked confidential, only the AGENTS.md Routing Rules privacy gate applies (`privacy: trains` rungs in the active provider profile auto-skip); demote straight to the next privacy-safe rung and announce. There is no seat preference for confidential work.
 
@@ -196,9 +198,9 @@ After the tester/implementer task completes, skip per-task Stage 1 and Stage 2 r
 
 Also skip the final task review. This is a policy skip, not provider unavailability, and does not waive deterministic verification.
 
-### T2: Merged review
+### T2: Merged review (wave / milestone checkpoints)
 
-After each task commit, dispatch one fresh task-reviewer using `merged-reviewer-prompt.md` to check spec compliance and code quality together.
+Run `task-reviewer` at **wave / milestone checkpoints** (every 2-4 cohesive tasks, or at vertical-slice, UI, stateful, or contract boundaries; a single-task or single-wave plan reviews that wave boundary) rather than after every trivial 1-file task. At each checkpoint, dispatch one fresh task-reviewer using `merged-reviewer-prompt.md` against the wave diff (`<wave-base>..HEAD`) to check spec compliance and code quality together.
 
 A clean or yellow-only result may PASS. Verify findings against actual code. Upgrade any yellow that is a real in-scope correctness, security or data-loss bug to red. Reject unsupported findings with evidence. Auto-defer valid yellows using:
 
@@ -206,11 +208,11 @@ A clean or yellow-only result may PASS. Verify findings against actual code. Upg
 
 Confirmed reds block. Resolve them with at most 1 fresh fixer + 1 fresh merged re-check. The re-check reviews the new integrated HEAD using the same merged prompt and a new task/request ID. A persistent red after that loop routes to debug or an explicit failed-task stop; never silently pass or start a second ordinary merged-review fix loop. A missing or unavailable re-check cannot erase a standing red. An unexpected FAIL vote without red findings cannot be silently converted to PASS: an unexplained FAIL is a blocking review result; resolve it with evidence before task completion (or route to debug or an explicit failed-task stop).
 
-Run one merged review per task and omit the separate final task review. On configured reviewer unavailability, record the skip and retain existing findings and full deterministic verification.
+Run one merged review per wave/milestone checkpoint and omit the separate final task review. On configured reviewer unavailability, record the skip and retain existing findings and full deterministic verification.
 
-### T3: Full sequential task review
+### T3: Full sequential task review (wave / milestone checkpoints)
 
-Both review stages dispatch fresh reviewer subagents that follow the council review contract. Use the reviewer instruction block from `skills/council/SKILL.md` verbatim for each single reviewer; never invoke the council skill itself for a task review. Verify findings against actual code before dispatching fixes.
+Batch routine tasks into **wave / milestone checkpoints** (every 2-4 cohesive tasks, or at vertical-slice, UI, stateful, or contract boundaries; a standalone critical security, migration, or contract task is its own checkpoint) rather than spawning two reviewers on every trivial 1-file micro-task. Both review stages dispatch fresh reviewer subagents that follow the council review contract. Use the reviewer instruction block from `skills/council/SKILL.md` verbatim for each single reviewer; never invoke the council skill itself for a task review. Verify findings against actual code before dispatching fixes.
 
 - **Stage 1, spec compliance:** dispatch a fresh task-reviewer using `spec-reviewer-prompt.md`; verify the implementer built what was requested, nothing more, nothing less, and preserved tester-written tests unless the report supplies a valid reason.
 - **Stage 2, code quality:** after Stage 1 passes or is explicitly recorded unavailable, dispatch another fresh task-reviewer using `quality-reviewer-prompt.md`; verify the implementation is well-built. Unresolved Stage 1 findings block Stage 2.

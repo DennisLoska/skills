@@ -9,6 +9,8 @@ description: Use when a change, branch, PR, or diff needs review before merge - 
 
 Review by the available members of the configured council (`reviewer-a`, `reviewer-b`, and optional `reviewer-c`), a captain ruling on their findings, then disciplined application of what was accepted. A configured seat has a validated primary in the active `PROVIDERS.md`; an unconfigured seat (`reviewer-c` omitted) has no dispatch, skip record, availability penalty or budget cost.
 
+**Standalone usability:** works directly on any diff, branch, PR, or file set across all supported hosts and providers without requiring `oneshot-state.md`, spec/plan files, or a full `oneshot` run (write `oneshot-state.md` in a git repo when handing off to `land`, never fail if absent).
+
 **Why:** One reviewer = one blind spot. Distinct models = distinct failure patterns. Agreement matters more than any single opinion, and a captain keeps valid-but-out-of-scope findings from blocking a change: they become backlog tickets instead of fix rounds.
 
 **Model routing:** Reviewer seats `reviewer-a` (review captain), `reviewer-b`, and `reviewer-c` come from the active provider profile (`PROVIDERS.md`), routed by the `HARNESS.md` (`AGENTS.md`) Routing Rules (quota pools & ledger, failure classes, soft cap & reserve, same-model alternate, captain ladder precedence, balanced seat fallback, seat distinctness, single-provider review, context-scoped effort ceiling, backup ladder walk, and budget stop & resume) and Dispatch Adapter (if `HARNESS.md` and `PROVIDERS.md` are not already in context, read `../_harness/HARNESS.md` and `../_harness/PROVIDERS.md` or `../../HARNESS.md` and `../../PROVIDERS.md` relative to this skill's directory; quota ledger read/updated via shell at `../../state/quota-ledger.tsv`). Never hardcode IDs. On usage-limit/429 (`exhausted`), an `unreachable` rung, a failed `transient` retry, or a soft-cap skip: re-seat per Fallback mechanics below and announce the demotion.
@@ -48,6 +50,10 @@ Before dispatching ANY council reviewer, captain ruling, or fixer subagent, veri
 Adversarial reviewer. Assume the change is broken. Hunt for: spec compliance
 gaps, edge cases, error handling, security, performance, test holes, regressions,
 diff-vs-plan drift. Verify by reading code, not by trusting the task description.
+Evaluate reasonable trade-offs between feature completeness and added complexity;
+do not demand gold-plating or speculative abstractions. When wave/milestone
+task-reviewer checkpoints already passed, focus on cross-cutting integration,
+security, and regressions.
 If GLOSSARY.md exists, flag terminology drift and any new term the glossary does not define.
 Output:
   Verdict: PASS | FAIL
@@ -125,7 +131,9 @@ For each finding output exactly one line:
     reject = wrong; cite path:line evidence
 Never defer or reject a red that is an in-scope correctness, security, or
 data-loss bug introduced by this diff.
-Accept only what must block this merge. In a "Round scope: delta" round,
+Accept only what must block this merge. Evaluate reasonable trade-offs between
+feature completeness and added complexity; defer or reject gold-plating,
+speculative hardening, and scope creep. In a "Round scope: delta" round,
 unchanged round-1 code is accept only as a red showstopper with a concrete
 failing scenario.
 Final line: Captain verdict: PASS | FAIL
@@ -173,7 +181,7 @@ When a captain rejects or defers all reds, T2 may use the existing captain verdi
 
 ## Round loop (max 3 review rounds total)
 
-Round 1 = the initial selected-seat review from the Request phase; rounds 2-3 = fix accepted findings, if any, then re-review. Never exceed 3 review batches; count them out loud.
+Round 1 = the initial selected-seat review from the Request phase; rounds 2-3 = fix accepted findings, if any, then re-review. Default cap is **3 rounds**: round 3 must resolve to PASS or stop to the user; count rounds out loud. Only under **explicit exceptional circumstances** (a confirmed critical unresolved correctness, security, or data-loss bug, documented with explicit justification) may council extend beyond round 3 to an **absolute maximum of 5 rounds** (round 5 FAIL always stops with no further rounds).
 
 T1/T2 use max 1 round while their effective tier remains T1/T2. A round-1 PASS ends review. If a required captain ruling is unavailable with unresolved findings or an unresolved real reviewer FAIL, record FAIL and stop before escalation or any fixer/re-review. Otherwise, for an accepted red or unresolved real FAIL, record the canonical round-1 FAIL before dispatching any fixer, escalate `risk_tier` to T3 and append:
 
@@ -206,7 +214,7 @@ round N: parallel seat review -> merge -> captain ruling (unless skipped) -> ver
     STOP: report rounds, final findings with rulings, backlog entries, test output
 ```
 
-- There is no extra escalation seat or round: a round-3 FAIL always stops to the user.
+- By default a round-3 FAIL always stops to the user; only explicit exceptional circumstances (critical unresolved correctness, security, or data-loss bug) may extend up to an absolute maximum of 5 rounds (round 5 FAIL always stops). There is no extra escalation seat.
 - Reviewer never edits during review. Dispatch fresh reviewers each round; fixers follow Fixer continuity. The same model may serve either role.
 
 ## No test suite
@@ -229,7 +237,7 @@ State artifact lines (`$(git rev-parse --git-dir)/info/oneshot-state.md`, creati
 
 - **Receipt context:** Immediately precede every `council_member:`, `reviewer_vote:`, captain ruling (each `<finding-id>: accept | defer | reject: <reason>` line, `Captain verdict:`, and `captain overruled:` record), and `council_verdict:` record with `council_receipt_context: round=<n> tier=<T1|T2|T3> head=<sha>` using the actual current round, effective tier and reviewed HEAD (including policy skips and unavailable verdicts). Keep the canonical receipt lines unchanged; append and preserve each context/receipt pair together. Finding IDs are round-local: a historical ruling with the same ID is not a ruling on the current round's finding. Record the lower-tier verdict and its context before changing `risk_tier`. For current-round evidence, require matching round, tier and HEAD, not just the same SHA: do not reuse or relabel earlier-round or lower-tier receipts after escalation, even at identical HEAD. Preserve earlier unresolved FAILs and accepted findings as blocking history.
 - **Legacy T3 receipts:** On adoption of a pre-upgrade `oneshot-state.md` that lacks both tier keys and `council_receipt_context:` records, treat its otherwise valid pre-upgrade same-HEAD receipts (including rulings) as legacy `T3` evidence under the pre-upgrade review requirements. Before initializing the tier keys, preserve the provenance of that historical receipt prefix by appending `council_receipt_legacy: tier=T3` after the existing records; this delimiter covers only receipts already present before adoption, not any later appended records. Preserve the legacy prefix and delimiter on state updates. A valid legacy final verdict remains usable at its original round and HEAD; absence of the new context alone does not require another review or strand a completed round 3. Do not apply this exception to new receipts, to state with a history of `T1`/`T2`, or to stale, invalid or unresolved legacy evidence. All new receipts require context, even in an adopted legacy run.
-- `council_verdict: PASS|FAIL round=<n> mode=<nominal|degraded|captain> head=<sha>` (`<n>` is `1..3`, `<sha>` is `git rev-parse HEAD`; consumers read the effective last line). On PASS append/update it, then output a one-line summary. On FAIL write it, output the merged finding list with rulings, and continue the round loop or stop.
+- `council_verdict: PASS|FAIL round=<n> mode=<nominal|degraded|captain> head=<sha>` (`<n>` is `1..3` by default, or `4..5` only under explicit exceptional circumstances; `<sha>` is `git rev-parse HEAD`; consumers read the effective last line). On PASS append/update it, then output a one-line summary. On FAIL write it, output the merged finding list with rulings, and continue the round loop or stop.
 - For zero reviewers use `council_verdict: SKIPPED round=<n> mode=unavailable head=<sha>` and member attempts/skips above. Never use this to replace an unresolved FAIL.
 - For mode=single use the canonical additional verdict and member/vote lines above, bound to the reviewed HEAD.
 - `captain: <seat> <provider>/<model>`

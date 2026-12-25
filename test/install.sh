@@ -52,11 +52,11 @@ while read -r seat pin; do
     /^mode: subagent$/ && pin != "-" { print "model: " pin }
   ' "$ROOT/agents/$seat.md" >"$TMPROOT/tri-agents/$seat.md"
 done <<'PINS'
-scout opencode-go/deepseek-v4.1-flash#high
+scout opencode-go/deepseek-v4.1-flash#low
 implementer -
 implementer-deep -
-patch opencode-go/deepseek-v4.1-flash#high
-tester opencode-go/deepseek-v4.1-flash#high
+patch opencode-go/deepseek-v4.1-flash#medium
+tester opencode-go/deepseek-v4.1-flash#medium
 reviewer-a -
 reviewer-b -
 reviewer-c -
@@ -633,9 +633,9 @@ pass "./ and <symlink-to-src>/missing/./sub exit 1 and create nothing"
 cmp -s "$(expected_profile "$ROOT/providers/tri.md")" "$DEST/PROVIDERS.md" || fail "default selects tri"
 grep -qx 'PROVIDERS.md' "$MANIFEST" || fail "manifest owns PROVIDERS.md"
 [ "$(sed -n '2p' "$MANIFEST")" = '# profile tri' ] || fail "manifest line 2 names tri"
-grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$DEST/agents/scout.md" || fail "tri scout pin"
-grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$DEST/agents/tester.md" || fail "tri tester pin"
-grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$DEST/agents/patch.md" || fail "tri patch pin"
+grep -qxF 'model: opencode-go/deepseek-v4.1-flash#low' "$DEST/agents/scout.md" || fail "tri scout pin"
+grep -qxF 'model: opencode-go/deepseek-v4.1-flash#medium' "$DEST/agents/tester.md" || fail "tri tester pin"
+grep -qxF 'model: opencode-go/deepseek-v4.1-flash#medium' "$DEST/agents/patch.md" || fail "tri patch pin"
 [ ! -e "$DEST/agents/reviewer-esc.md" ] || fail "tri installs no retired reviewer-esc seat"
 for seat in implementer implementer-deep reviewer-a reviewer-b reviewer-c; do
   if grep -q '^model:' "$DEST/agents/$seat.md"; then
@@ -650,7 +650,8 @@ LEGACY_DEST="$TMPROOT/legacy-install"
 OPENCODE_CONFIG="$LEGACY_DEST" "$INSTALL" --profile opencode-go >"$TMPROOT/legacy.out"
 while IFS="$(printf '\t')" read -r seat line model; do
   installed="$LEGACY_DEST/agents/$seat.md"
-  [ "$seat" != scout ] || model="model: opencode-go/deepseek-v4.1-flash#high"
+  [ "$seat" != scout ] || model="model: opencode-go/deepseek-v4.1-flash#low"
+  [ "$seat" != patch ] && [ "$seat" != tester ] || model="model: opencode-go/deepseek-v4.1-flash#medium"
   [ "$(sed -n "${line}p" "$installed")" = "$model" ] || fail "historical pin position: $seat"
   [ "$(grep -c '^model: ' "$installed")" -eq 1 ] || fail "one model line: $seat"
   awk -v line="$line" 'NR != line' "$installed" >"$TMPROOT/without-pin"
@@ -927,8 +928,8 @@ for legacy_kind in headerless premanifest; do
   fi
   OPENCODE_CONFIG="$OLD_DEST" "$INSTALL" --force >"$TMPROOT/old.out"
   [ "$(sed -n '2p' "$OLD_DEST/.harness-manifest")" = '# profile opencode-go' ] || fail "$legacy_kind metadata"
-  grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$OLD_DEST/agents/scout.md" || fail "$legacy_kind scout pin"
-  grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$OLD_DEST/agents/tester.md" || fail "$legacy_kind tester pin"
+  grep -qxF 'model: opencode-go/deepseek-v4.1-flash#low' "$OLD_DEST/agents/scout.md" || fail "$legacy_kind scout pin"
+  grep -qxF 'model: opencode-go/deepseek-v4.1-flash#medium' "$OLD_DEST/agents/tester.md" || fail "$legacy_kind tester pin"
   grep -qxF 'profile: opencode-go (previous install predates profiles)' "$TMPROOT/old.out" || fail "$legacy_kind announcement"
   pass "$legacy_kind preserves historical profile"
 done
@@ -1026,9 +1027,9 @@ PINS_DEST="$TMPROOT/rebalance-pins"
 rc=0
 OPENCODE_CONFIG="$PINS_DEST" "$INSTALL" >"$TMPROOT/pins.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/pins.out" >&2; fail "fresh tri install exits 0"; }
-grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$PINS_DEST/agents/scout.md" || fail "tri scout pin"
-grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$PINS_DEST/agents/tester.md" || fail "tri tester pin"
-grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$PINS_DEST/agents/patch.md" || fail "tri patch pin"
+grep -qxF 'model: opencode-go/deepseek-v4.1-flash#low' "$PINS_DEST/agents/scout.md" || fail "tri scout pin"
+grep -qxF 'model: opencode-go/deepseek-v4.1-flash#medium' "$PINS_DEST/agents/tester.md" || fail "tri tester pin"
+grep -qxF 'model: opencode-go/deepseek-v4.1-flash#medium' "$PINS_DEST/agents/patch.md" || fail "tri patch pin"
 [ ! -e "$PINS_DEST/agents/reviewer-esc.md" ] || fail "tri installs no retired reviewer-esc seat"
 for seat in implementer implementer-deep reviewer-a reviewer-b reviewer-c; do
   if grep -q '^model:' "$PINS_DEST/agents/$seat.md"; then
@@ -1045,8 +1046,8 @@ rc=0
 OPENCODE_CONFIG="$QUAD_DEST" "$INSTALL" --profile quad >"$TMPROOT/quad.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/quad.out" >&2; fail "quad install exits 0 (claudeAgent provider id accepted)"; }
 cmp -s "$(expected_profile "$ROOT/providers/quad.md")" "$QUAD_DEST/PROVIDERS.md" || fail "quad PROVIDERS.md is a byte copy of providers/quad.md"
-grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$QUAD_DEST/agents/scout.md" || fail "quad scout pin"
-grep -qxF 'model: opencode-go/deepseek-v4.1-flash#high' "$QUAD_DEST/agents/tester.md" || fail "quad tester pin"
+grep -qxF 'model: opencode-go/deepseek-v4.1-flash#low' "$QUAD_DEST/agents/scout.md" || fail "quad scout pin"
+grep -qxF 'model: opencode-go/deepseek-v4.1-flash#medium' "$QUAD_DEST/agents/tester.md" || fail "quad tester pin"
 [ ! -e "$QUAD_DEST/agents/reviewer-esc.md" ] || fail "quad installs no retired reviewer-esc seat"
 for seat in implementer implementer-deep reviewer-a reviewer-b reviewer-c; do
   if grep -q '^model:' "$QUAD_DEST/agents/$seat.md"; then
@@ -1058,12 +1059,13 @@ if grep -nE '^\| .* \| opencode \| opencode-go/(kimi|qwen3.8-max|deepseek-v4-pro
   cat "$TMPROOT/quad-expensive.out" >&2
   fail "quad profile contains no expensive or purged opencode models in ladder"
 fi
-grep -qF '| task-reviewer | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |' "$QUAD_DEST/PROVIDERS.md" || fail "quad task-reviewer primary is Claude Code Opus 5.6"
-grep -qF '| task-reviewer | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' "$QUAD_DEST/PROVIDERS.md" || fail "quad task-reviewer fallback is Codex GPT 6.3 Astra"
+grep -qF '| task-reviewer | primary | antigravity | gemini-4-neon | thought_level=medium | google | ok |' "$QUAD_DEST/PROVIDERS.md" || fail "quad task-reviewer primary is Antigravity Gemini 4 Neon"
+grep -qF '| task-reviewer | fallback | claudeAgent | claude-sonnet-5-6 | effort=medium | anthropic | ok |' "$QUAD_DEST/PROVIDERS.md" || fail "quad task-reviewer fallback is Claude Code Sonnet 5.6"
+grep -qF '| task-reviewer | last-resort | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |' "$QUAD_DEST/PROVIDERS.md" || fail "quad task-reviewer last-resort is Codex GPT 6.3 Astra"
 for quad_task_backup in \
-  '| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |' \
-  '| 2 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' \
-  '| 3 | task-reviewer | antigravity | gemini-4-neon | thought_level=high | google | ok |'; do
+  '| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium | google | ok |' \
+  '| 2 | task-reviewer | claudeAgent | claude-sonnet-5-6 | effort=medium | anthropic | ok |' \
+  '| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |'; do
   grep -qxF "$quad_task_backup" "$QUAD_DEST/PROVIDERS.md" || fail "quad backup ladder carries $quad_task_backup"
 done
 pass "quad installs cleanly and leaves its delegate-only seats unpinned"
@@ -2226,26 +2228,26 @@ backup_ladder() {
 NONREVIEW_ROLES='scout,implementer,implementer-deep,tester,patch'
 backup_ladder "$ROOT/providers/tri.md" >"$TMPROOT/tri-backup-74.txt"
 if grep -qE '^[|] [0-9]+ [|] ([*]|[^|]*(scout|tester|patch|implementer)[^|]*) [|]' "$TMPROOT/tri-backup-74.txt"; then fail "tri forbids operational backups"; fi
-grep -qxF '| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |' "$TMPROOT/tri-backup-74.txt" || fail "tri backup ladder carries the Opus task-reviewer rung"
+grep -qxF '| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium | google | ok |' "$TMPROOT/tri-backup-74.txt" || fail "tri backup ladder carries the Neon task-reviewer rung"
 for tri_backup_row in \
-  '| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |' \
-  '| 2 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' \
-  '| 3 | task-reviewer | antigravity | gemini-4-neon | thought_level=high | google | ok |'; do
+  '| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium | google | ok |' \
+  '| 2 | task-reviewer | claudeAgent | claude-sonnet-5-6 | effort=medium | anthropic | ok |' \
+  '| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |'; do
   grep -qxF "$tri_backup_row" "$TMPROOT/tri-backup-74.txt" || fail "tri backup ladder carries $tri_backup_row"
 done
 backup_ladder "$ROOT/providers/quad.md" >"$TMPROOT/quad-backup-74.txt"
 # Quad ships only task/council review backups.
 if grep -qE '^[|] [0-9]+ [|] ([*]|[^|]*(scout|tester|patch|implementer)[^|]*) [|]' "$TMPROOT/quad-backup-74.txt"; then fail "quad forbids operational backups"; fi
 for rv_row in \
-  '| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |' \
-  '| 2 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' \
-  '| 3 | task-reviewer | antigravity | gemini-4-neon | thought_level=high | google | ok |'; do
+  '| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium | google | ok |' \
+  '| 2 | task-reviewer | claudeAgent | claude-sonnet-5-6 | effort=medium | anthropic | ok |' \
+  '| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |'; do
   grep -qxF "$rv_row" "$TMPROOT/quad-backup-74.txt" || fail "quad backup ladder carries $rv_row"
 done
-grep -qxF '| task-reviewer | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |' "$ROOT/providers/tri.md" || fail "tri task-reviewer primary is Opus 5.6"
-grep -qxF '| task-reviewer | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |' "$ROOT/providers/quad.md" || fail "quad task-reviewer primary is Opus 5.6"
-grep -qxF '| task-reviewer | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' "$ROOT/providers/quad.md" || fail "quad task-reviewer fallback is Codex GPT 6.3 Astra"
-grep -qF '| 2 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' "$TMPROOT/quad-backup-74.txt" || fail "quad backup ladder carries Codex task-reviewer rung"
+grep -qxF '| task-reviewer | primary | antigravity | gemini-4-neon | thought_level=medium | google | ok |' "$ROOT/providers/tri.md" || fail "tri task-reviewer primary is Neon"
+grep -qxF '| task-reviewer | primary | antigravity | gemini-4-neon | thought_level=medium | google | ok |' "$ROOT/providers/quad.md" || fail "quad task-reviewer primary is Neon"
+grep -qxF '| task-reviewer | fallback | claudeAgent | claude-sonnet-5-6 | effort=medium | anthropic | ok |' "$ROOT/providers/quad.md" || fail "quad task-reviewer fallback is Claude Code Sonnet 5.6"
+grep -qF '| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |' "$TMPROOT/quad-backup-74.txt" || fail "quad backup ladder carries Codex task-reviewer rung"
 
 for needle in '<skills-dir>/_harness/agents/<seat>.md' spawn_agent invoke_subagent 'without authorship filters'; do
   grep -qF "$needle" "$ROOT/AGENTS.md" || fail "AGENTS.md documents the standalone dispatch adapter via $needle"
@@ -2834,15 +2836,15 @@ for non_oc_combo in antigravity,codex antigravity,claude claude,codex; do
     [ "$(prov_role_rung_pool "$prov_md" implementer-deep primary)" = "claude-code" ] || fail "--providers antigravity,claude implementer-deep primary uses the claude-code pool"
     [ "$(prov_role_rung_pool "$prov_md" implementer-deep fallback)" = "codex" ] || fail "--providers antigravity,claude implementer-deep fallback uses the codex pool"
     [ "$(prov_role_rung_pool "$prov_md" implementer-deep last-resort)" = "antigravity-gemini" ] || fail "--providers antigravity,claude implementer-deep last-resort uses the antigravity-gemini pool"
-    [ "$(prov_role_rung_pool "$prov_md" task-reviewer primary)" = "claude-code" ] || fail "--providers antigravity,claude task-reviewer primary uses the claude-code pool"
-    [ "$(prov_role_rung_pool "$prov_md" task-reviewer fallback)" = "codex" ] || fail "--providers antigravity,claude task-reviewer fallback uses the codex pool"
-    [ "$(prov_role_rung_pool "$prov_md" task-reviewer last-resort)" = "antigravity-gemini" ] || fail "--providers antigravity,claude task-reviewer last-resort uses the antigravity-gemini pool"
+    [ "$(prov_role_rung_pool "$prov_md" task-reviewer primary)" = "antigravity-gemini" ] || fail "--providers antigravity,claude task-reviewer primary uses the antigravity-gemini pool"
+    [ "$(prov_role_rung_pool "$prov_md" task-reviewer fallback)" = "claude-code" ] || fail "--providers antigravity,claude task-reviewer fallback uses the claude-code pool"
+    [ "$(prov_role_rung_pool "$prov_md" task-reviewer last-resort)" = "codex" ] || fail "--providers antigravity,claude task-reviewer last-resort uses the codex pool"
     grep -qF '| implementer-deep | primary | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |' "$prov_md" || fail "--providers implementer-deep primary uses Claude Code Opus 5.6"
     grep -qF '| implementer-deep | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' "$prov_md" || fail "--providers implementer-deep fallback uses Codex GPT 6.3 Astra"
     grep -qF '| implementer-deep | last-resort | antigravity | gemini-4-neon | thought_level=high | google | ok |' "$prov_md" || fail "--providers implementer-deep last-resort uses Antigravity Neon"
     grep -qF '| implementer | primary | antigravity | gemini-4-neon | thought_level=high | google | ok |' "$prov_md" || fail "--providers implementer uses Antigravity Neon"
     grep -qF '| implementer | fallback | claudeAgent | claude-sonnet-5-6 | effort=high | anthropic | ok |' "$prov_md" || fail "--providers implementer fallback uses Claude Code Sonnet 5.6"
-    grep -qF '| task-reviewer | fallback | codex | gpt-6.3-astra | reasoningEffort=high | openai | ok |' "$prov_md" || fail "--providers task-reviewer fallback uses Codex GPT 6.3 Astra"
+    grep -qF '| task-reviewer | last-resort | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |' "$prov_md" || fail "--providers task-reviewer last-resort uses Codex GPT 6.3 Astra"
   fi
   case "$non_oc_combo" in
     *claude*)
@@ -2865,7 +2867,7 @@ for sc_list in antigravity,claude,opencode claude,codex,opencode claude,opencode
   HOME="$prov_home" "$INSTALL" --providers "$sc_list" >"$TMPROOT/scout.out" 2>&1 || fail "scout composition $sc_list"
   prov_md="$prov_home/.config/opencode/PROVIDERS.md"
   for sc_row in \
-    '| scout | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=high | deepseek | ok |' \
+    '| scout | primary | opencode | opencode-go/deepseek-v4.1-flash | variant=low | deepseek | ok |' \
     '| scout | last-resort | antigravity | gemini-helium | thought_level=low | google | ok |' \
     '| scout | fallback | codex | gpt-6-luna | reasoningEffort=low | openai | ok |'; do
     grep -qxF "$sc_row" "$prov_md" || fail "$sc_list missing $sc_row"
@@ -3127,14 +3129,14 @@ cap_mutate() {
     if cmp -s "$CAP_BASE" "$TMPROOT/cap.md"; then fail "80b: $label mutation unchanged"; fi
   fi
 }
-driver_last_row='| driver | last-resort | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |'
+driver_last_row='| driver | last-resort | claudeAgent | claude-opus-5-6 | effort=medium | anthropic | ok |'
 for cap_effort in effort=xhigh effort=max effort=ultrathink effort=ultracode thought_level=max variant=xhigh; do
   cap_mutate "role row $cap_effort" "$driver_last_row" "| driver | last-resort | claudeAgent | claude-opus-5-6 | $cap_effort | anthropic | ok |"
   cap_reject "role row $cap_effort" "install.sh: profile $CAP_ABS invalid row: driver last-resort: effort above high"
 done
-backup_one_row='| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=high | anthropic | ok |'
-cap_mutate "backup row effort=max" "$backup_one_row" '| 1 | task-reviewer | claudeAgent | claude-opus-5-6 | effort=max | anthropic | ok |'
-cap_reject "backup row effort=max" "install.sh: profile $CAP_ABS invalid backup row: 1: effort above high"
+backup_one_row='| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=medium | google | ok |'
+cap_mutate "backup row thought_level=max" "$backup_one_row" '| 1 | task-reviewer | antigravity | gemini-4-neon | thought_level=max | google | ok |'
+cap_reject "backup row thought_level=max" "install.sh: profile $CAP_ABS invalid backup row: 1: effort above high"
 codex_single_row='| codex | gpt-6.3-astra | reasoningEffort=xhigh | openai | ok |'
 cap_mutate "single-provider row reasoningEffort=max" "$codex_single_row" '| codex | gpt-6.3-astra | reasoningEffort=max | openai | ok |'
 cap_reject "single-provider row reasoningEffort=max" "install.sh: profile $CAP_ABS invalid single-provider row: codex gpt-6.3-astra: effort above high"
@@ -3400,9 +3402,9 @@ for shipped in quad tri opencode-go codex antigravity claude; do
   shipped_md="$ROOT/providers/$shipped.md"
   check_council_profile "$shipped_md" "providers/$shipped.md" 1 1 1 1
     for quad_spec in \
-      'driver|primary|antigravity|gemini-4-neon|thought_level=high|google|ok' \
-      'driver|fallback|codex|gpt-6.3-astra|reasoningEffort=high|openai|ok' \
-      'driver|last-resort|claudeAgent|claude-opus-5-6|effort=high|anthropic|ok' \
+      'driver|primary|antigravity|gemini-4-neon|thought_level=medium|google|ok' \
+      'driver|fallback|codex|gpt-6.3-astra|reasoningEffort=medium|openai|ok' \
+      'driver|last-resort|claudeAgent|claude-opus-5-6|effort=medium|anthropic|ok' \
       'designer|primary|claudeAgent|claude-opus-5-6|effort=high|anthropic|ok' \
       'designer|fallback|codex|gpt-6.3-astra|reasoningEffort=high|openai|ok' \
       'designer|last-resort|antigravity|gemini-4-neon|thought_level=high|google|ok' \
@@ -3415,9 +3417,9 @@ for shipped in quad tri opencode-go codex antigravity claude; do
       'implementer-deep|primary|claudeAgent|claude-opus-5-6|effort=high|anthropic|ok' \
       'implementer-deep|fallback|codex|gpt-6.3-astra|reasoningEffort=high|openai|ok' \
       'implementer-deep|last-resort|antigravity|gemini-4-neon|thought_level=high|google|ok' \
-      'task-reviewer|primary|claudeAgent|claude-opus-5-6|effort=high|anthropic|ok' \
-      'task-reviewer|fallback|codex|gpt-6.3-astra|reasoningEffort=high|openai|ok' \
-      'task-reviewer|last-resort|antigravity|gemini-4-neon|thought_level=high|google|ok' \
+      'task-reviewer|primary|antigravity|gemini-4-neon|thought_level=medium|google|ok' \
+      'task-reviewer|fallback|claudeAgent|claude-sonnet-5-6|effort=medium|anthropic|ok' \
+      'task-reviewer|last-resort|codex|gpt-6.3-astra|reasoningEffort=medium|openai|ok' \
       'reviewer-a|primary|claudeAgent|claude-opus-5-6|effort=xhigh|anthropic|ok' \
       'reviewer-a|fallback|codex|gpt-6.3-astra|reasoningEffort=xhigh|openai|ok' \
       'reviewer-b|primary|antigravity|gemini-4-neon|thought_level=xhigh|google|ok' \
@@ -3425,13 +3427,13 @@ for shipped in quad tri opencode-go codex antigravity claude; do
       profile_rows "$shipped_md" roles | grep -qxF "$quad_spec" || fail "80e: providers/$shipped.md carries spec row $quad_spec"
     done
     for quad_cheap in \
-      'scout|primary|opencode|opencode-go/deepseek-v4.1-flash|variant=high|deepseek|ok' \
+      'scout|primary|opencode|opencode-go/deepseek-v4.1-flash|variant=low|deepseek|ok' \
       'scout|fallback|codex|gpt-6-luna|reasoningEffort=low|openai|ok' \
       'scout|last-resort|antigravity|gemini-helium|thought_level=low|google|ok' \
-      'tester|primary|opencode|opencode-go/deepseek-v4.1-flash|variant=high|deepseek|ok' \
+      'tester|primary|opencode|opencode-go/deepseek-v4.1-flash|variant=medium|deepseek|ok' \
       'tester|fallback|codex|gpt-6-luna|reasoningEffort=medium|openai|ok' \
       'tester|last-resort|antigravity|gemini-helium|thought_level=medium|google|ok' \
-      'patch|primary|opencode|opencode-go/deepseek-v4.1-flash|variant=high|deepseek|ok' \
+      'patch|primary|opencode|opencode-go/deepseek-v4.1-flash|variant=medium|deepseek|ok' \
       'patch|fallback|codex|gpt-6-luna|reasoningEffort=medium|openai|ok' \
       'patch|last-resort|antigravity|gemini-helium|thought_level=medium|google|ok' \
       'compaction|primary|antigravity|gemini-helium|thought_level=low|google|ok' \
@@ -3511,9 +3513,9 @@ for bad_effort in reasoningEffort=max reasoningEffort=xhigh variant=max variant=
   grep -qE 'effort above high' "$TMPROOT/cap-na.err" || fail "80h: role row non-Anthropic $bad_effort diagnostic"
 done
 
-backup_three_row='| 3 | task-reviewer | antigravity | gemini-4-neon | thought_level=high | google | ok |'
+backup_three_row='| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=medium | openai | ok |'
 grep -qxF "$backup_three_row" "$CAP_BASE" || fail "80h: backup 3 source row missing"
-awk '{ if ($0 ~ /\| 3 \| task-reviewer \|/) print "| 3 | task-reviewer | antigravity | gemini-4-neon | thought_level=max | google | ok |"; else print }' "$CAP_BASE" >"$TMPROOT/cap-na-b.md"
+awk '{ if ($0 ~ /\| 3 \| task-reviewer \|/) print "| 3 | task-reviewer | codex | gpt-6.3-astra | reasoningEffort=max | openai | ok |"; else print }' "$CAP_BASE" >"$TMPROOT/cap-na-b.md"
 if cmp -s "$CAP_BASE" "$TMPROOT/cap-na-b.md"; then fail "80h: backup row mutation unchanged"; fi
 rc=0
 OPENCODE_CONFIG="$TMPROOT/cap-na-b-dest" "$INSTALL" --profile-file "$TMPROOT/cap-na-b.md" </dev/null >"$TMPROOT/cap-na-b.out" 2>"$TMPROOT/cap-na-b.err" || rc=$?
