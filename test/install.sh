@@ -1248,7 +1248,7 @@ OPENCODE_CONFIG="$TMPROOT/pool-named-pool-ok" "$INSTALL" --profile-file "$TMPROO
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/pool-named-pool-ok.err" >&2; fail "a valid pool literally named pool under GFM alignment separators exits 0 (got $rc)"; }
 pass "a pool literally named pool is validated and GFM alignment separators are accepted"
 
-# 62. --target codex installs into ${CODEX_HOME:-$HOME/.codex}
+# 62. --target codex installs into ${CODEX_HOME:-$HOME/.codex} without touching user AGENTS.md
 rc=0
 CODEX_HOME="$TMPROOT/codex-dest" "$INSTALL" --target codex >"$TMPROOT/codex.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/codex.out" >&2; fail "--target codex install exits 0"; }
@@ -1256,16 +1256,16 @@ CODEX_HOME="$TMPROOT/codex-dest" "$INSTALL" --target codex >"$TMPROOT/codex.out"
 [ -f "$TMPROOT/codex-dest/agents/implementer.md" ] || fail "codex target writes agents/implementer.md"
 [ -f "$TMPROOT/codex-dest/HARNESS.md" ] || fail "codex target writes HARNESS.md"
 [ -f "$TMPROOT/codex-dest/PROVIDERS.md" ] || fail "codex target writes PROVIDERS.md"
-[ -f "$TMPROOT/codex-dest/AGENTS.md" ] || fail "codex target writes AGENTS.md"
+[ ! -e "$TMPROOT/codex-dest/AGENTS.md" ] || fail "codex target leaves user-owned AGENTS.md untouched"
 [ -d "$TMPROOT/codex-dest/state" ] || fail "codex target writes state/"
 [ -f "$TMPROOT/codex-dest/.harness-manifest" ] || fail "codex target writes .harness-manifest"
-grep -qxF '## Dispatch Adapter' "$TMPROOT/codex-dest/AGENTS.md" || fail "codex AGENTS.md carries the harness rules"
-grep -qxF '## Quota pools' "$TMPROOT/codex-dest/AGENTS.md" || fail "codex AGENTS.md carries the active profile"
-pass "--target codex installs skills, agents, HARNESS.md, PROVIDERS.md, and combined AGENTS.md"
+grep -qxF '## Dispatch Adapter' "$TMPROOT/codex-dest/HARNESS.md" || fail "codex HARNESS.md carries the harness rules"
+grep -qxF '## Quota pools' "$TMPROOT/codex-dest/PROVIDERS.md" || fail "codex PROVIDERS.md carries the active profile"
+pass "--target codex installs skills, agents, HARNESS.md, and PROVIDERS.md without touching user AGENTS.md"
 
 # 63. --target antigravity installs the flat layout under
 # ${ANTIGRAVITY_CONFIG:-$HOME/.gemini/config} with an allowlisted skills/_harness/
-# bundle; the legacy plugins/oneshot-harness plugin is dropped.
+# bundle; the legacy plugins/oneshot-harness plugin and always_on rules are dropped.
 rc=0
 OPENCODE_CONFIG="$TMPROOT/agy-oc-63" ANTIGRAVITY_CONFIG="$TMPROOT/agy-config" "$INSTALL" --target antigravity >"$TMPROOT/agy.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/agy.out" >&2; fail "--target antigravity install exits 0"; }
@@ -1281,25 +1281,21 @@ AGY_DEST="$TMPROOT/agy-config"
 [ ! -e "$AGY_DEST/skills/_harness/SKILL.md" ] || fail "skills/_harness has no SKILL.md"
 [ -f "$AGY_DEST/agents/implementer.md" ] || fail "antigravity target writes agents/implementer.md"
 cmp -s "$AGY_DEST/agents/implementer.md" "$AGY_DEST/skills/_harness/agents/implementer.md" || fail "skills/_harness/agents matches rendered agents"
-[ -f "$AGY_DEST/rules/HARNESS.md" ] || fail "antigravity target writes rules/HARNESS.md"
-[ -f "$AGY_DEST/rules/PROVIDERS.md" ] || fail "antigravity target writes rules/PROVIDERS.md"
+[ ! -e "$AGY_DEST/rules/HARNESS.md" ] || fail "antigravity target does not install always-on rules/HARNESS.md"
+[ ! -e "$AGY_DEST/rules/PROVIDERS.md" ] || fail "antigravity target does not install always-on rules/PROVIDERS.md"
 [ -f "$AGY_DEST/HARNESS.md" ] || fail "antigravity target writes root HARNESS.md"
 [ -f "$AGY_DEST/PROVIDERS.md" ] || fail "antigravity target writes root PROVIDERS.md"
 [ -d "$AGY_DEST/state" ] || fail "antigravity target writes state/"
 [ -f "$AGY_DEST/.harness-manifest" ] || fail "antigravity target writes .harness-manifest"
-grep -qxF 'trigger: always_on' "$AGY_DEST/rules/HARNESS.md" || fail "antigravity rules/HARNESS.md is always_on"
-grep -qxF 'trigger: always_on' "$AGY_DEST/rules/PROVIDERS.md" || fail "antigravity rules/PROVIDERS.md is always_on"
-[ "$(wc -c <"$AGY_DEST/rules/HARNESS.md")" -lt 24000 ] || fail "antigravity rules/HARNESS.md is under 24KB"
-[ "$(wc -c <"$AGY_DEST/rules/PROVIDERS.md")" -lt 24000 ] || fail "antigravity rules/PROVIDERS.md is under 24KB"
 grep -qxF 'subagent: true' "$AGY_DEST/skills/_harness/agents/implementer.md" || fail "antigravity implementer is a subagent"
 grep -qxF 'mainAgent: false' "$AGY_DEST/skills/_harness/agents/implementer.md" || fail "antigravity implementer is not a main agent"
 grep -q '^tools:' "$AGY_DEST/skills/_harness/agents/implementer.md" || fail "antigravity implementer carries a tools frontmatter line"
 grep -qxF 'permissions:' "$AGY_DEST/skills/_harness/agents/implementer.md" || fail "antigravity implementer preserves the permissions policy block"
 grep -qxF 'permissions:' "$AGY_DEST/skills/_harness/agents/reviewer-a.md" || fail "antigravity reviewer-a preserves the permissions policy block"
 grep -qF 'Antigravity cannot narrow run_command in frontmatter' "$AGY_DEST/skills/_harness/agents/reviewer-a.md" || fail "antigravity reviewer-a documents the read-only run_command constraint"
-pass "--target antigravity installs flat skills, allowlisted skills/_harness bundle, always_on rules (<24KB), and Antigravity subagent contracts"
+pass "--target antigravity installs flat skills, allowlisted skills/_harness bundle, and Antigravity subagent contracts without always-on rule bloat"
 
-# 64. --target claude installs into ${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+# 64. --target claude installs into ${CLAUDE_CONFIG_DIR:-$HOME/.claude} without touching user CLAUDE.md
 rc=0
 CLAUDE_CONFIG_DIR="$TMPROOT/claude-dest" "$INSTALL" --target claude >"$TMPROOT/claude.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/claude.out" >&2; fail "--target claude install exits 0"; }
@@ -1307,14 +1303,14 @@ CLAUDE_CONFIG_DIR="$TMPROOT/claude-dest" "$INSTALL" --target claude >"$TMPROOT/c
 [ -f "$TMPROOT/claude-dest/agents/implementer.md" ] || fail "claude target writes agents/implementer.md"
 [ -f "$TMPROOT/claude-dest/HARNESS.md" ] || fail "claude target writes HARNESS.md"
 [ -f "$TMPROOT/claude-dest/PROVIDERS.md" ] || fail "claude target writes PROVIDERS.md"
-[ -f "$TMPROOT/claude-dest/CLAUDE.md" ] || fail "claude target writes CLAUDE.md"
+[ ! -e "$TMPROOT/claude-dest/CLAUDE.md" ] || fail "claude target leaves user-owned CLAUDE.md untouched"
 [ -d "$TMPROOT/claude-dest/state" ] || fail "claude target writes state/"
 [ -f "$TMPROOT/claude-dest/.harness-manifest" ] || fail "claude target writes .harness-manifest"
 grep -qxF 'name: implementer' "$TMPROOT/claude-dest/agents/implementer.md" || fail "claude implementer carries a name frontmatter line"
 grep -q '^tools:' "$TMPROOT/claude-dest/agents/implementer.md" || fail "claude implementer carries a tools frontmatter line"
 grep -qxF 'permissions:' "$TMPROOT/claude-dest/agents/implementer.md" || fail "claude implementer preserves the permissions policy block"
 grep -qxF 'permissions:' "$TMPROOT/claude-dest/agents/reviewer-a.md" || fail "claude reviewer-a preserves the permissions policy block"
-pass "--target claude installs skills, Claude subagent frontmatter, the permissions policy, and combined CLAUDE.md"
+pass "--target claude installs skills, Claude subagent frontmatter, and permissions policy without touching user CLAUDE.md"
 
 # 64b. --target claude creates cost settings only when settings.json is absent.
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"promptCacheTtl":"5m"}, d' \
@@ -1517,7 +1513,7 @@ for manifest in "$TMPROOT/rel-oc/.harness-manifest" "$TMPROOT/rel-codex/.harness
 done
 # A collision in the second target must abort before the first target is written.
 mkdir -p "$TMPROOT/atomic-codex"
-printf 'existing\n' >"$TMPROOT/atomic-codex/AGENTS.md"
+printf 'existing\n' >"$TMPROOT/atomic-codex/HARNESS.md"
 rc=0
 OPENCODE_CONFIG="$TMPROOT/atomic-oc" CODEX_HOME="$TMPROOT/atomic-codex" "$INSTALL" --target opencode,codex >"$TMPROOT/atomic.out" 2>"$TMPROOT/atomic.err" || rc=$?
 [ "$rc" -eq 1 ] || { cat "$TMPROOT/atomic.err" >&2; fail "multi-target preflight collision exits 1 (got $rc)"; }
@@ -1595,35 +1591,29 @@ OPENCODE_CONFIG="$TMPROOT/m-oc-69" CODEX_HOME="$TMPROOT/m-oc-69" "$INSTALL" --fo
 [ -d "$TMPROOT/m-oc-69/state" ] && [ ! -L "$TMPROOT/m-oc-69/state" ] && [ -f "$TMPROOT/m-oc-69/state/quota-ledger.tsv" ] || fail "same-dir alias preserves state/ as a real directory with its ledger"
 pass "shared-state safety handles relative OPENCODE_CONFIG, merges existing ledger under --force, refuses non-ledger files, and preserves same-dir state"
 
-# 70. size-cap guards: a prose-heavy profile compacts with a note for codex, an
-# oversized Antigravity rule refuses at 24000 bytes, and a profile whose
-# headings survive compaction refuses at 32768 bytes instead of shipping.
-{
-  cat "$ROOT/providers/tri.md"
-  awk 'BEGIN { for (i = 0; i < 300; i++) printf "prose filler line %04d ......................................................................\n", i }'
-} >"$TMPROOT/prose-big-70.md"
+# 70. on-demand harness installs preserve user-owned global files (AGENTS.md, CLAUDE.md,
+# opencode.json) and retire legacy manifest-owned always-on Antigravity rules on refresh.
+mkdir -p "$TMPROOT/user-keep-70/.codex" "$TMPROOT/user-keep-70/.claude" "$TMPROOT/user-keep-70/.config/opencode" "$TMPROOT/user-keep-70/.gemini/config/rules"
+printf '# My Codex rules\n' >"$TMPROOT/user-keep-70/.codex/AGENTS.md"
+printf '# My Claude rules\n' >"$TMPROOT/user-keep-70/.claude/CLAUDE.md"
+printf '{"instructions": ["AGENTS.md"]}\n' >"$TMPROOT/user-keep-70/.config/opencode/opencode.json"
+printf '# harness deadbee\n# profile quad\nrules/HARNESS.md\nrules/PROVIDERS.md\n' >"$TMPROOT/user-keep-70/.gemini/config/.harness-manifest"
+printf 'legacy\n' >"$TMPROOT/user-keep-70/.gemini/config/rules/HARNESS.md"
+printf 'legacy\n' >"$TMPROOT/user-keep-70/.gemini/config/rules/PROVIDERS.md"
+printf '# My global rule\n' >"$TMPROOT/user-keep-70/.gemini/config/rules/GLOBAL.md"
 rc=0
-CODEX_HOME="$TMPROOT/cap-cx-ok-70" OPENCODE_CONFIG="$TMPROOT/cap-oc-70" "$INSTALL" --profile-file "$TMPROOT/prose-big-70.md" --target codex >"$TMPROOT/cap-ok-70.out" 2>"$TMPROOT/cap-ok-70.err" || rc=$?
-[ "$rc" -eq 0 ] || { cat "$TMPROOT/cap-ok-70.err" >&2; fail "oversized codex prose compacts and installs (got $rc)"; }
-grep -qF 'note: compacting codex profile prose to fit 32768-byte host instruction limit' "$TMPROOT/cap-ok-70.out" || fail "compaction prints the 32768-byte host instruction note"
-[ "$(wc -c <"$TMPROOT/cap-cx-ok-70/AGENTS.md")" -lt 32768 ] || fail "compacted codex AGENTS.md is under 32768 bytes"
-
-rc=0
-ANTIGRAVITY_CONFIG="$TMPROOT/cap-agy-bad-70" OPENCODE_CONFIG="$TMPROOT/cap-oc-70" "$INSTALL" --profile-file "$TMPROOT/prose-big-70.md" --target antigravity >"$TMPROOT/cap-agy-70.out" 2>"$TMPROOT/cap-agy-70.err" || rc=$?
-[ "$rc" -eq 2 ] || { cat "$TMPROOT/cap-agy-70.err" >&2; fail "oversized antigravity rule exits 2 (got $rc)"; }
-grep -qF 'exceeds 24000 bytes' "$TMPROOT/cap-agy-70.err" || fail "oversized antigravity rule reports the 24000-byte limit"
-[ ! -e "$TMPROOT/cap-agy-bad-70/.harness-manifest" ] || fail "refused antigravity install writes no manifest"
-
-{
-  cat "$ROOT/providers/tri.md"
-  awk 'BEGIN { for (i = 0; i < 400; i++) printf "# comment heading %04d ..............................\n", i }'
-} >"$TMPROOT/table-big-70.md"
-rc=0
-CODEX_HOME="$TMPROOT/cap-cx-bad-70" OPENCODE_CONFIG="$TMPROOT/cap-oc-70" "$INSTALL" --profile-file "$TMPROOT/table-big-70.md" --target codex >"$TMPROOT/cap-bad-70.out" 2>"$TMPROOT/cap-bad-70.err" || rc=$?
-[ "$rc" -eq 2 ] || { cat "$TMPROOT/cap-bad-70.err" >&2; fail "post-compaction oversize profile exits 2 (got $rc)"; }
-grep -qF 'exceeds 32768 bytes' "$TMPROOT/cap-bad-70.err" || fail "post-compaction oversize profile reports the 32768-byte limit"
-[ ! -e "$TMPROOT/cap-cx-bad-70/.harness-manifest" ] || fail "refused codex install writes no manifest"
-pass "size-cap guards compact prose with a note and refuse oversized Antigravity and post-compaction Codex/Claude files with exit 2"
+HOME="$TMPROOT/user-keep-70" "$INSTALL" --force --target all >"$TMPROOT/user-keep-70.out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || { cat "$TMPROOT/user-keep-70.out" >&2; fail "on-demand install over user global files exits 0 (got $rc)"; }
+[ "$(cat "$TMPROOT/user-keep-70/.codex/AGENTS.md")" = "# My Codex rules" ] || fail "codex user AGENTS.md is preserved"
+[ "$(cat "$TMPROOT/user-keep-70/.claude/CLAUDE.md")" = "# My Claude rules" ] || fail "claude user CLAUDE.md is preserved"
+[ "$(cat "$TMPROOT/user-keep-70/.config/opencode/opencode.json")" = '{"instructions": ["AGENTS.md"]}' ] || fail "opencode user opencode.json is untouched"
+[ ! -e "$TMPROOT/user-keep-70/.gemini/config/rules/HARNESS.md" ] || fail "retired rules/HARNESS.md is removed on upgrade"
+[ ! -e "$TMPROOT/user-keep-70/.gemini/config/rules/PROVIDERS.md" ] || fail "retired rules/PROVIDERS.md is removed on upgrade"
+[ "$(cat "$TMPROOT/user-keep-70/.gemini/config/rules/GLOBAL.md")" = "# My global rule" ] || fail "antigravity user rules/GLOBAL.md is preserved"
+for skill_md in "$ROOT/skills"/*/SKILL.md; do
+  grep -qF 'HARNESS.md' "$skill_md" && grep -qF 'PROVIDERS.md' "$skill_md" && grep -qF '../_harness/HARNESS.md' "$skill_md" || fail "skill missing on-demand harness bootstrap: $skill_md"
+done
+pass "on-demand install preserves user global files, retires legacy Antigravity always-on rules, and every skill bootstraps HARNESS.md + PROVIDERS.md"
 
 # 71. Directory locks and ambient preflight variables must not prevent safe installs.
 mkdir -p "$TMPROOT/lk-oc-71/state/quota-ledger.lock" "$TMPROOT/lk-cx-71/state/quota-ledger.lock"
@@ -2162,18 +2152,11 @@ BIG_T3_PROF="$TMPROOT/prose-big-t3.md"
 [ "$(wc -c <"$BIG_T3_PROF")" -gt 24000 ] || fail "oversized test profile fixture exceeds 24000 bytes"
 rc=0
 HOME="$BIG_T3_HOME" "$INSTALL" --profile-file "$BIG_T3_PROF" --target antigravity >"$TMPROOT/big-t3-agy.out" 2>"$TMPROOT/big-t3-agy.err" || rc=$?
-[ "$rc" -eq 2 ] || { cat "$TMPROOT/big-t3-agy.err" >&2; fail "multi-root oversized antigravity rule exits 2 (got $rc)"; }
-grep -qF 'antigravity rule file exceeds 24000 bytes' "$TMPROOT/big-t3-agy.err" || fail "multi-root oversized antigravity rule reports 24000-byte diagnostic"
-[ ! -e "$BIG_T3_HOME/.gemini/config/.harness-manifest" ] || fail "multi-root oversized rule writes no standalone .harness-manifest"
-[ ! -e "$BIG_T3_PROV/hash-big/config/.harness-manifest" ] || fail "multi-root oversized rule writes no T3 instance .harness-manifest"
-rc=0
-HOME="$BIG_T3_HOME" "$INSTALL" --profile-file "$BIG_T3_PROF" --target all >"$TMPROOT/big-t3-all.out" 2>"$TMPROOT/big-t3-all.err" || rc=$?
-[ "$rc" -eq 2 ] || { cat "$TMPROOT/big-t3-all.err" >&2; fail "multi-target oversized antigravity rule exits 2 under --target all (got $rc)"; }
-grep -qF 'antigravity rule file exceeds 24000 bytes' "$TMPROOT/big-t3-all.err" || fail "multi-target oversized antigravity rule reports 24000-byte diagnostic"
-[ ! -e "$BIG_T3_HOME/.config/opencode/.harness-manifest" ] || fail "atomic preflight on exit 2 writes no opencode .harness-manifest"
-[ ! -e "$BIG_T3_HOME/.gemini/config/.harness-manifest" ] || fail "atomic preflight on exit 2 writes no standalone antigravity .harness-manifest"
-[ ! -e "$BIG_T3_PROV/hash-big/config/.harness-manifest" ] || fail "atomic preflight on exit 2 writes no T3 antigravity .harness-manifest"
-pass "oversized antigravity rule file exits 2 atomically before writing any standalone, T3, or sibling host manifest"
+[ "$rc" -eq 0 ] || { cat "$TMPROOT/big-t3-agy.err" >&2; fail "multi-root on-demand antigravity install handles >24KB profile (got $rc)"; }
+[ ! -e "$BIG_T3_HOME/.gemini/config/rules/PROVIDERS.md" ] || fail "multi-root antigravity install writes no always-on rules/PROVIDERS.md"
+[ ! -e "$BIG_T3_PROV/hash-big/config/rules/PROVIDERS.md" ] || fail "T3 instance writes no always-on rules/PROVIDERS.md"
+[ -f "$BIG_T3_PROV/hash-big/config/skills/_harness/PROVIDERS.md" ] || fail "T3 instance installs on-demand skills/_harness/PROVIDERS.md"
+pass "multi-root antigravity install installs on-demand skills/_harness/ without always-on rule size limits"
 
 for oneshot_skill in \
   "$T3_HOME/.gemini/config/skills/oneshot/SKILL.md" \
@@ -2202,14 +2185,13 @@ for profile in tri quad opencode-go codex antigravity claude; do
   rc=0
   HOME="$TMPROOT/prof-home-$profile" "$INSTALL" --profile "$profile" --target all >"$TMPROOT/prof-$profile.out" 2>&1 || rc=$?
   [ "$rc" -eq 0 ] || { cat "$TMPROOT/prof-$profile.out" >&2; fail "--profile $profile --target all exits 0 (got $rc)"; }
-  # The expanded harness may trigger supported profile-prose compaction.
-  # Preserve the product contract: full standalone profile, every routing row
-  # in both combined host instructions, host size caps, and a verifiable install.
+  # Preserve the product contract: full standalone profile and a verifiable install
+  # across all four targets without generating always-on host instruction files.
   prof_home="$TMPROOT/prof-home-$profile"
   cmp -s "$(expected_profile "$ROOT/providers/$profile.md")" "$prof_home/.codex/PROVIDERS.md" || fail "$profile preserves the full standalone profile"
   while IFS= read -r row; do
-    for combined in "$prof_home/.codex/AGENTS.md" "$prof_home/.claude/CLAUDE.md"; do
-      grep -qxF "$row" "$combined" || fail "$profile combined instructions preserve routing row: $row"
+    for pfile in "$prof_home/.codex/PROVIDERS.md" "$prof_home/.claude/PROVIDERS.md" "$prof_home/.gemini/config/skills/_harness/PROVIDERS.md"; do
+      grep -qxF "$row" "$pfile" || fail "$profile installed PROVIDERS.md preserves routing row: $row"
     done
   done < <(awk '/^[|]/ { print }' "$ROOT/providers/$profile.md")
   HOME="$prof_home" "$INSTALL" --force --target all >"$TMPROOT/prof-$profile-refresh.out" 2>&1 || fail "$profile refresh succeeds"
@@ -2232,10 +2214,10 @@ done
 
 for profile in tri quad opencode-go codex antigravity claude; do
   prof_home="$TMPROOT/prof-home-$profile"
-  [ "$(wc -c <"$prof_home/.gemini/config/rules/HARNESS.md")" -lt 24000 ] || fail "$profile profile rules/HARNESS.md is under 24000 bytes"
-  [ "$(wc -c <"$prof_home/.gemini/config/rules/PROVIDERS.md")" -lt 24000 ] || fail "$profile profile rules/PROVIDERS.md is under 24000 bytes"
-  [ "$(wc -c <"$prof_home/.codex/AGENTS.md")" -lt 32768 ] || fail "$profile profile AGENTS.md is under 32768 bytes"
-  [ "$(wc -c <"$prof_home/.claude/CLAUDE.md")" -lt 32768 ] || fail "$profile profile CLAUDE.md is under 32768 bytes"
+  [ "$(wc -c <"$prof_home/.gemini/config/skills/_harness/HARNESS.md")" -lt 24000 ] || fail "$profile skills/_harness/HARNESS.md is under 24000 bytes"
+  [ "$(wc -c <"$prof_home/.gemini/config/skills/_harness/PROVIDERS.md")" -lt 24000 ] || fail "$profile skills/_harness/PROVIDERS.md is under 24000 bytes"
+  [ ! -e "$prof_home/.codex/AGENTS.md" ] || fail "$profile does not overwrite codex AGENTS.md"
+  [ ! -e "$prof_home/.claude/CLAUDE.md" ] || fail "$profile does not overwrite claude CLAUDE.md"
 done
 
 backup_ladder() {
@@ -2271,8 +2253,8 @@ done
 grep -qF 'grandparent of `oneshot/SKILL.md`' "$ROOT/AGENTS.md" || fail "AGENTS.md documents <skills-dir> as grandparent of oneshot/SKILL.md"
 grep -qF 'parent of `oneshot/` in `<skills>`' "$ROOT/AGENTS.md" || fail "AGENTS.md passes literal <skills-dir> instruction to antigravity children"
 grep -qF 'never the driver'\''s path' "$ROOT/AGENTS.md" || fail "AGENTS.md forbids substituting the driver's path for antigravity <contract-path>"
-[ "$(wc -c <"$ROOT/AGENTS.md")" -lt 24000 ] || fail "AGENTS.md stays under the 24000-byte rule limit (rendered headers checked above)"
-[ "$(wc -c <"$TMPROOT/prof-home-tri/.codex/AGENTS.md")" -lt 32768 ] || fail "rendered combined tri instructions stay within the 32768-byte host limit"
+[ "$(wc -c <"$ROOT/AGENTS.md")" -lt 24000 ] || fail "AGENTS.md stays under the 24000-byte rule limit"
+[ -f "$TMPROOT/prof-home-tri/.codex/HARNESS.md" ] && [ -f "$TMPROOT/prof-home-tri/.codex/PROVIDERS.md" ] || fail "codex tri installs on-demand HARNESS.md and PROVIDERS.md"
 
 if grep -rnE 'opencode-go/|req/5h|#(low|medium|high|xhigh|max)\b|gpt-[0-9]|gemini-[0-9]|gemini-helium|claude-(opus|sonnet|haiku|fa''ble)' "$ROOT/AGENTS.md" "$ROOT/skills" "$ROOT/agents" >"$TMPROOT/leak-74.out" 2>&1; then
   cat "$TMPROOT/leak-74.out" >&2
@@ -2441,22 +2423,13 @@ HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-ok.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/verify-ok.out" >&2; fail "--verify exits 0 on a freshly installed opencode target (got $rc)"; }
 find "$VERIFY_DEST" -type f -exec cksum {} + | sort >"$TMPROOT/verify-after.snap"
 cmp -s "$TMPROOT/verify-before.snap" "$TMPROOT/verify-after.snap" || fail "--verify is 100% non-destructive on an existing install"
-grep -qF 'opencode.json' "$TMPROOT/verify-ok.out" || fail "--verify warns with opencode.json remediation when opencode.json is absent"
-
-printf '{"instructions": ["%s/HARNESS.md", "%s/PROVIDERS.md"]}\n' "$VERIFY_DEST" "$VERIFY_DEST" >"$VERIFY_DEST/opencode.json"
-find "$VERIFY_DEST" -type f -exec cksum {} + | sort >"$TMPROOT/verify-wired-before.snap"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-wired.out" 2>&1 || rc=$?
-[ "$rc" -eq 0 ] || { cat "$TMPROOT/verify-wired.out" >&2; fail "--verify exits 0 when opencode.json wires HARNESS.md and PROVIDERS.md (got $rc)"; }
-find "$VERIFY_DEST" -type f -exec cksum {} + | sort >"$TMPROOT/verify-wired-after.snap"
-cmp -s "$TMPROOT/verify-wired-before.snap" "$TMPROOT/verify-wired-after.snap" || fail "--verify is 100% non-destructive when opencode.json is wired"
-grep -qF '[OK] opencode.json includes HARNESS.md and PROVIDERS.md' "$TMPROOT/verify-wired.out" || fail "--verify reports [OK] when opencode.json includes HARNESS.md and PROVIDERS.md"
+grep -qF '[OK] on-demand harness files: HARNESS.md, PROVIDERS.md' "$TMPROOT/verify-ok.out" || fail "--verify reports on-demand harness files OK"
 
 rc=0
 HOME="$VERIFY_HOME" "$INSTALL" --doctor >"$TMPROOT/doctor-ok.out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || { cat "$TMPROOT/doctor-ok.out" >&2; fail "--doctor exits 0 on a valid install (got $rc)"; }
 find "$VERIFY_DEST" -type f -exec cksum {} + | sort >"$TMPROOT/doctor-after.snap"
-cmp -s "$TMPROOT/verify-wired-before.snap" "$TMPROOT/doctor-after.snap" || fail "--doctor is 100% non-destructive on an existing install"
+cmp -s "$TMPROOT/verify-before.snap" "$TMPROOT/doctor-after.snap" || fail "--doctor is 100% non-destructive on an existing install"
 
 rc=0
 HOME="$TMPROOT/verify-empty-home" "$INSTALL" --verify >"$TMPROOT/verify-uninstalled.out" 2>&1 || rc=$?
@@ -2499,50 +2472,25 @@ done
 grep -qF -- '--verify' "$TMPROOT/verify-help.out" || fail "--help documents --verify"
 grep -qF -- '--doctor' "$TMPROOT/verify-help.out" || fail "--help documents --doctor"
 
-# 76b. Tightened --verify checks: opencode.json JSON/instructions array validation,
-# AGENTS.md / CLAUDE.md harness & provider content validation, Antigravity always_on
-# frontmatter validation, shared state canonical path validation, manifest-deleted
-# target discovery, and existing T3_USERDATA_DIR check for T3 tip.
-printf 'not valid json HARNESS.md PROVIDERS.md\n' >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --force >"$TMPROOT/verify-reinstall.out" 2>&1 || rc=$?
-[ "$rc" -eq 0 ] || fail "--force reinstall on verify-home exits 0"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-bad-json.out" 2>&1 || rc=$?
-[ "$rc" -eq 0 ] || fail "--verify exits 0 with WARN on invalid opencode.json (got $rc)"
-if grep -qF '[OK] opencode.json' "$TMPROOT/verify-bad-json.out"; then
-  cat "$TMPROOT/verify-bad-json.out" >&2
-  fail "--verify does not report [OK] when opencode.json is invalid JSON"
-fi
-grep -qF '[WARN] opencode.json' "$TMPROOT/verify-bad-json.out" || fail "--verify warns when opencode.json is invalid JSON"
-
-printf '{"other": ["%s/HARNESS.md", "%s/PROVIDERS.md"], "instructions": []}\n' "$VERIFY_DEST" "$VERIFY_DEST" >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-outside-inst.out" 2>&1 || rc=$?
-if grep -qF '[OK] opencode.json' "$TMPROOT/verify-outside-inst.out"; then
-  cat "$TMPROOT/verify-outside-inst.out" >&2
-  fail "--verify does not report [OK] when HARNESS.md/PROVIDERS.md appear outside instructions array"
-fi
-grep -qF '[WARN] opencode.json' "$TMPROOT/verify-outside-inst.out" || fail "--verify warns when instructions array is empty"
-
-# Codex / Claude empty or unrelated instruction files fail --verify
-printf 'unrelated instructions\n' >"$VERIFY_ALL_HOME/.codex/AGENTS.md"
+# 76b. Tightened --verify checks: on-demand HARNESS.md/PROVIDERS.md validation,
+# Antigravity skills/_harness bundle validation, shared state canonical path validation,
+# manifest-deleted target discovery, and existing T3_USERDATA_DIR check for T3 tip.
+printf 'unrelated instructions\n' >"$VERIFY_ALL_HOME/.codex/HARNESS.md"
 rc=0
 HOME="$VERIFY_ALL_HOME" "$INSTALL" --verify --target codex >"$TMPROOT/verify-bad-codex.out" 2>&1 || rc=$?
-[ "$rc" -eq 1 ] || { cat "$TMPROOT/verify-bad-codex.out" >&2; fail "--verify fails when codex AGENTS.md has unrelated content (got $rc)"; }
+[ "$rc" -eq 1 ] || { cat "$TMPROOT/verify-bad-codex.out" >&2; fail "--verify fails when codex HARNESS.md has unrelated content (got $rc)"; }
 HOME="$VERIFY_ALL_HOME" "$INSTALL" --force --target codex >"$TMPROOT/verify-fix-codex.out" 2>&1
 
-: >"$VERIFY_ALL_HOME/.claude/CLAUDE.md"
+: >"$VERIFY_ALL_HOME/.claude/PROVIDERS.md"
 rc=0
 HOME="$VERIFY_ALL_HOME" "$INSTALL" --verify --target claude >"$TMPROOT/verify-bad-claude.out" 2>&1 || rc=$?
-[ "$rc" -eq 1 ] || { cat "$TMPROOT/verify-bad-claude.out" >&2; fail "--verify fails when claude CLAUDE.md is empty (got $rc)"; }
+[ "$rc" -eq 1 ] || { cat "$TMPROOT/verify-bad-claude.out" >&2; fail "--verify fails when claude PROVIDERS.md is empty (got $rc)"; }
 HOME="$VERIFY_ALL_HOME" "$INSTALL" --force --target claude >"$TMPROOT/verify-fix-claude.out" 2>&1
 
-# Antigravity rules without trigger: always_on fail --verify
-printf '# rule without frontmatter\n' >"$VERIFY_ALL_HOME/.gemini/config/rules/HARNESS.md"
+printf '# corrupted bundle\n' >"$VERIFY_ALL_HOME/.gemini/config/skills/_harness/HARNESS.md"
 rc=0
 HOME="$VERIFY_ALL_HOME" "$INSTALL" --verify --target antigravity >"$TMPROOT/verify-bad-agy.out" 2>&1 || rc=$?
-[ "$rc" -eq 1 ] || { cat "$TMPROOT/verify-bad-agy.out" >&2; fail "--verify fails when antigravity rule lacks trigger: always_on (got $rc)"; }
+[ "$rc" -eq 1 ] || { cat "$TMPROOT/verify-bad-agy.out" >&2; fail "--verify fails when antigravity skills/_harness/HARNESS.md is corrupted (got $rc)"; }
 HOME="$VERIFY_ALL_HOME" "$INSTALL" --force --target antigravity >"$TMPROOT/verify-fix-agy.out" 2>&1
 
 # Non-OpenCode target with independent state directory fails --verify
@@ -2572,351 +2520,18 @@ if grep -qF "tip: T3 Code detected" "$TMPROOT/no-t3-tip.out"; then
   fail "non-existent T3_USERDATA_DIR does not trigger T3 Code detected tip"
 fi
 
-# 76c. Spec compliance: exact target path matching in opencode.json, top-level instructions key only,
-# and harness-specific artifact discovery (ignoring generic skills/ directories).
-printf '{"instructions": ["/some/other/dir/HARNESS.md", "/some/other/dir/PROVIDERS.md"]}\n' >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-wrong-path.out" 2>&1 || rc=$?
-if grep -qF '[OK] opencode.json' "$TMPROOT/verify-wrong-path.out"; then
-  cat "$TMPROOT/verify-wrong-path.out" >&2
-  fail "--verify does not report [OK] when opencode.json points to HARNESS.md/PROVIDERS.md in another directory"
-fi
-grep -qF '[WARN] opencode.json' "$TMPROOT/verify-wrong-path.out" || fail "--verify warns when opencode.json points to wrong directory"
-
-printf '{"nested": {"instructions": ["%s/HARNESS.md", "%s/PROVIDERS.md"]}}\n' "$VERIFY_DEST" "$VERIFY_DEST" >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-nested-inst.out" 2>&1 || rc=$?
-if grep -qF '[OK] opencode.json' "$TMPROOT/verify-nested-inst.out"; then
-  cat "$TMPROOT/verify-nested-inst.out" >&2
-  fail "--verify does not report [OK] when instructions key is nested inside another object"
-fi
-grep -qF '[WARN] opencode.json' "$TMPROOT/verify-nested-inst.out" || fail "--verify warns when top-level instructions key is missing"
-
-printf '{"instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"]}\n' >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-tilde-inst.out" 2>&1 || rc=$?
-grep -qF '[OK] opencode.json includes HARNESS.md and PROVIDERS.md' "$TMPROOT/verify-tilde-inst.out" || {
-  cat "$TMPROOT/verify-tilde-inst.out" >&2
-  fail "--verify accepts tilde-prefixed target paths in opencode.json"
-}
-
-printf '{"instructions": ["%s/HARNESS.md", "%s/PROVIDERS.md"], "instructions": []}\n' "$VERIFY_DEST" "$VERIFY_DEST" >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-dup-inst.out" 2>&1 || rc=$?
-if grep -qF '[OK] opencode.json' "$TMPROOT/verify-dup-inst.out"; then
-  cat "$TMPROOT/verify-dup-inst.out" >&2
-  fail "--verify does not report [OK] when last duplicate top-level instructions key omits harness files"
-fi
-grep -qF '[WARN] opencode.json' "$TMPROOT/verify-dup-inst.out" || fail "--verify warns when last duplicate top-level instructions key omits harness files"
-
-# Project-relative names and malformed home-prefixed absolute paths cannot
-# register global files for an arbitrary project.
-for prefix in '' './' "~/$VERIFY_DEST/"; do
-  printf '{"instructions": ["%sHARNESS.md", "%sPROVIDERS.md"]}\n' "$prefix" "$prefix" >"$VERIFY_DEST/opencode.json"
-  HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-global-paths.out" 2>&1
-  grep -qF '[WARN] opencode.json' "$TMPROOT/verify-global-paths.out" || fail "verify requires global paths"
-done
-
-# 76d. Validate string escapes and use the last top-level instructions value.
-json_regression_failures=0
-for invalid_escape in '\q' '\u123' '\u12xz'; do
-  printf '{"other": "%s", "instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"]}\n' "$invalid_escape" >"$VERIFY_DEST/opencode.json"
-  rc=0
-  HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-invalid-escape.out" 2>&1 || rc=$?
-  if grep -qF '[OK] opencode.json' "$TMPROOT/verify-invalid-escape.out" ||
-     ! grep -qF '[WARN] opencode.json' "$TMPROOT/verify-invalid-escape.out"; then
-    printf 'regression: --verify must reject JSON escape %s\n' "$invalid_escape" >&2
-    json_regression_failures=$((json_regression_failures + 1))
-  fi
-done
-
-printf '%s\n' '{"instructions": "none", "instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"]}' >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-dup-nonarray.out" 2>&1 || rc=$?
-if ! grep -qF '[OK] opencode.json includes HARNESS.md and PROVIDERS.md' "$TMPROOT/verify-dup-nonarray.out"; then
-  printf 'regression: --verify must accept a valid instructions array after a non-array duplicate\n' >&2
-  json_regression_failures=$((json_regression_failures + 1))
-fi
-[ "$json_regression_failures" -eq 0 ] || fail "JSON parser regressions ($json_regression_failures failures)"
-pass "--verify rejects invalid JSON string escapes and accepts the effective last instructions array"
-
-printf '%s\n' '{"other": "\"\\\/\b\f\n\r\t\u00aF", "instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"]}' >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-valid-escapes.out" 2>&1 || rc=$?
-grep -qF '[OK] opencode.json includes HARNESS.md and PROVIDERS.md' "$TMPROOT/verify-valid-escapes.out" || fail "--verify accepts all valid JSON string escapes"
-pass "--verify accepts all valid JSON string escapes"
-
-printf '%s\n' '{"instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"], "instructions": "none"}' >"$VERIFY_DEST/opencode.json"
-rc=0
-HOME="$VERIFY_HOME" "$INSTALL" --verify >"$TMPROOT/verify-last-nonarray.out" 2>&1 || rc=$?
-if grep -qF '[OK] opencode.json' "$TMPROOT/verify-last-nonarray.out"; then
-  fail "--verify rejects a final non-array instructions value"
-fi
-grep -qF '[WARN] opencode.json' "$TMPROOT/verify-last-nonarray.out" || fail "--verify warns about a final non-array instructions value"
-pass "--verify rejects a final non-array instructions value"
-
-# 81. OpenCode installs wire the copied harness into user-owned config safely.
+# 81. OpenCode installs never create or modify user-owned opencode.json/opencode.jsonc.
 OC_WIRE_HOME="$TMPROOT/oc-wire-home"
-HOME="$OC_WIRE_HOME" "$INSTALL" --force --prune </dev/null >"$TMPROOT/oc-wire-first.out" 2>&1 || fail "81: fresh OpenCode wiring install exits 0"
-OC_WIRE_CONFIG="$OC_WIRE_HOME/.config/opencode/opencode.json"
-[ -f "$OC_WIRE_CONFIG" ] || fail "81: fresh install creates OpenCode config"
-grep -qF 'HARNESS.md' "$OC_WIRE_CONFIG" && grep -qF 'PROVIDERS.md' "$OC_WIRE_CONFIG" || fail "81: fresh OpenCode config wires HARNESS.md and PROVIDERS.md"
-grep -qF '"instructions"' "$OC_WIRE_CONFIG" || fail "81: fresh OpenCode config contains instructions"
-cp "$OC_WIRE_CONFIG" "$TMPROOT/oc-wire-first.snap"
-HOME="$OC_WIRE_HOME" "$INSTALL" --force --prune </dev/null >"$TMPROOT/oc-wire-second.out" 2>&1 || fail "81: repeated wiring install exits 0"
-cmp -s "$TMPROOT/oc-wire-first.snap" "$OC_WIRE_CONFIG" || fail "81: repeated --force --prune install is idempotent"
-grep -qF 'opencode.json' "$OC_WIRE_HOME/.config/opencode/.harness-manifest" && fail "81: user-owned OpenCode config is unmanaged by manifest"
-
-# JSONC is the active config when present; preserve comments, trailing commas, and settings.
-OC_JSONC_HOME="$TMPROOT/oc-jsonc-home"
-mkdir -p "$OC_JSONC_HOME/.config/opencode"
-cat >"$OC_JSONC_HOME/.config/opencode/opencode.jsonc" <<'JSONC'
-{
-  // Keep this comment through installer wiring.
-  "otherSetting": true,
-  "instructions": ["./HARNESS.md",],
-}
-JSONC
-HOME="$OC_JSONC_HOME" "$INSTALL" --force --prune </dev/null >"$TMPROOT/oc-jsonc.out" 2>&1 || fail "81: JSONC wiring install exits 0"
-OC_JSONC_CANON="$(cd "$OC_JSONC_HOME/.config/opencode" && pwd -P)"
-grep -qF '// Keep this comment through installer wiring.' "$OC_JSONC_HOME/.config/opencode/opencode.jsonc" || fail "81: JSONC comment is preserved"
-grep -qF '"otherSetting": true' "$OC_JSONC_HOME/.config/opencode/opencode.jsonc" || fail "81: JSONC unrelated setting is preserved"
-grep -qF '"./HARNESS.md"' "$OC_JSONC_HOME/.config/opencode/opencode.jsonc" || fail "81: JSONC relative entry is preserved"
-grep -qF "\"$OC_JSONC_CANON/HARNESS.md\"" "$OC_JSONC_HOME/.config/opencode/opencode.jsonc" && grep -qF "\"$OC_JSONC_CANON/PROVIDERS.md\"" "$OC_JSONC_HOME/.config/opencode/opencode.jsonc" || fail "81: JSONC instructions add both canonical paths"
-[ ! -e "$OC_JSONC_HOME/.config/opencode/opencode.json" ] || fail "81: no competing JSON config is created beside JSONC"
-HOME="$OC_JSONC_HOME" "$INSTALL" --verify </dev/null >"$TMPROOT/oc-jsonc-verify.out" 2>&1 || fail "81: JSONC verify exits 0"
-grep -qF '[OK] opencode.jsonc includes HARNESS.md and PROVIDERS.md' "$TMPROOT/oc-jsonc-verify.out" || fail "81: JSONC verify reports OK"
-
-# Explicit targets and unsafe config shapes must remain safe and verify remains read-only.
-OC_CUSTOM_HOME="$TMPROOT/oc-custom-home"
-OC_CUSTOM_CONFIG="$TMPROOT/custom-opencode/opencode.jsonc"
-mkdir -p "$(dirname "$OC_CUSTOM_CONFIG")"
-printf '{\n  "custom": true,\n}\n' >"$OC_CUSTOM_CONFIG"
-HOME="$OC_CUSTOM_HOME" OPENCODE_CONFIG="$TMPROOT/custom-opencode" "$INSTALL" --force </dev/null >"$TMPROOT/oc-custom.out" 2>&1 || fail "81: custom OPENCODE_CONFIG wiring exits 0"
-OC_CUSTOM_CANON="$(cd "$TMPROOT/custom-opencode" && pwd -P)"
-grep -qF "\"$OC_CUSTOM_CANON/HARNESS.md\"" "$OC_CUSTOM_CONFIG" && grep -qF "\"$OC_CUSTOM_CANON/PROVIDERS.md\"" "$OC_CUSTOM_CONFIG" || fail "81: custom OPENCODE_CONFIG target is wired"
-[ ! -e "$OC_CUSTOM_HOME/.config/opencode/opencode.json" ] || fail "81: custom target leaves default HOME config untouched"
-find "$TMPROOT/custom-opencode" -type f -exec cksum {} + | sort >"$TMPROOT/oc-custom-before.snap"
-HOME="$OC_CUSTOM_HOME" OPENCODE_CONFIG="$TMPROOT/custom-opencode" "$INSTALL" --verify >"$TMPROOT/oc-custom-verify.out" 2>&1 || fail "81: custom target verify exits 0"
-grep -qF '[OK] opencode.jsonc includes HARNESS.md and PROVIDERS.md' "$TMPROOT/oc-custom-verify.out" || fail "81: custom target verify reports OK"
-find "$TMPROOT/custom-opencode" -type f -exec cksum {} + | sort >"$TMPROOT/oc-custom-after.snap"
-cmp -s "$TMPROOT/oc-custom-before.snap" "$TMPROOT/oc-custom-after.snap" || fail "81: --verify does not rewrite OpenCode config"
-
-OC_BAD_HOME="$TMPROOT/oc-bad-home"
-mkdir -p "$OC_BAD_HOME/.config/opencode"
-printf '{ broken\n' >"$OC_BAD_HOME/.config/opencode/opencode.json"
-cp "$OC_BAD_HOME/.config/opencode/opencode.json" "$TMPROOT/oc-bad.snap"
-HOME="$OC_BAD_HOME" "$INSTALL" --force </dev/null >"$TMPROOT/oc-bad.out" 2>&1 || fail "81: malformed user config does not fail install"
-cmp -s "$TMPROOT/oc-bad.snap" "$OC_BAD_HOME/.config/opencode/opencode.json" || fail "81: malformed user config remains intact"
-OC_LINK_HOME="$TMPROOT/oc-link-home"
-mkdir -p "$OC_LINK_HOME/.config/opencode" "$TMPROOT/oc-link-target"
-printf '{"instructions": ["keep"]}\n' >"$TMPROOT/oc-link-target/opencode.json"
-ln -s "$TMPROOT/oc-link-target/opencode.json" "$OC_LINK_HOME/.config/opencode/opencode.json"
-HOME="$OC_LINK_HOME" "$INSTALL" --force </dev/null >"$TMPROOT/oc-link.out" 2>&1 || fail "81: symlinked user config does not fail install"
-[ -L "$OC_LINK_HOME/.config/opencode/opencode.json" ] || fail "81: config symlink remains intact"
-grep -qF '"keep"' "$TMPROOT/oc-link-target/opencode.json" || fail "81: symlink target remains intact"
-pass "OpenCode config wiring preserves user config, JSONC, idempotency, and read-only verify"
-
-# 81b. Additional OpenCode config wiring edge cases: multi-target, preflight atomicity,
-# permissions, no-op inode preservation, non-array instructions, read-only, FIFO, and missing python.
-OC_ALL_HOME="$TMPROOT/oc-all-home"
-HOME="$OC_ALL_HOME" "$INSTALL" --target all </dev/null >"$TMPROOT/oc-all.out" 2>&1 || fail "81b: --target all exits 0"
-[ -f "$OC_ALL_HOME/.config/opencode/opencode.json" ] || fail "81b: --target all creates OpenCode config"
-python3 -c 'import os,stat,sys; assert stat.S_IMODE(os.stat(sys.argv[1]).st_mode)==0o600' \
-  "$OC_ALL_HOME/.config/opencode/opencode.json" || fail "81b: new OpenCode config is private (0600)"
-HOME="$OC_ALL_HOME" "$INSTALL" --target all --verify </dev/null >"$TMPROOT/oc-all-verify.out" 2>&1 || fail "81b: --target all --verify exits 0"
-grep -qF '[OK] opencode.json includes HARNESS.md and PROVIDERS.md' "$TMPROOT/oc-all-verify.out" || fail "81b: --target all --verify reports opencode.json OK"
-
-# Multi-target preflight abort leaves OpenCode config uncreated.
-OC_PF_HOME="$TMPROOT/oc-pf-home"
-mkdir -p "$OC_PF_HOME/.codex"
-printf 'collision\n' >"$OC_PF_HOME/.codex/HARNESS.md"
-rc=0
-HOME="$OC_PF_HOME" "$INSTALL" --target opencode,codex </dev/null >"$TMPROOT/oc-pf.out" 2>&1 || rc=$?
-[ "$rc" -eq 1 ] || fail "81b: multi-target collision aborts with exit 1 (got $rc)"
-[ ! -e "$OC_PF_HOME/.config/opencode/opencode.json" ] || fail "81b: preflight abort creates no OpenCode config"
-
-# Fresh install without --force into dir with existing user opencode.json preserves settings and mode;
-# repeated install is a true no-op (inode unchanged).
-OC_EXIST_HOME="$TMPROOT/oc-exist-home"
-mkdir -p "$OC_EXIST_HOME/.config/opencode"
-printf '{\n  "theme": "dark" // keep inline comment\n}\n' >"$OC_EXIST_HOME/.config/opencode/opencode.json"
-chmod 0640 "$OC_EXIST_HOME/.config/opencode/opencode.json"
-HOME="$OC_EXIST_HOME" "$INSTALL" </dev/null >"$TMPROOT/oc-exist.out" 2>&1 || fail "81b: fresh install without --force updates existing opencode.json"
-python3 -c 'import os,stat,sys; assert stat.S_IMODE(os.stat(sys.argv[1]).st_mode)==0o640' \
-  "$OC_EXIST_HOME/.config/opencode/opencode.json" || fail "81b: existing opencode.json mode (0640) is preserved"
-grep -qF '// keep inline comment' "$OC_EXIST_HOME/.config/opencode/opencode.json" || fail "81b: inline comment on last member is preserved"
-HOME="$OC_EXIST_HOME" "$INSTALL" --verify </dev/null >"$TMPROOT/oc-exist-verify.out" 2>&1 || fail "81b: updated existing opencode.json verifies"
-grep -qF '[OK] opencode.json includes HARNESS.md and PROVIDERS.md' "$TMPROOT/oc-exist-verify.out" || fail "81b: updated existing opencode.json reports OK"
-oc_ino_before="$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_ino)' "$OC_EXIST_HOME/.config/opencode/opencode.json")"
-HOME="$OC_EXIST_HOME" "$INSTALL" --force </dev/null >"$TMPROOT/oc-noop.out" 2>&1 || fail "81b: no-op reinstall exits 0"
-oc_ino_after="$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_ino)' "$OC_EXIST_HOME/.config/opencode/opencode.json")"
-[ "$oc_ino_before" = "$oc_ino_after" ] || fail "81b: no-op reinstall does not rewrite opencode.json"
-
-# Non-array instructions, read-only config, FIFO, and missing HARNESS_PYTHON remain safe.
-printf '{"instructions": "none"}\n' >"$OC_EXIST_HOME/.config/opencode/opencode.json"
-cp "$OC_EXIST_HOME/.config/opencode/opencode.json" "$TMPROOT/oc-nonarr.snap"
-HOME="$OC_EXIST_HOME" "$INSTALL" --force </dev/null >"$TMPROOT/oc-nonarr.out" 2>&1 || fail "81b: non-array instructions does not fail install"
-cmp -s "$TMPROOT/oc-nonarr.snap" "$OC_EXIST_HOME/.config/opencode/opencode.json" || fail "81b: non-array instructions remains intact"
-grep -qF 'non-array instructions value' "$TMPROOT/oc-nonarr.out" || fail "81b: non-array instructions warns"
-
-printf '{"theme": "dark"}\n' >"$OC_EXIST_HOME/.config/opencode/opencode.json"
-cp "$OC_EXIST_HOME/.config/opencode/opencode.json" "$TMPROOT/oc-ro.snap"
-chmod 0444 "$OC_EXIST_HOME/.config/opencode/opencode.json"
-# Simulate a privileged caller without requiring root in CI.
-OC_FAULT_SITE="$TMPROOT/oc-fault-site"
-mkdir -p "$OC_FAULT_SITE"
-cat >"$OC_FAULT_SITE/sitecustomize.py" <<'PYHOOK'
-import errno
-import os
-
-config_path = os.path.realpath(os.environ["TEST_OC_CONFIG"])
-
-if os.environ.get("TEST_OC_FAULT") == "writable":
-    original_access = os.access
-    def access(path, mode, *args, **kwargs):
-        if path == config_path and mode == os.W_OK:
-            return True
-        return original_access(path, mode, *args, **kwargs)
-    os.access = access
-elif os.environ.get("TEST_OC_FAULT") == "link":
-    original_link = os.link
-    def link(src, dst, *args, **kwargs):
-        if dst == config_path:
-            raise OSError(errno.EOPNOTSUPP, "injected hard-link failure")
-        return original_link(src, dst, *args, **kwargs)
-    os.link = link
-PYHOOK
-OC_LINK_FAIL_HOME="$TMPROOT/oc-link-fail-home"
-OC_LINK_FAIL_CFG="$OC_LINK_FAIL_HOME/.config/opencode/opencode.json"
-HOME="$OC_LINK_FAIL_HOME" PYTHONPATH="$OC_FAULT_SITE" TEST_OC_FAULT=link TEST_OC_CONFIG="$OC_LINK_FAIL_CFG" \
-  "$INSTALL" --target opencode </dev/null >"$TMPROOT/oc-create-failed.out" 2>&1 || fail "install warns on failed atomic creation"
-grep -qF 'warning: could not update' "$TMPROOT/oc-create-failed.out" || fail "missing atomic creation warning"
-[ ! -e "$OC_LINK_FAIL_CFG" ] || fail "failed atomic creation left a config"
-[ -z "$(find "${OC_LINK_FAIL_CFG%/*}" -name '.opencode-config.*.tmp' -print)" ] || fail "failed atomic creation left a temp file"
-
-PYTHONPATH="$OC_FAULT_SITE" TEST_OC_FAULT=writable TEST_OC_CONFIG="$OC_EXIST_HOME/.config/opencode/opencode.json" \
-HOME="$OC_EXIST_HOME" "$INSTALL" --force </dev/null >"$TMPROOT/oc-ro.out" 2>&1 || fail "81b: read-only config does not fail install"
-grep -qF 'warning: could not update' "$TMPROOT/oc-ro.out" || fail "read-only config warns even when access reports writable"
-cmp -s "$TMPROOT/oc-ro.snap" "$OC_EXIST_HOME/.config/opencode/opencode.json" || fail "81b: read-only config remains intact"
-chmod 0644 "$OC_EXIST_HOME/.config/opencode/opencode.json"
-
-rm -f "$OC_EXIST_HOME/.config/opencode/opencode.json"
-mkfifo "$OC_EXIST_HOME/.config/opencode/opencode.json"
-HOME="$OC_EXIST_HOME" claude_settings_run_bounded "$INSTALL" --force </dev/null >"$TMPROOT/oc-fifo.out" 2>&1 || fail "81b: FIFO opencode.json does not hang or fail install"
-[ -p "$OC_EXIST_HOME/.config/opencode/opencode.json" ] || fail "81b: FIFO opencode.json remains intact"
-HOME="$OC_EXIST_HOME" claude_settings_run_bounded "$INSTALL" --verify </dev/null >"$TMPROOT/oc-fifo-verify.out" 2>&1 || fail "81b: FIFO opencode.json does not hang verify"
-grep -qF '[WARN] opencode.json' "$TMPROOT/oc-fifo-verify.out" || fail "81b: FIFO opencode.json warns on verify"
-rm -f "$OC_EXIST_HOME/.config/opencode/opencode.json"
-
-HOME="$TMPROOT/oc-nopy-home" HARNESS_PYTHON="$TMPROOT/missing-python" "$INSTALL" </dev/null >"$TMPROOT/oc-nopy.out" 2>&1 || fail "81b: missing HARNESS_PYTHON warns and exits 0"
-grep -qF "$TMPROOT/missing-python not found" "$TMPROOT/oc-nopy.out" || fail "81b: missing HARNESS_PYTHON prints warning"
-pass "OpenCode config wiring handles multi-target, preflight, permissions, no-op, non-array, read-only, FIFO, and missing python"
-
-# 81c. Regressions: relative instructions do not satisfy apply, matching ~/ entries do,
-# CRLF line endings are preserved verbatim, and concurrent in-place edits are not overwritten.
-OC_REL_HOME="$TMPROOT/oc-rel-home"
-mkdir -p "$OC_REL_HOME/.config/opencode"
-printf '{"instructions": ["./HARNESS.md", "PROVIDERS.md"]}\n' >"$OC_REL_HOME/.config/opencode/opencode.json"
-HOME="$OC_REL_HOME" "$INSTALL" --target opencode </dev/null >"$TMPROOT/oc-rel.out" 2>&1 || fail "81c: install over relative instructions exits 0"
-OC_REL_CANON="$(cd "$OC_REL_HOME/.config/opencode" && pwd -P)"
-python3 - "$OC_REL_HOME/.config/opencode/opencode.json" "$OC_REL_CANON" <<'PY' || fail "81c: relative entries preserved in order and both canonical paths added"
-import json, sys
-path, canon = sys.argv[1], sys.argv[2]
-with open(path, "r", encoding="utf-8") as fh:
-    doc = json.load(fh)
-want = ["./HARNESS.md", "PROVIDERS.md", f"{canon}/HARNESS.md", f"{canon}/PROVIDERS.md"]
-assert doc["instructions"] == want, f"got {doc['instructions']!r}, want {want!r}"
-PY
-oc_rel_ino_before="$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_ino)' "$OC_REL_HOME/.config/opencode/opencode.json")"
-HOME="$OC_REL_HOME" "$INSTALL" --target opencode --force </dev/null >"$TMPROOT/oc-rel-again.out" 2>&1 || fail "81c: repeat install over wired relative config exits 0"
-oc_rel_ino_after="$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_ino)' "$OC_REL_HOME/.config/opencode/opencode.json")"
-[ "$oc_rel_ino_before" = "$oc_rel_ino_after" ] || fail "81c: repeat install after canonical wiring is a no-op"
-
-# Matching ~/ entries already satisfy apply without duplication.
-OC_TILDE_HOME="$TMPROOT/oc-tilde-home"
-mkdir -p "$OC_TILDE_HOME/.config/opencode"
-printf '{"instructions": ["~/.config/opencode/HARNESS.md", "~/.config/opencode/PROVIDERS.md"]}\n' >"$OC_TILDE_HOME/.config/opencode/opencode.json"
-oc_tilde_ino_before="$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_ino)' "$OC_TILDE_HOME/.config/opencode/opencode.json")"
-HOME="$OC_TILDE_HOME" "$INSTALL" --target opencode </dev/null >"$TMPROOT/oc-tilde.out" 2>&1 || fail "81c: install over matching ~/ instructions exits 0"
-oc_tilde_ino_after="$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_ino)' "$OC_TILDE_HOME/.config/opencode/opencode.json")"
-[ "$oc_tilde_ino_before" = "$oc_tilde_ino_after" ] || fail "81c: matching ~/ entries satisfy apply as a no-op"
-
-# CRLF newline fidelity is preserved for both array patching and adding instructions.
-OC_CRLF_HOME="$TMPROOT/oc-crlf-home"
-mkdir -p "$OC_CRLF_HOME/.config/opencode"
-python3 - "$OC_CRLF_HOME/.config/opencode/opencode.jsonc" <<'PY'
-import sys
-with open(sys.argv[1], "wb") as fh:
-    fh.write(
-        b'{\r\n'
-        b'  // keep crlf comment\r\n'
-        b'  "theme": "dark",\r\n'
-        b'  "instructions": [\r\n'
-        b'    "./HARNESS.md"\r\n'
-        b'  ]\r\n'
-        b'}\r\n'
-    )
-PY
-HOME="$OC_CRLF_HOME" "$INSTALL" --target opencode </dev/null >"$TMPROOT/oc-crlf-arr.out" 2>&1 || fail "81c: CRLF array install exits 0"
-OC_CRLF_CANON="$(cd "$OC_CRLF_HOME/.config/opencode" && pwd -P)"
-python3 - "$OC_CRLF_HOME/.config/opencode/opencode.jsonc" "$OC_CRLF_CANON" <<'PY' || fail "81c: CRLF preserved when patching instructions array"
-import sys
-raw = open(sys.argv[1], "rb").read()
-canon = sys.argv[2].encode("utf-8")
-assert b"\r\n" in raw, "expected CRLF line endings"
-assert b"\n" not in raw.replace(b"\r\n", b""), f"found bare LF in {raw!r}"
-assert b"// keep crlf comment\r\n" in raw
-assert b'"./HARNESS.md"' in raw
-assert (b'"' + canon + b'/HARNESS.md"') in raw
-assert (b'"' + canon + b'/PROVIDERS.md"') in raw
-PY
-HOME="$OC_CRLF_HOME" "$INSTALL" --target opencode --verify </dev/null >"$TMPROOT/oc-crlf-arr-verify.out" 2>&1 || fail "81c: CRLF array verify exits 0"
-grep -qF '[OK] opencode.jsonc includes HARNESS.md and PROVIDERS.md' "$TMPROOT/oc-crlf-arr-verify.out" || fail "81c: CRLF array verify reports OK"
-
-python3 - "$OC_CRLF_HOME/.config/opencode/opencode.jsonc" <<'PY'
-import sys
-with open(sys.argv[1], "wb") as fh:
-    fh.write(b'{\r\n  "theme": "dark"\r\n}\r\n')
-PY
-HOME="$OC_CRLF_HOME" "$INSTALL" --target opencode --force </dev/null >"$TMPROOT/oc-crlf-obj.out" 2>&1 || fail "81c: CRLF object-add install exits 0"
-python3 - "$OC_CRLF_HOME/.config/opencode/opencode.jsonc" "$OC_CRLF_CANON" <<'PY' || fail "81c: CRLF preserved when adding instructions member"
-import sys
-raw = open(sys.argv[1], "rb").read()
-canon = sys.argv[2].encode("utf-8")
-assert b"\r\n" in raw, "expected CRLF line endings"
-assert b"\n" not in raw.replace(b"\r\n", b""), f"found bare LF in {raw!r}"
-assert (b'"' + canon + b'/HARNESS.md"') in raw
-assert (b'"' + canon + b'/PROVIDERS.md"') in raw
-PY
-
-# Concurrent in-place edit (same dev/inode, changed size/mtime/ctime) aborts replacement.
-OC_RACE_HOME="$TMPROOT/oc-race-home"
-OC_RACE_SITE="$TMPROOT/oc-race-site"
-mkdir -p "$OC_RACE_HOME/.config/opencode" "$OC_RACE_SITE"
-printf '{"theme": "dark"}\n' >"$OC_RACE_HOME/.config/opencode/opencode.json"
-cat >"$OC_RACE_SITE/sitecustomize.py" <<'PY'
-import os, tempfile
-_target = os.environ.get("HARNESS_RACE_TARGET")
-_orig = tempfile.mkstemp
-_fired = False
-def _hook(*args, **kwargs):
-    global _fired
-    if _target and not _fired and os.path.exists(_target):
-        _fired = True
-        with open(_target, "r+b") as fh:
-            fh.seek(0)
-            fh.write(b'{"theme": "concurrent-inplace-edit"}\n')
-            fh.truncate()
-            fh.flush()
-    return _orig(*args, **kwargs)
-tempfile.mkstemp = _hook
-PY
-HOME="$OC_RACE_HOME" PYTHONPATH="$OC_RACE_SITE${PYTHONPATH:+:$PYTHONPATH}" HARNESS_RACE_TARGET="$OC_RACE_HOME/.config/opencode/opencode.json" \
-  "$INSTALL" --target opencode </dev/null >"$TMPROOT/oc-race.out" 2>&1 || fail "81c: concurrent in-place edit does not fail install"
-grep -qF '"concurrent-inplace-edit"' "$OC_RACE_HOME/.config/opencode/opencode.json" || fail "81c: concurrent in-place edit is preserved instead of overwritten"
-grep -qF 'warning: could not update' "$TMPROOT/oc-race.out" || fail "81c: concurrent in-place edit warns"
-pass "OpenCode config wiring adds canonical paths over relative entries, preserves CRLF, and guards concurrent in-place edits"
+HOME="$OC_WIRE_HOME" "$INSTALL" --force --prune </dev/null >"$TMPROOT/oc-wire-first.out" 2>&1 || fail "81: fresh OpenCode install exits 0"
+[ ! -e "$OC_WIRE_HOME/.config/opencode/opencode.json" ] || fail "81: fresh install does not create user opencode.json"
+mkdir -p "$OC_WIRE_HOME/.config/opencode"
+printf '{"theme": "dark", "instructions": ["AGENTS.md"]}\n' >"$OC_WIRE_HOME/.config/opencode/opencode.json"
+cp "$OC_WIRE_HOME/.config/opencode/opencode.json" "$TMPROOT/oc-wire-first.snap"
+HOME="$OC_WIRE_HOME" "$INSTALL" --force --prune </dev/null >"$TMPROOT/oc-wire-second.out" 2>&1 || fail "81: repeated install exits 0"
+cmp -s "$TMPROOT/oc-wire-first.snap" "$OC_WIRE_HOME/.config/opencode/opencode.json" || fail "81: existing user opencode.json is left untouched"
+HOME="$OC_WIRE_HOME" "$INSTALL" --verify </dev/null >"$TMPROOT/oc-wire-verify.out" 2>&1 || fail "81: OpenCode on-demand verify exits 0"
+grep -qF '[OK] on-demand harness files: HARNESS.md, PROVIDERS.md' "$TMPROOT/oc-wire-verify.out" || fail "81: OpenCode verify reports on-demand harness OK"
+pass "OpenCode install and verify keep user opencode.json untouched in on-demand mode"
 
 GENERIC_SKILLS_HOME="$TMPROOT/generic-skills-home"
 HOME="$GENERIC_SKILLS_HOME" "$INSTALL" --target opencode >"$TMPROOT/generic-skills-install.out" 2>&1
@@ -3597,9 +3212,7 @@ for pm_root in .config/opencode .codex .gemini/config .claude; do
   grep -qxF '# pm jira' "$PM_ALL_HOME/$pm_root/.harness-manifest" || fail "80d: --target all forwards --pm to $pm_root"
   grep -qxF 'backlog_tracker: jira' "$PM_ALL_HOME/$pm_root/PROVIDERS.md" || fail "80d: $pm_root/PROVIDERS.md renders the tracker"
 done
-grep -qxF 'backlog_tracker: jira' "$PM_ALL_HOME/.codex/AGENTS.md" || fail "80d: codex AGENTS.md carries backlog_tracker"
-grep -qxF 'backlog_tracker: jira' "$PM_ALL_HOME/.claude/CLAUDE.md" || fail "80d: claude CLAUDE.md carries backlog_tracker"
-grep -qxF 'backlog_tracker: jira' "$PM_ALL_HOME/.gemini/config/rules/PROVIDERS.md" || fail "80d: antigravity rules/PROVIDERS.md carries backlog_tracker"
+grep -qxF 'backlog_tracker: jira' "$PM_ALL_HOME/.gemini/config/skills/_harness/PROVIDERS.md" || fail "80d: antigravity skills/_harness/PROVIDERS.md carries backlog_tracker"
 HOME="$PM_ALL_HOME" "$INSTALL" --verify </dev/null >"$TMPROOT/pm-all-verify.out" 2>&1 || { cat "$TMPROOT/pm-all-verify.out" >&2; fail "80d: --verify accepts installs carrying ## Project management"; }
 if script -qec true /dev/null >/dev/null 2>&1; then
   PM_TTY_DEST="$TMPROOT/pm-tty"
@@ -4714,20 +4327,20 @@ OPENCODE_CONFIG="$runtime_ag_oc" \
   fail "81d: isolated Antigravity install exits 0"
 }
 
-runtime_ag_rule="$runtime_ag_dest/rules/HARNESS.md"
-[ -f "$runtime_ag_rule" ] ||
-  fail "81d: Antigravity rule file exists at rules/HARNESS.md"
+runtime_ag_harness="$runtime_ag_dest/skills/_harness/HARNESS.md"
+[ -f "$runtime_ag_harness" ] ||
+  fail "81d: Antigravity on-demand harness exists at skills/_harness/HARNESS.md"
 
-grep -qF '# Cybernetic SDLC Harness' "$runtime_ag_rule" ||
-  fail "81d: Antigravity rule file carries harness header"
+grep -qF '# Cybernetic SDLC Harness' "$runtime_ag_harness" ||
+  fail "81d: Antigravity on-demand harness carries harness header"
 
-grep -qF 'Runtime & Process Cleanup contract at verification exit and every finish/stop' "$runtime_ag_rule" ||
-  fail "81d: Antigravity rule output preserves cleanup binding"
+grep -qF 'Runtime & Process Cleanup contract at verification exit and every finish/stop' "$runtime_ag_harness" ||
+  fail "81d: Antigravity on-demand harness preserves cleanup binding"
 
-[ "$(wc -c <"$runtime_ag_rule")" -lt 24000 ] ||
-  fail "81d: Antigravity rule stays below 24000 bytes"
+[ "$(wc -c <"$runtime_ag_harness")" -lt 24000 ] ||
+  fail "81d: Antigravity on-demand harness stays below 24000 bytes"
 
-pass "81d: installed cleanup contracts and Antigravity rule limit"
+pass "81d: installed cleanup contracts and Antigravity on-demand harness limit"
 
 printf 'all install tests passed (%d passed, 0 failed)\n' "$passed"
 

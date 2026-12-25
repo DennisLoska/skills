@@ -467,9 +467,10 @@ def test_contracts():
 
     payload_checks = [
         ('rendered_opencode_HARNESS.md', target_all_home / '.config/opencode/HARNESS.md'),
-        ('rendered_codex_AGENTS.md', target_all_home / '.codex/AGENTS.md'),
-        ('rendered_claude_CLAUDE.md', target_all_home / '.claude/CLAUDE.md'),
-        ('rendered_antigravity_rules_HARNESS.md', target_all_home / '.gemini/config/rules/HARNESS.md'),
+        ('rendered_codex_HARNESS.md', target_all_home / '.codex/HARNESS.md'),
+        ('rendered_claude_HARNESS.md', target_all_home / '.claude/HARNESS.md'),
+        ('rendered_antigravity_HARNESS.md', target_all_home / '.gemini/config/HARNESS.md'),
+        ('rendered_antigravity_bundle_HARNESS.md', target_all_home / '.gemini/config/skills/_harness/HARNESS.md'),
     ]
     for label, ppath in payload_checks:
         assert ppath.exists(), f"missing rendered payload {ppath}"

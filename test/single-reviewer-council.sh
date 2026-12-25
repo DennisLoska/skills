@@ -197,26 +197,27 @@ HOME="$HOST_HOME" "$INSTALL" --target all --pm none </dev/null >"$TMPROOT/instal
   fail "install.sh --target all --pm none failed"
 }
 
-# 6a. Check compiled payload presence and size limits
+# 6a. Check installed on-demand payload presence and size limits
 for check_tuple in \
-  "$HOST_HOME/.codex/AGENTS.md:32768" \
-  "$HOST_HOME/.claude/CLAUDE.md:32768" \
-  "$HOST_HOME/.gemini/config/rules/HARNESS.md:24000" \
-  "$HOST_HOME/.gemini/config/rules/PROVIDERS.md:24000" \
+  "$HOST_HOME/.codex/HARNESS.md:24000" \
+  "$HOST_HOME/.claude/HARNESS.md:24000" \
+  "$HOST_HOME/.gemini/config/HARNESS.md:24000" \
+  "$HOST_HOME/.gemini/config/skills/_harness/HARNESS.md:24000" \
+  "$HOST_HOME/.gemini/config/skills/_harness/PROVIDERS.md:24000" \
   "$HOST_HOME/.config/opencode/HARNESS.md:24000"; do
   file="${check_tuple%%:*}"
   cap="${check_tuple##*:}"
-  [ -f "$file" ] || fail "compiled target file missing: $file"
+  [ -f "$file" ] || fail "installed target file missing: $file"
   size="$(wc -c <"$file")"
-  [ "$size" -lt "$cap" ] || fail "compiled file $file size ($size bytes) exceeds cap ($cap bytes)"
+  [ "$size" -lt "$cap" ] || fail "installed file $file size ($size bytes) exceeds cap ($cap bytes)"
 done
-pass "compiled host payloads exist and stay within instruction size limits"
+pass "installed on-demand host payloads exist and stay within instruction size limits"
 
-# 6b. Compiled contracts propagate mode=single
-grep -qE 'mode=single' "$HOST_HOME/.codex/AGENTS.md" || fail "compiled .codex/AGENTS.md missing mode=single"
-grep -qE 'mode=single' "$HOST_HOME/.claude/CLAUDE.md" || fail "compiled .claude/CLAUDE.md missing mode=single"
-grep -qE 'mode=single' "$HOST_HOME/.gemini/config/rules/HARNESS.md" || fail "compiled .gemini/config/rules/HARNESS.md missing mode=single"
-pass "compiled host contracts propagate mode=single across all target hosts"
+# 6b. Installed contracts propagate mode=single
+grep -qE 'mode=single' "$HOST_HOME/.codex/HARNESS.md" || fail "installed .codex/HARNESS.md missing mode=single"
+grep -qE 'mode=single' "$HOST_HOME/.claude/HARNESS.md" || fail "installed .claude/HARNESS.md missing mode=single"
+grep -qE 'mode=single' "$HOST_HOME/.gemini/config/skills/_harness/HARNESS.md" || fail "installed .gemini/config/skills/_harness/HARNESS.md missing mode=single"
+pass "installed host contracts propagate mode=single across all target hosts"
 
 
 # ==============================================================================
@@ -299,8 +300,8 @@ quality_prompt = (root / 'skills/dispatch/quality-reviewer-prompt.md').read_text
 assert 'full 3-seat branch loop' not in quality_prompt, 'quality prompt keeps obsolete 3-seat loop'
 assert 'full configured council branch loop' in quality_prompt, \
     'quality prompt must reference full configured council branch loop'
-for harness in ('.codex/AGENTS.md', '.claude/CLAUDE.md', '.gemini/config/rules/HARNESS.md',
-                '.config/opencode/HARNESS.md'):
+for harness in ('.codex/HARNESS.md', '.claude/HARNESS.md', '.gemini/config/HARNESS.md',
+                '.gemini/config/skills/_harness/HARNESS.md', '.config/opencode/HARNESS.md'):
     text = (home / harness).read_text()
     require(text, canonical, 'council_member:', 'council_verdict: SKIPPED',
             'green actual verification', 'The same model may author and review.',
@@ -326,17 +327,18 @@ HOME="$CLAUDE_HOME" CLAUDE_CONFIG_DIR="$CLAUDE_CFG" "$INSTALL" --target claude -
   fail "install.sh --target claude --profile claude --pm none failed"
 }
 
-CLAUDE_MD="$CLAUDE_CFG/CLAUDE.md"
-[ -f "$CLAUDE_MD" ] || fail "compiled CLAUDE.md missing: $CLAUDE_MD"
-claude_size="$(wc -c <"$CLAUDE_MD")"
-[ "$claude_size" -lt 32768 ] || fail "compacted CLAUDE.md size ($claude_size bytes) exceeds 32768 limit"
+CLAUDE_PROVIDERS="$CLAUDE_CFG/PROVIDERS.md"
+[ -f "$CLAUDE_PROVIDERS" ] || fail "installed Claude PROVIDERS.md missing: $CLAUDE_PROVIDERS"
+[ ! -e "$CLAUDE_CFG/CLAUDE.md" ] || fail "installer should not generate user-owned CLAUDE.md"
+claude_size="$(wc -c <"$CLAUDE_PROVIDERS")"
+[ "$claude_size" -lt 24000 ] || fail "installed Claude PROVIDERS.md size ($claude_size bytes) exceeds 24000 limit"
 
-python3 - "$COUNCIL_MD" "$CLAUDE_MD" <<'PYCOMPACT'
+python3 - "$COUNCIL_MD" "$CLAUDE_PROVIDERS" <<'PYCOMPACT'
 import sys
 from pathlib import Path
 
 council = Path(sys.argv[1]).read_text()
-claude_md = Path(sys.argv[2]).read_text()
+profile_part = Path(sys.argv[2]).read_text()
 
 # 1. Council SKILL.md must define structural table-based captain-seat scoping
 #    (model/provider-agnostic) so prose compaction cannot strip the guardrail.
@@ -347,10 +349,9 @@ for phrase in (
 ):
     assert phrase in council, f"skills/council/SKILL.md missing structural scoping phrase: {phrase}"
 
-# 2. Verify surviving Claude profile tables retain the two-seat council,
+# 2. Verify installed Claude profile tables retain the two-seat council,
 #    shared Astra fallback and single Claude recovery model.
-assert "\n# Claude provider profile\n" in claude_md, "missing appended Claude provider profile in CLAUDE.md"
-profile_part = claude_md.split("\n# Claude provider profile\n", 1)[1]
+assert "# Claude provider profile\n" in profile_part, "missing Claude provider profile heading in PROVIDERS.md"
 
 section = "roles"
 role_rows = []

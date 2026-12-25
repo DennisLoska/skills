@@ -329,10 +329,15 @@ for combo in combos:
                                env=env, capture_output=True, text=True)
         assert check.returncode == 0, f"{combo} {args}: {check.stdout} {check.stderr}"
     assert rendered_providers == (opencode_dir / 'PROVIDERS.md').read_text(), f"refresh changed {combo}"
-    for path, cap in ((home / '.codex/AGENTS.md', 32768), (home / '.claude/CLAUDE.md', 32768),
-                      (home / '.gemini/config/rules/HARNESS.md', 24000),
-                      (home / '.gemini/config/rules/PROVIDERS.md', 24000)):
+    for path, cap in ((home / '.codex/HARNESS.md', 24000), (home / '.claude/HARNESS.md', 24000),
+                      (home / '.gemini/config/HARNESS.md', 24000),
+                      (home / '.gemini/config/skills/_harness/HARNESS.md', 24000),
+                      (home / '.gemini/config/skills/_harness/PROVIDERS.md', 24000)):
         assert path.stat().st_size < cap, str(path)
+    for forbidden in (home / '.codex/AGENTS.md', home / '.claude/CLAUDE.md',
+                      home / '.gemini/config/rules/HARNESS.md',
+                      home / '.gemini/config/rules/PROVIDERS.md'):
+        assert not forbidden.exists(), f"always-on file should not be generated: {forbidden}"
     print(f"ok: dynamic profile --providers {combo}: policy, preference, refresh, verify, doctor, host caps")
 
 print("ALL PROFILES SATISFY UNIVERSAL POLICY AUDIT: 6 shipped identical bodies, 15 generated, 45 all-host install/refresh/verify/doctor runs")
