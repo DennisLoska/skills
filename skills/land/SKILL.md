@@ -5,6 +5,10 @@ description: Use when a branch is done and needs push, PR, merge decision, backl
 
 # Land
 
+## Step 0: Harness Bootstrap
+
+If `# Cybernetic SDLC Harness` (`HARNESS.md`) or the active provider profile (`PROVIDERS.md`) is not already loaded in this session, read `../_harness/HARNESS.md` and `../_harness/PROVIDERS.md` (or `../../HARNESS.md` and `../../PROVIDERS.md`) relative to this skill's directory before acting.
+
 **Context-scoped effort ceiling:** Non-council work, including driver sessions, defaults, advisory/design work, task-reviewer, fixing and testing, must never request or inherit effort above `high`. Only runtime council reviewer-a/b/c seats and fresh captain rulings may use profile-configured `xhigh`; council is the only skill permitting above high, with maximum `xhigh`. `max`, `ultra`, `ultrathink`, `ultracode`, and equivalent higher levels are forbidden everywhere. Verify provider capabilities before dispatch; use explicit provider-native options from `PROVIDERS.md`. Models without `xhigh` support use explicit `high` in council. Unknown/unsafe defaults require an explicit safe option or an unreachable rung; non-council defaults must be verified at most `high`. Shared reviewer contracts do not grant task reviews the council exception. Invoking a skill never changes the driver session or its ceiling.
 
 Finish a development branch: PR body that leads with the problem, then the merge decision, the backlog tickets for deferred council findings, and the handoff back to default.
@@ -22,7 +26,7 @@ Finish a development branch: PR body that leads with the problem, then the merge
    - `## Risk tier` - report the requested tier, effective tier and escalation events from the lossless state artifact. Refresh after every effective-tier change; standalone or legacy full-rigor work reports T3. Include the requested/effective distinction even when unchanged.
    - `## Budget` - report exhausted pools, demotions, backup rungs and degraded or intentionally capped seats from current state.
    - `## Backlog` - present when the state artifact holds `backlog:` lines (findings the council captain deferred, or valid auto-deferred yellows from T2 task review and T1/T2 council): one bullet per entry, `<finding line> (<reason>)`; council keeps it current between rounds. Listed in the PR body for review visibility and filed as tracking issues immediately upon merge (Part 4)
-   - No emdash anywhere. No the word "delete" inside gh command text (use remove/trim/drop, applies to body strings on the same command line); if the body must mention the word, rephrase it; if a PR body edit is needed use `gh pr edit <number> --body-file <file>`, and for branch removal on merge use `gh pr merge` without such a flag, cleanup happens after
+   - No emdash anywhere. Use `gh pr edit <number> --body-file <file>` for PR body edits; for branch cleanup on merge, use `gh pr merge` and clean up local branches afterward
    - Local-only spec/plan (gitignored)? Reference them by path as local files
 4. Save PR URL, announce it.
 
@@ -110,7 +114,7 @@ Run immediately after a successful merge in option 1 (before the handoff), or on
      ```
    - `linear` / `jira`: create one issue per deferred finding through the connected Linear or Jira MCP tools (honor repo `AGENTS.md` if it explicitly retires Linear or Jira). Infer the team/project from context (repo, recent issues, memory) or ask the user once per run; under auto-approve, an unresolvable team/project counts as a filing failure. Title `<short>`, description = finding line, the recorded captain or tier-policy deferral reason, PR link.
    - `none`: file nothing.
-4. **Record:** append `backlog filed: <ticket url or id> <finding line>` (with `(consolidated)` when linked to an existing issue) per entry to the state artifact and list the links in the final report. When Part 4 runs before merge (PR open / option 2), also update each filed bullet in the PR body's `## Backlog` section with its filed ticket URL or ID (e.g. appending `[filed: <ticket url or id>]`) via `gh pr edit <number> --body-file <file>` (following Part 1 PR body rules, never putting the word "delete" in `gh` CLI text; use the Part 1 REST PATCH fallback if GraphQL rate-limited).
+4. **Record:** append `backlog filed: <ticket url or id> <finding line>` (with `(consolidated)` when linked to an existing issue) per entry to the state artifact and list the links in the final report. When Part 4 runs before merge (PR open / option 2), also update each filed bullet in the PR body's `## Backlog` section with its filed ticket URL or ID (e.g. appending `[filed: <ticket url or id>]`) via `gh pr edit <number> --body-file <file>` (use the Part 1 REST PATCH fallback if GraphQL rate-limited).
 5. **Fallback:** with `none`, or on any filing failure, keep the PR body's `## Backlog` list as the record and report the unfiled entries (and the error) in the final report. Filing failures never undo or block the merge.
 
 ## Rules

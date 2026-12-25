@@ -1472,33 +1472,13 @@ sys.exit(0 if all(data.get(k) == v for k, v in want.items()) else 6)
 PY
 }
 
-verify_combined_instructions() {
-  local doc="$1"
-  grep -qF '# Cybernetic SDLC Harness' "$doc" &&
-    grep -qF '## Dispatch Adapter' "$doc" &&
-    grep -qE '^\|[[:space:]]*implementer[[:space:]]*\|[[:space:]]*primary[[:space:]]*\|' "$doc"
-}
-
-verify_agy_rule() {
-  local rule_file="$1"
-  awk '
-    NR == 1 {
-      if ($0 != "---") exit 1
-      in_fm = 1
-      next
-    }
-    in_fm && $0 == "---" {
-      in_fm = 0
-      closed = 1
-      exit (has_trigger ? 0 : 1)
-    }
-    in_fm && /^[[:space:]]*trigger:[[:space:]]*always_on[[:space:]]*$/ {
-      has_trigger = 1
-    }
-    END {
-      if (!closed || !has_trigger) exit 1
-    }
-  ' "$rule_file"
+verify_harness_files() {
+  local harness_doc="$1"
+  local providers_doc="$2"
+  [ -f "$harness_doc" ] && [ -f "$providers_doc" ] &&
+    grep -qF '# Cybernetic SDLC Harness' "$harness_doc" &&
+    grep -qF '## Dispatch Adapter' "$harness_doc" &&
+    grep -qE '^\|[[:space:]]*implementer[[:space:]]*\|[[:space:]]*primary[[:space:]]*\|' "$providers_doc"
 }
 
 REQUIRED_ROLES='scout implementer implementer-deep patch tester reviewer-a reviewer-b task-reviewer'
@@ -1793,60 +1773,27 @@ verify_target() {
       printf '  [OK] required file: %s\n' "$req"
     fi
   done
+  if ! verify_harness_files "$DEST/HARNESS.md" "$DEST/PROVIDERS.md"; then
+    printf '  [FAIL] on-demand harness files invalid or incomplete: HARNESS.md, PROVIDERS.md\n'
+    v_errors=$((v_errors + 1))
+  else
+    printf '  [OK] on-demand harness files: HARNESS.md, PROVIDERS.md\n'
+  fi
   case "$TARGET_HOST" in
-    opencode)
-      oc_cfg_name="opencode.json"
-      if [ -e "$DEST/opencode.jsonc" ] || [ -L "$DEST/opencode.jsonc" ]; then
-        oc_cfg_name="opencode.jsonc"
-      fi
-      oc_rc=0
-      opencode_instructions check "$DEST/$oc_cfg_name" || oc_rc=$?
-      case "$oc_rc" in
-        0) printf '  [OK] %s includes HARNESS.md and PROVIDERS.md\n' "$oc_cfg_name" ;;
-        1) printf '  [WARN] opencode.json not found at %s/opencode.json; create it with {"instructions": ["%s/HARNESS.md", "%s/PROVIDERS.md"]} so OpenCode loads the harness\n' "$DEST" "$DEST" "$DEST" ;;
-        3) printf '  [WARN] %s: %s not found; cannot check %s/%s for HARNESS.md and PROVIDERS.md\n' "$oc_cfg_name" "${HARNESS_PYTHON:-python3}" "$DEST" "$oc_cfg_name" ;;
-        4) printf '  [WARN] %s is not a valid JSON/JSONC object; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions in %s/%s\n' "$oc_cfg_name" "$DEST" "$DEST" "$DEST" "$oc_cfg_name" ;;
-        5) printf '  [WARN] %s is not a regular file or is a broken/cyclic symlink; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions in %s/%s\n' "$oc_cfg_name" "$DEST" "$DEST" "$DEST" "$oc_cfg_name" ;;
-        *) printf '  [WARN] %s is missing HARNESS.md or PROVIDERS.md in instructions; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions in %s/%s\n' "$oc_cfg_name" "$DEST" "$DEST" "$DEST" "$oc_cfg_name" ;;
-      esac
-      ;;
-    codex)
-      if [ ! -f "$DEST/AGENTS.md" ]; then
-        printf '  [FAIL] required instruction file missing: AGENTS.md\n'
-        v_errors=$((v_errors + 1))
-      elif ! verify_combined_instructions "$DEST/AGENTS.md"; then
-        printf '  [FAIL] instruction file missing harness or provider instructions: AGENTS.md\n'
+    antigravity)
+      if ! verify_harness_files "$DEST/skills/_harness/HARNESS.md" "$DEST/skills/_harness/PROVIDERS.md"; then
+        printf '  [FAIL] on-demand harness bundle missing or invalid: skills/_harness/{HARNESS.md,PROVIDERS.md}\n'
         v_errors=$((v_errors + 1))
       else
-        printf '  [OK] instruction wiring: AGENTS.md\n'
+        printf '  [OK] on-demand harness bundle: skills/_harness/HARNESS.md, skills/_harness/PROVIDERS.md\n'
       fi
-      ;;
-    antigravity)
-      for ag_rule in rules/HARNESS.md rules/PROVIDERS.md; do
-        if [ ! -f "$DEST/$ag_rule" ]; then
-          printf '  [FAIL] required instruction rule missing: %s\n' "$ag_rule"
-          v_errors=$((v_errors + 1))
-        elif [ "$(wc -c <"$DEST/$ag_rule")" -ge 24000 ]; then
-          printf '  [FAIL] instruction rule exceeds 24000 bytes: %s\n' "$ag_rule"
-          v_errors=$((v_errors + 1))
-        elif ! verify_agy_rule "$DEST/$ag_rule"; then
-          printf '  [FAIL] instruction rule missing trigger: always_on frontmatter: %s\n' "$ag_rule"
-          v_errors=$((v_errors + 1))
-        else
-          printf '  [OK] instruction wiring: %s\n' "$ag_rule"
+      for ag_legacy in rules/HARNESS.md rules/PROVIDERS.md; do
+        if [ -e "$DEST/$ag_legacy" ] || [ -L "$DEST/$ag_legacy" ]; then
+          printf '  [WARN] legacy always-on rule still present: %s (re-run install.sh --target antigravity --force --prune)\n' "$ag_legacy"
         fi
       done
       ;;
     claude)
-      if [ ! -f "$DEST/CLAUDE.md" ]; then
-        printf '  [FAIL] required instruction file missing: CLAUDE.md\n'
-        v_errors=$((v_errors + 1))
-      elif ! verify_combined_instructions "$DEST/CLAUDE.md"; then
-        printf '  [FAIL] instruction file missing harness or provider instructions: CLAUDE.md\n'
-        v_errors=$((v_errors + 1))
-      else
-        printf '  [OK] instruction wiring: CLAUDE.md\n'
-      fi
       cs_rc=0
       claude_cost_settings check "$DEST/settings.json" || cs_rc=$?
       case "$cs_rc" in
@@ -2182,59 +2129,7 @@ rels+=("LICENSE")
 srcs+=("$staged_profile")
 rels+=("PROVIDERS.md")
 
-if [ "$TARGET_HOST" = "codex" ]; then
-  combined_doc="$(mktemp "${TMPDIR:-/tmp}/harness-codex-agents.XXXXXXXX")"
-  chmod 0644 "$combined_doc"
-  rendered_files+=("$combined_doc")
-  { cat "$SRC/AGENTS.md"; printf '\n\n'; cat "$staged_profile"; } >"$combined_doc"
-  if [ "$(wc -c <"$combined_doc")" -ge 32768 ]; then
-    if [ "$preflight_only" -eq 0 ]; then
-      printf 'note: compacting %s profile prose to fit 32768-byte host instruction limit\n' "$TARGET_HOST"
-    fi
-    { cat "$SRC/AGENTS.md"; printf '\n\n'; awk '/^[[:space:]]*```/ { f=!f; next } !f && (/^#/ || /^[[:space:]]*\|/ || /^backlog_tracker:/)' "$staged_profile"; } >"$combined_doc"
-    if [ "$(wc -c <"$combined_doc")" -ge 32768 ]; then
-      printf 'install.sh: %s combined instruction file exceeds 32768 bytes\n' "$TARGET_HOST" >&2
-      exit 2
-    fi
-  fi
-  srcs+=("$combined_doc")
-  rels+=("AGENTS.md")
-elif [ "$TARGET_HOST" = "claude" ]; then
-  combined_doc="$(mktemp "${TMPDIR:-/tmp}/harness-claude-md.XXXXXXXX")"
-  chmod 0644 "$combined_doc"
-  rendered_files+=("$combined_doc")
-  { cat "$SRC/AGENTS.md"; printf '\n\n'; cat "$staged_profile"; } >"$combined_doc"
-  if [ "$(wc -c <"$combined_doc")" -ge 32768 ]; then
-    if [ "$preflight_only" -eq 0 ]; then
-      printf 'note: compacting %s profile prose to fit 32768-byte host instruction limit\n' "$TARGET_HOST"
-    fi
-    { cat "$SRC/AGENTS.md"; printf '\n\n'; awk '/^[[:space:]]*```/ { f=!f; next } !f && (/^#/ || /^[[:space:]]*\|/ || /^backlog_tracker:/)' "$staged_profile"; } >"$combined_doc"
-    if [ "$(wc -c <"$combined_doc")" -ge 32768 ]; then
-      printf 'install.sh: %s combined instruction file exceeds 32768 bytes\n' "$TARGET_HOST" >&2
-      exit 2
-    fi
-  fi
-  srcs+=("$combined_doc")
-  rels+=("CLAUDE.md")
-elif [ "$TARGET_HOST" = "antigravity" ]; then
-  rule_harness="$(mktemp "${TMPDIR:-/tmp}/harness-agy-rule-h.XXXXXXXX")"
-  chmod 0644 "$rule_harness"
-  rendered_files+=("$rule_harness")
-  { printf -- '---\ntrigger: always_on\n---\n\n'; cat "$SRC/AGENTS.md"; } >"$rule_harness"
-  srcs+=("$rule_harness")
-  rels+=("rules/HARNESS.md")
-
-  rule_providers="$(mktemp "${TMPDIR:-/tmp}/harness-agy-rule-p.XXXXXXXX")"
-  chmod 0644 "$rule_providers"
-  rendered_files+=("$rule_providers")
-  { printf -- '---\ntrigger: always_on\n---\n\n'; cat "$staged_profile"; } >"$rule_providers"
-  if [ "$(wc -c <"$rule_harness")" -ge 24000 ] || [ "$(wc -c <"$rule_providers")" -ge 24000 ]; then
-    printf 'install.sh: antigravity rule file exceeds 24000 bytes\n' >&2
-    exit 2
-  fi
-  srcs+=("$rule_providers")
-  rels+=("rules/PROVIDERS.md")
-
+if [ "$TARGET_HOST" = "antigravity" ]; then
   srcs+=("$SRC/AGENTS.md")
   rels+=("skills/_harness/HARNESS.md")
   srcs+=("$staged_profile")
@@ -2850,24 +2745,6 @@ for i in "${!rels[@]}"; do
   installed=$((installed + 1))
 done
 
-if [ "$TARGET_HOST" = "opencode" ]; then
-  oc_cfg_name="opencode.json"
-  if [ -e "$DEST/opencode.jsonc" ] || [ -L "$DEST/opencode.jsonc" ]; then
-    oc_cfg_name="opencode.jsonc"
-  fi
-  oc_rc=0
-  opencode_instructions apply "$DEST/$oc_cfg_name" || oc_rc=$?
-  case "$oc_rc" in
-    0) ;;
-    3) printf 'warning: %s not found; %s/%s left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "${HARNESS_PYTHON:-python3}" "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
-    4) printf 'warning: %s/%s is not a valid JSON/JSONC object; left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
-    5) printf 'warning: %s/%s is not a regular file or is a broken/cyclic symlink; left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
-    6) printf 'warning: %s/%s has a non-array instructions value; left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
-    7) printf 'warning: %s/%s is a symlink and was left unchanged; add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
-    *) printf 'warning: could not update %s/%s; left unchanged (add ["%s/HARNESS.md", "%s/PROVIDERS.md"] to instructions by hand)\n' "$DEST" "$oc_cfg_name" "$DEST" "$DEST" >&2 ;;
-  esac
-fi
-
 if [ "$TARGET_HOST" = "claude" ]; then
   cs_rc=0
   claude_cost_settings apply "$DEST/settings.json" || cs_rc=$?
@@ -2956,9 +2833,9 @@ if [ "$prune" -eq 1 ]; then
   fi
 fi
 
-# Retired seats: a manifest-owned file for a removed role is deleted even
-# without --prune, so no stale contract keeps advertising the role.
-RETIRED_RELS="agents/reviewer-esc.md skills/_harness/agents/reviewer-esc.md"
+# Retired seats and retired always-on Antigravity rules: manifest-owned files
+# are deleted even without --prune so stale contracts stop loading.
+RETIRED_RELS="agents/reviewer-esc.md skills/_harness/agents/reviewer-esc.md rules/HARNESS.md rules/PROVIDERS.md"
 if [ -f "$MANIFEST" ] && [ ! -L "$MANIFEST" ]; then
   while IFS= read -r rel || [ -n "$rel" ]; do
     case "$rel" in

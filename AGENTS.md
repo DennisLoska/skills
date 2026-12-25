@@ -6,7 +6,7 @@
 
 - Searches >1 file or 50+ lines use `scout` (read-only, compressed `path:line` tables), never inline loops.
 - TDD red and CI use `tester` (uncommitted failing tests, never production code; suites/scripts/CI logs return compressed excerpts).
-- Main orchestrates; never writes implementation inline. `dispatch` sends fresh agents per task (`tester` first for changed tests, then `implementer`/`implementer-deep`).
+- Main orchestrates; never writes implementation inline. `dispatch` sends fresh agents per task (`tester` first for changed tests, then `implementer`/`implementer-deep`). Delegated children work directly; no subagents unless asked.
 - `patch` handles 1-2 file edits needing no test run. Council/CI test-running fixers use `implementer`/`implementer-deep`.
 - Runtime cleanup: follow `verify`'s Runtime & Process Cleanup contract at verification exit and every finish/stop (`oneshot`/`land`); release only run-owned resources, never unrelated services.
 
