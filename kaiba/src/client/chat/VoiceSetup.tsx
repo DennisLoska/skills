@@ -28,7 +28,8 @@ export function VoiceSetup() {
     if (model && (await local.fetchModel(model))) voice.agree("local");
   };
   const [pickedId, setPickedId] = createSignal<string>();
-  const chosen = () => local.models().find(({ id }) => id === pickedId()) ?? defaultModel(local.models());
+  const chosen = () =>
+    local.models().find(({ id }) => id === (pickedId() ?? local.model()?.id)) ?? defaultModel(local.models());
   const close = () => {
     local.cancelDownload();
     voice.closeSetup();

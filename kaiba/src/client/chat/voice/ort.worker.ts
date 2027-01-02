@@ -1,5 +1,7 @@
 import type { OnnxSessionCreateOptionsLike } from "@pelen/kit/ui";
-import { InferenceSession, Tensor } from "onnxruntime-web";
+// The default build runs WebGPU through JSEP, which computes the encoder of Whisper Base FP16 wrong: every
+// word comes out as ">>". The native backend of this build does not, and it runs int8 on WASM as well.
+import { InferenceSession, Tensor } from "onnxruntime-web/webgpu";
 
 // A speech model takes seconds to load and to run, so both happen in here and never stop the page. It
 // answers `createWorkerOnnxRuntime` of the kit. Its counterpart there is in one file with all of the

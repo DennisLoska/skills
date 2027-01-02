@@ -406,6 +406,46 @@ test.describe("a chat that nobody sees", () => {
   });
 });
 
+test("with WebGPU, an int8 model from earlier makes way for its fp16 one", async ({ page }, testInfo) => {
+  test.skip(isMobile(testInfo), "a phone keeps the int8 models");
+  await fakeMicrophone(page);
+  await withoutProvider(page);
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "gpu", { value: { requestAdapter: async () => ({}) }, configurable: true }),
+  );
+  await page.goto("/settings");
+  const repo = "https://huggingface.co/onnx-community/whisper-tiny/resolve/main";
+  const inCache = (...files: string[]) =>
+    page.evaluate(async (urls) => {
+      const cache = await caches.open("pelen-voice-models-v1");
+      for (const url of urls) await cache.put(url, new Response("model"));
+    }, files.map((file) => `${repo}/${file}`));
+  const cached = () =>
+    page.evaluate(async () => {
+      const keys = await (await caches.open("pelen-voice-models-v1")).keys();
+      return keys.map(({ url }) => url.slice(url.lastIndexOf("/") + 1)).toSorted();
+    });
+  // As a browser has it that loaded Whisper Tiny before it could use its graphics processor.
+  await inCache("onnx/encoder_model_int8.onnx", "onnx/decoder_model_int8.onnx", "tokenizer.json", "config.json");
+  await page.evaluate(() => localStorage.setItem("kaiba:chat:speech-model", "whisper-tiny-int8"));
+  await page.goto(NODE_CHAT);
+  await talk(page).click();
+  await expect(setup(page).getByRole("radio", { name: /^Whisper Tiny.*78 MB/ })).toBeChecked();
+  await expect(setup(page).getByRole("button", { name: "Download 78 MB" })).toBeVisible();
+  await expect(setup(page).getByRole("radio", { name: /41 MB|43 MB/ })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("kaiba:chat:speech-model"))).toBe("whisper-tiny-fp16");
+
+  // With the fp16 one loaded too, the int8 one is only there to delete, and the files of both stay.
+  await inCache("onnx/encoder_model_fp16.onnx", "onnx/decoder_model_fp16.onnx");
+  await page.goto("/settings");
+  const old = page.getByRole("listitem", { name: "Whisper Tiny (INT8)" });
+  await expect(old).toContainText("Not used here");
+  await old.getByRole("button", { name: "Delete cache" }).click();
+  await expect(old.getByRole("button", { name: "Download" })).toBeVisible();
+  expect(await cached()).toEqual(["config.json", "decoder_model_fp16.onnx", "encoder_model_fp16.onnx", "tokenizer.json"]);
+  await expect(page.getByRole("listitem", { name: "Whisper Tiny (FP16)" })).toContainText("Installed");
+});
+
 test.describe("a microphone that does not work", () => {
   for (const [name, text] of [
     ["NotAllowedError", "The microphone is blocked."],

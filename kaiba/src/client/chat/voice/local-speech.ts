@@ -13,9 +13,18 @@ import {
   type LocalWebGpuEngine,
   type OnnxWorkerLike,
 } from "@pelen/kit/ui";
-import { createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 import { setSpeechModel, speechLanguage, speechModel } from "../preferences.ts";
-import { allModels, defaultModel, modelsFor } from "./models.ts";
+import {
+  allModels,
+  type Device,
+  fits,
+  isInt8,
+  isStillNeeded,
+  modelInUse,
+  modelsFor,
+  movedChoice,
+} from "./models.ts";
 import type { ModelState } from "./plan.ts";
 
 export interface Download {
@@ -25,6 +34,7 @@ export interface Download {
 }
 
 const CATALOG = allModels(LOCAL_VOICE_MODELS);
+const NOT_USED = "Not used here, as this device runs the FP16 models. Delete it to free space.";
 const has = (models: readonly LocalVoiceModel[], id: string) => models.some((model) => model.id === id);
 
 /**
@@ -44,17 +54,11 @@ export function createLocalSpeech() {
   /** What the kit has done with these models. It is there once the voice controller is. */
   let kit: LocalVoiceModelsController | undefined;
   const [cached, setCached] = createSignal<ReadonlySet<string>>();
+  const [device, setDevice] = createSignal<Device>();
   const [canRun, setCanRun] = createSignal(typeof WebAssembly === "object");
-  const [isDetected, setDetected] = createSignal(false);
 
   const isInstalled = (id: string) => kit?.status(id)?.installed ?? cached()?.has(id) ?? false;
-  /** The one that the user has loaded or chosen, else the one to offer. */
-  const model = (): LocalVoiceModel | undefined => {
-    const chosen = offered.find(({ id }) => id === speechModel());
-    return chosen && isInstalled(chosen.id)
-      ? chosen
-      : (offered.find(({ id }) => isInstalled(id)) ?? defaultModel(offered));
-  };
+  const model = (): LocalVoiceModel | undefined => modelInUse(offered, speechModel(), isInstalled, device());
   const state = (): ModelState => {
     if (!canRun()) return "impossible";
     if (!cached()) return "unknown";
@@ -71,8 +75,7 @@ export function createLocalSpeech() {
     setCached(new Set(found.flat()));
   };
   let looking: Promise<void> | undefined;
-  /** What this browser has already. */
-  const prepare = () => {
+  const lookOnce = () => {
     // Such as a private window without a cache. The other ways still work.
     looking ??= look().catch(() => void setCanRun(false));
     return looking;
@@ -81,15 +84,30 @@ export function createLocalSpeech() {
   /** What this device could run. Not before somebody asks, as that wakes the graphics processor. */
   const detect = () => {
     detecting ??= (async () => {
-      const [{ executionProvider }] = await Promise.all([detectLocalVoiceRuntime(), prepare()]);
-      if (executionProvider === "none") setCanRun(false);
-      const fitting = modelsFor(LOCAL_VOICE_MODELS, { isPhone, hasWebGpu: executionProvider === "webgpu" });
-      // A loaded one stays, so it can still be used and deleted.
-      const loaded = CATALOG.filter(({ id }) => isInstalled(id) && !has(fitting, id));
-      offered.splice(0, offered.length, ...loaded, ...fitting);
-      setDetected(true);
+      const [{ executionProvider }] = await Promise.all([detectLocalVoiceRuntime(), lookOnce()]);
+      const found = { isPhone, hasWebGpu: executionProvider === "webgpu" };
+      const fitting = modelsFor(LOCAL_VOICE_MODELS, found);
+      // A loaded one stays, so it can still be used and deleted. An int8 one where fp16 runs: only deleted.
+      const loaded = CATALOG.filter(({ id }) => isInstalled(id) && !has(fitting, id)).map((each) =>
+        fits(each.id, found) ? each : { ...each, description: NOT_USED },
+      );
+      const moved = movedChoice(CATALOG, speechModel(), found);
+      batch(() => {
+        if (executionProvider === "none") setCanRun(false);
+        offered.splice(0, offered.length, ...loaded, ...fitting);
+        if (moved) setSpeechModel(moved);
+        setDevice(found);
+      });
     })();
     return detecting;
+  };
+  /**
+   * What this browser has already. An int8 model may have to make way for its fp16 one, so then it also
+   * looks at what this device can run.
+   */
+  const prepare = async () => {
+    await lookOnce();
+    if ([speechModel() ?? "", ...(cached() ?? [])].some(isInt8)) await detect();
   };
 
   const options: LocalVoiceModelsOptions = {
@@ -129,8 +147,11 @@ export function createLocalSpeech() {
       kit = models;
     },
     state,
-    /** Empty until `detect`. */
-    models: (): readonly LocalVoiceModel[] => (isDetected() ? offered : []),
+    /** Those to choose from, empty until `detect`. The list of the kit can have one more, only to delete it. */
+    models: (): readonly LocalVoiceModel[] => {
+      const found = device();
+      return found ? offered.filter(({ id }) => fits(id, found)) : [];
+    },
     model,
     isInstalled,
     prepare,
@@ -180,6 +201,9 @@ function createStore(): LocalModelStore {
   if (store.kind !== "cache-storage") return store;
   return {
     ...store,
+    async delete(url) {
+      if (!(await isStillNeeded(LOCAL_VOICE_MODELS, url, (other) => store.has(other)))) await store.delete(url);
+    },
     async put(url, bytes, contentType = "application/octet-stream") {
       let offset = 0;
       const pieces = new ReadableStream<Uint8Array>({
