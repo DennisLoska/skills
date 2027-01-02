@@ -7,10 +7,11 @@ import { useEpics } from "../lib/epics.tsx";
 import { useLive } from "../lib/live.tsx";
 import { AppLink } from "../lib/navigation.ts";
 import { WORLD_PATH } from "../lib/route.ts";
+import { tabSearch } from "../world/tabs.ts";
 import { CIRCLE_ALERT_MS, circles } from "../world/waiting.ts";
 import { useHost } from "./host.tsx";
 
-/** CPU, RAM and GPU in the header, as wide as its content. A click leads to the details. */
+/** CPU, RAM and GPU in the header, as wide as its content. A click leads to the details, or to a circle. */
 export function HostStrip() {
   const { telemetry, status, lastReading } = useHost();
   const live = useLive();
@@ -32,7 +33,8 @@ export function HostStrip() {
   return (
     <Show when={telemetry.snapshot() || status() !== "lost"}>
       <AppLink
-        href={WORLD_PATH}
+        // A circle is on the first tab of the page, and the readings are on the tab of the host.
+        href={hasCircle() ? WORLD_PATH : `${WORLD_PATH}${tabSearch("", "host")}`}
         class="press group relative inline-flex w-fit rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-xl:hidden"
       >
         <span class="sr-only">World, with the resources of the host</span>

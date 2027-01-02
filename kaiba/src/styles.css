@@ -73,7 +73,7 @@ html {
 
 /*
  * Agents that wait for each other: one below the other, with a line at the right from the last back to the
- * first. Where there is room, next to each other with the line below them.
+ * first.
  */
 .circle {
   --gap: 1.5rem;
@@ -108,40 +108,6 @@ html {
       top: -9px;
       left: -6px;
       rotate: -90deg;
-    }
-  }
-  &[data-across] {
-    @container (width >= 44rem) {
-      padding-right: 0;
-      padding-bottom: calc(var(--turn) + 0.75rem);
-      > ol {
-        flex-direction: row;
-      }
-      .circle-next {
-        width: var(--gap);
-        height: auto;
-        > svg {
-          rotate: none;
-        }
-      }
-      /* From the middle of the last one to the middle of the first. */
-      .circle-back {
-        --half: calc((100% - (var(--agents) - 1) * var(--gap)) / var(--agents) / 2);
-        top: auto;
-        right: var(--half);
-        bottom: 0;
-        left: var(--half);
-        width: auto;
-        height: calc(var(--turn) + 0.5rem);
-        border: 2px solid currentcolor;
-        border-top: 0;
-        border-radius: 0 0 var(--turn) var(--turn);
-        > svg {
-          top: -6px;
-          left: -9px;
-          rotate: none;
-        }
-      }
     }
   }
 }

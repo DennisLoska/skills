@@ -4,7 +4,9 @@ import type { WorldSnapshot } from "../src/shared/contracts.ts";
 import { expectNoOverflow, isDark, isMobile, muteStream, patchJson, shot } from "./pages.ts";
 import { expect, test } from "./problems.ts";
 
-const CARDS = ["Leases", "Capacity", "GPU memory", "Shared services", "Model quota", "Running agents"] as const;
+const CARDS = ["Leases", "Capacity", "GPU VRAM", "Shared services", "Model quota", "Running agents"] as const;
+/** What the World tab shows of them. The quota has a tab of its own. */
+const WORLD_CARDS = CARDS.filter((name) => name !== "Model quota");
 const card = (page: Page, name: (typeof CARDS)[number]) =>
   page.getByRole("region", { name, exact: true });
 const host = (page: Page) => page.getByRole("region", { name: "Host" });
@@ -26,10 +28,10 @@ async function boxOf(locator: Locator) {
 test("opens from its address and after a hard reload, with every reading", async ({
   page,
 }, testInfo) => {
-  await page.goto("/world");
+  await page.goto("/world?tab=host");
   for (const load of ["direct", "reload"]) {
     if (load === "reload") expect((await page.reload())?.status()).toBe(200);
-    await expect(page).toHaveURL("/world");
+    await expect(page).toHaveURL("/world?tab=host");
     await expect(page).toHaveTitle("World · Kaiba");
     await expect(page.getByRole("heading", { level: 1, name: "World" })).toBeVisible();
     await expect(tab(page, "World")).toHaveAttribute("aria-current", "page");
@@ -47,9 +49,9 @@ test("opens from its address and after a hard reload, with every reading", async
   await shot(page, testInfo, "world");
 });
 
-test("shows every card of the world, and all of the host", async ({ page }, testInfo) => {
+test("shows every card of the world, and the quota on its tab", async ({ page }, testInfo) => {
   await page.goto("/world");
-  for (const name of CARDS) {
+  for (const name of WORLD_CARDS) {
     await expect(card(page, name).getByRole("heading", { level: 2, name })).toBeVisible();
   }
   const leases = card(page, "Leases").locator("[data-lease]");
@@ -89,7 +91,7 @@ test("shows every card of the world, and all of the host", async ({ page }, test
   await expect(dedicated).toContainText("Example Dedicated GPU");
   await expect(dedicated).toContainText("22.0 GiB of 32 GiB");
   await expect(dedicated).toContainText("8.0 GiB reserved");
-  await expect(dedicated.getByRole("progressbar", { name: "Used memory of Example Dedicated GPU" })).toBeVisible();
+  await expect(dedicated.getByRole("progressbar", { name: "Used VRAM of Example Dedicated GPU" })).toBeVisible();
   await expect(dedicated.locator('[data-workload="example-render"]')).toContainText("child:43 (example-app-42)");
   await expect(dedicated.locator('[data-workload="example-voice"] [data-changed="shrunk"]')).toContainText("Changed: shrunk");
   await expect(dedicated.locator('[data-workload="example-train"]')).toContainText("8.0 GiB reserved");
@@ -100,7 +102,7 @@ test("shows every card of the world, and all of the host", async ({ page }, test
     "Change requested by coordinator (example-app-42): other settings",
   );
   await expect(integrated.locator('[data-workload="example-browser"]')).toContainText("Loaded and idle");
-  await expect(card(page, "GPU memory").locator("[data-unclaimed]")).toHaveCount(0);
+  await expect(card(page, "GPU VRAM").locator("[data-unclaimed]")).toHaveCount(0);
   await expect(integrated.locator('[data-workload="example-music"] [data-changed="gone"]')).toContainText("Changed: gone");
 
   await expect(page.locator('[data-gpu="0000:03:00.0"]')).toContainText("GPU 0000:03:00.0");
@@ -114,6 +116,16 @@ test("shows every card of the world, and all of the host", async ({ page }, test
     "50% used, 2.0 GiB reserved",
   );
   await expect(card(page, "Shared services").getByTestId("postgres")).toContainText("Accepting");
+  await expect(page.locator('[data-agent="claudeAgent"]')).toContainText("Claude Code: 2 running");
+  await expect(page.locator('[data-agent="codex"]')).toContainText("Codex: none running");
+  await expect(page.locator('[data-agent="opencode"]')).toContainText("OpenCode: unknown");
+  await expect(card(page, "Running agents")).toContainText("3 running");
+  await expect(card(page, "Running agents")).toContainText("The total leaves out OpenCode.");
+  await expectNoOverflow(page);
+  await shot(page, testInfo, "world-cards");
+
+  await page.getByRole("tab", { name: /^Models/ }).click();
+  await expect(card(page, "Model quota").getByRole("heading", { level: 2, name: "Model quota" })).toBeVisible();
   await expect(page.locator('[data-quota="example-large"]')).toContainText(/Exhausted.*Back in 4h/s);
   await expect(page.locator('[data-quota="example-large"]')).toContainText("Usage not reported");
   await expect(page.locator('[data-quota="example-small"]')).toContainText("Recovered");
@@ -125,13 +137,7 @@ test("shows every card of the world, and all of the host", async ({ page }, test
     "aria-valuenow",
     "42",
   );
-  await expect(page.locator('[data-agent="claudeAgent"]')).toContainText(/Claude Code\s*2/);
-  await expect(page.locator('[data-agent="codex"]')).toContainText("None");
-  await expect(page.locator('[data-agent="opencode"]')).toContainText("Unknown");
-  await expect(card(page, "Running agents")).toContainText("3 running");
-  await expect(card(page, "Running agents")).toContainText("The total leaves out OpenCode.");
   await expectNoOverflow(page);
-  await shot(page, testInfo, "world-cards");
 });
 
 test("a lease counts down on the clock of the server", async ({ page }) => {
@@ -179,18 +185,21 @@ test("an unavailable reading says so, and is never a zero", async ({ page }, tes
   await page.goto("/world");
   await expect(card(page, "Shared services").getByTestId("tmp")).toContainText("Unavailable");
   await expect(card(page, "Shared services").getByTestId("postgres")).toContainText("Unknown");
-  await expect(card(page, "GPU memory").getByText("Unavailable")).toBeVisible();
+  await expect(card(page, "GPU VRAM").getByText("Unavailable")).toBeVisible();
   await expect(page.locator('[data-capacity="emulators"]')).toContainText("Unknown");
   await expect(page.locator('[data-observed="emulators"]')).toContainText("Use unknown");
   await expect(card(page, "Leases")).toContainText("Nobody holds a lease.");
-  await expect(card(page, "Model quota")).toContainText("No pool is known.");
-  await expect(page.locator('[data-agent="codex"]')).toContainText("Unknown");
+  await expect(page.locator('[data-agent="codex"]')).toContainText("Codex: unknown");
   await expect(card(page, "Running agents")).toContainText("Unknown");
-  for (const name of CARDS) {
+  for (const name of WORLD_CARDS) {
     await expect(card(page, name)).not.toContainText(/\b0\b/);
     await expect(card(page, name).getByRole("progressbar")).toHaveCount(0);
   }
   await shot(page, testInfo, "world-unknown");
+  await page.getByRole("tab", { name: /^Models/ }).click();
+  await expect(card(page, "Model quota")).toContainText("No pool is known.");
+  await expect(card(page, "Model quota")).not.toContainText(/\b0\b/);
+  await expect(card(page, "Model quota").getByRole("progressbar")).toHaveCount(0);
 });
 
 test("empty GPU list and unknown GPU memory values never show 0", async ({ page }) => {
@@ -200,7 +209,7 @@ test("empty GPU list and unknown GPU memory values never show 0", async ({ page 
     gpus: [],
   }));
   await page.goto("/world");
-  await expect(card(page, "GPU memory").getByText("No GPU found.")).toBeVisible();
+  await expect(card(page, "GPU VRAM").getByText("No GPU found.")).toBeVisible();
 
   await page.unroute("**/api/world");
   await patchJson<WorldSnapshot>(page, "/api/world", (body) => ({
@@ -310,7 +319,7 @@ test("long observed and GPU names wrap inside their cards without horizontal ove
 
   const [panelBox, gpuPanelBox, emuBox, gpuBox] = await Promise.all([
     card(page, "Capacity").boundingBox(),
-    card(page, "GPU memory").boundingBox(),
+    card(page, "GPU VRAM").boundingBox(),
     emuObserved.boundingBox(),
     page.locator('[data-gpu="0000:01:00.0"]').boundingBox(),
   ]);
@@ -456,7 +465,7 @@ test("every pool of the quota is there, also without a report of its usage", asy
       ],
     };
   });
-  await page.goto("/world");
+  await page.goto("/world?tab=models");
   const quota = card(page, "Model quota");
   const pools = quota.locator("[data-quota]");
   await expect(pools).toHaveCount(4);
@@ -484,7 +493,9 @@ test("placeholders stand in until the world is known, and the host does not wait
   });
   await page.goto("/world");
   await expect(page.getByLabel("Loading the world state")).toBeVisible();
+  await page.getByRole("tab", { name: "Host" }).click();
   await expect(host(page).getByText("37.0%")).toBeVisible();
+  await page.getByRole("tab", { name: "World" }).click();
   await expect(page.locator("[data-lease]")).toHaveCount(0);
   answer.resolve();
   await expect(page.locator("[data-lease]")).toHaveCount(4);
@@ -493,22 +504,28 @@ test("placeholders stand in until the world is known, and the host does not wait
 
 test("on every screen nothing overflows and no text is cut", async ({ page }, testInfo) => {
   test.skip(isMobile(testInfo));
-  await page.goto("/world");
-  await expect(page.locator("[data-lease]")).toHaveCount(4);
-  for (const width of [390, 767, 768, 1023, 1024, 1280, 1536, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expectNoOverflow(page);
-    const cut = await page.getByRole("main").evaluate((main) =>
-      [...main.querySelectorAll("section, li, p")]
-        .filter((part) => part.scrollWidth > part.clientWidth + 1)
-        .map((part) => part.textContent),
-    );
-    expect(cut, `${width}`).toEqual([]);
-    await page.screenshot({
-      path: `.verify/screenshots/world-${width}-${isDark(testInfo) ? "dark" : "light"}.png`,
-      fullPage: true,
-      animations: "disabled",
-    });
+  for (const [name, path, ready] of [
+    ["world", "/world", "[data-lease]"],
+    ["models", "/world?tab=models", "[data-quota]"],
+    ["host", "/world?tab=host", "#world-cpu"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator(ready).first()).toBeVisible();
+    for (const width of [390, 767, 768, 1023, 1024, 1280, 1536, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoOverflow(page);
+      const cut = await page.getByRole("main").evaluate((main) =>
+        [...main.querySelectorAll("section, li, p")]
+          .filter((part) => part.scrollWidth > part.clientWidth + 1)
+          .map((part) => part.textContent),
+      );
+      expect(cut, `${name} ${width}`).toEqual([]);
+      await page.screenshot({
+        path: `.verify/screenshots/${name}-${width}-${isDark(testInfo) ? "dark" : "light"}.png`,
+        fullPage: true,
+        animations: "disabled",
+      });
+    }
   }
 });
 
@@ -518,7 +535,7 @@ test("the old address is replaced, and back never returns to it", async ({ page 
   const start = await entries();
   await page.goto("/resources");
   await expect(page).toHaveURL("/world");
-  await expect(host(page)).toBeVisible();
+  await expect(card(page, "Leases")).toBeVisible();
   expect(await entries()).toBe(start + 1);
   await page.reload();
   await expect(page).toHaveURL("/world");
@@ -527,7 +544,7 @@ test("the old address is replaced, and back never returns to it", async ({ page 
   await expect(page.getByRole("heading", { level: 1, name: "Epics" })).toBeVisible();
   await page.goForward();
   await expect(page).toHaveURL("/world");
-  await expect(host(page)).toBeVisible();
+  await expect(card(page, "Leases")).toBeVisible();
 
   await page.goto("/resources/?from=note");
   await expect(page).toHaveURL("/world?from=note");
@@ -542,7 +559,7 @@ test("the old address is replaced, and back never returns to it", async ({ page 
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
   await expect(page).toHaveURL("/world?from=link");
-  await expect(host(page)).toBeVisible();
+  await expect(card(page, "Leases")).toBeVisible();
   expect(await entries()).toBe(before + 1);
   await page.goBack();
   await expect(page).toHaveURL("/epics");
@@ -554,7 +571,7 @@ test("the tabs lead from the dashboard to the world, to an epic and back", async
   await expect(host(page)).toHaveCount(0);
   await tab(page, "World").click();
   await expect(page).toHaveURL("/world");
-  await expect(host(page)).toBeVisible();
+  await expect(card(page, "Leases")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Epics" })).toBeVisible();
 
@@ -562,7 +579,7 @@ test("the tabs lead from the dashboard to the world, to an epic and back", async
   await page.getByRole("link", { name: "Graph of example-app-42" }).click();
   await expectNoOverflow(page);
   await tab(page, "World").click();
-  await expect(host(page)).toBeVisible();
+  await expect(card(page, "Leases")).toBeVisible();
   await tab(page, "Epics").click();
   await expect(page).toHaveTitle("Epics · Kaiba");
 });
@@ -575,13 +592,14 @@ test("every page and tab shares one connection for the readings", async ({ page 
     if (pathname === "/api/system") snapshots += 1;
     if (pathname === "/api/system/stream") streams += 1;
   });
-  await page.goto("/world");
+  await page.goto("/world?tab=host");
   await expect(host(page).getByText("37.0%")).toBeVisible();
   for (const name of ["Epics", "World", "Epics", "World"]) {
     await tab(page, name).click();
     await expect(tab(page, name)).toHaveAttribute("aria-current", "page");
   }
   // The latest reading is still there, so the page does not start empty.
+  await page.getByRole("tab", { name: "Host" }).click();
   await expect(host(page).getByText("37.0%")).toBeVisible();
   expect(streams).toBe(1);
   // The stream starts with the latest reading, so nothing asks for it separately.
@@ -621,7 +639,7 @@ test.describe("the strip in the header", () => {
     expect(spare).toBeLessThan(30);
 
     await strip(page).click();
-    await expect(page).toHaveURL("/world");
+    await expect(page).toHaveURL("/world?tab=host");
     await expect(host(page)).toBeVisible();
     // Neither the click nor the other page moves it.
     await expect.poll(() => boxOf(strip(page))).toEqual(link);
@@ -632,7 +650,7 @@ test.describe("the strip in the header", () => {
     await page.goto("/epics/example-app-42/summary");
     await strip(page).focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL("/world");
+    await expect(page).toHaveURL("/world?tab=host");
   });
 
   for (const path of ["/epics", "/world", "/epics/example-app-42/canvas"]) {
@@ -712,7 +730,7 @@ test.describe("the strip in the header", () => {
     await expect(live(page)).toBeVisible();
     await expect(strip(page)).toBeHidden();
     await tab(page, "World").click();
-    await expect(host(page)).toBeVisible();
+    await expect(card(page, "Leases")).toBeVisible();
     await expectNoOverflow(page);
   });
 });
@@ -753,7 +771,7 @@ test("a hidden tab lets go of the readings, and gets them back", async ({ page }
       Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
       document.dispatchEvent(new Event("visibilitychange"));
     }, hidden);
-  await page.goto("/world");
+  await page.goto("/world?tab=host");
   await expect(host(page).getByText("37.0%")).toBeVisible();
   await hide(true);
   await expect.poll(() => streams).toEqual(["open", "closed"]);
@@ -773,13 +791,20 @@ test("an old reading of the host says from when it is", async ({ page, request }
     const body = `event: snapshot\ndata: ${reading}\n\n`;
     await route.fulfill({ contentType: "text/event-stream", body });
   });
-  await page.goto("/world");
+  await page.goto("/world?tab=host");
   const old = /Last reading at \d\d:\d\d:\d\d$/;
   await expect(host(page).getByText(old)).toBeVisible();
   await expect(host(page).getByText("37.0%")).toBeVisible();
   if (!isMobile(testInfo)) await expect(strip(page)).toHaveAccessibleName(old);
   await expectNoOverflow(page);
   await shot(page, testInfo, "world-old-reading");
+  // Old readings stay faded, with and without their graphs.
+  const readings = page.locator(".world-host");
+  await expect(readings).toHaveClass(/opacity-60/);
+  await host(page).getByRole("button", { name: "Hide graphs" }).click();
+  await expect(readings).toHaveClass(/opacity-60/);
+  await host(page).getByRole("button", { name: "Show graphs" }).click();
+  await expect(readings).toHaveClass(/opacity-60/);
 });
 
 test.describe("without the server", () => {
@@ -790,7 +815,7 @@ test.describe("without the server", () => {
     await page.route("**/api/system{,/stream}", (route) =>
       down ? route.fulfill({ status: 502 }) : route.continue(),
     );
-    await page.goto("/world");
+    await page.goto("/world?tab=host");
     await expect(page.getByText("Host readings are unavailable")).toBeVisible();
     await expect(strip(page)).toHaveCount(0);
     await expectNoOverflow(page);
@@ -815,7 +840,9 @@ test.describe("without the world", () => {
     await page.goto("/world");
     await expect(page.getByRole("alert")).toContainText("The world state could not be loaded");
     await expect(page.getByRole("alert")).toContainText("Internal server error");
+    await page.getByRole("tab", { name: "Host" }).click();
     await expect(host(page).getByText("37.0%")).toBeVisible();
+    await page.getByRole("tab", { name: "World" }).click();
     broken = false;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.locator("[data-lease]")).toHaveCount(4);
@@ -829,11 +856,12 @@ test.describe("without the world", () => {
       route.fulfill({ status: 502 }),
     );
     await page.goto("/world");
-    await expect(page.getByText("Host readings are unavailable")).toBeVisible();
     await expect(page.locator("[data-lease]")).toHaveCount(4);
     await expect(page.getByText(/^No connection since/)).toBeVisible();
     await expect(page.getByRole("main").getByText(/^As of \d\d:\d\d:\d\d$/)).toHaveCount(1);
     await shot(page, testInfo, "world-stale");
+    await page.getByRole("tab", { name: "Host" }).click();
+    await expect(page.getByText("Host readings are unavailable")).toBeVisible();
   });
 });
 

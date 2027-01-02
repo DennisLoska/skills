@@ -10,12 +10,14 @@ export function createArrival(isReady: (part: WorldPart) => boolean): void {
   let frame = 0;
   createEffect(() => {
     if (part === undefined || !isReady(part)) return;
-    const element =
-      document.getElementById(partId(part)) ??
-      (HOST_PARTS.includes(part) ? document.getElementById(HOST_ID) : null);
+    const wanted = part;
     part = undefined;
-    if (!element) return;
+    // A frame later, when also the tab that holds the part is there.
     frame = requestAnimationFrame(() => {
+      const element =
+        document.getElementById(partId(wanted)) ??
+        (HOST_PARTS.includes(wanted) ? document.getElementById(HOST_ID) : null);
+      if (!element) return;
       element.scrollIntoView({ block: "start" });
       // The next Tab goes on from here, and a screen reader says where it is.
       element.tabIndex = -1;

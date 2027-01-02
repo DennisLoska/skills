@@ -8,6 +8,7 @@ import { formatCountdown } from "../dashboard/time.ts";
 import { usageLines } from "../dashboard/world.ts";
 import { formatDateTime } from "../inspector/format.ts";
 import { Pill } from "../inspector/looks.tsx";
+import { ProviderIcon } from "../lib/provider-icon.tsx";
 import { Quiet } from "../ui.tsx";
 import { Card, TILE } from "./Card.tsx";
 import { providerName, type QuotaPool, quotaPools } from "./order.ts";
@@ -21,7 +22,6 @@ export function Quota(props: { quota: readonly WorldQuota[]; now: number }) {
       title="Model quota"
       part="quota"
       icon={Coins}
-      scrolls
       aside={
         pools().length > 0 &&
         (exhausted() > 0
@@ -30,7 +30,8 @@ export function Quota(props: { quota: readonly WorldQuota[]; now: number }) {
       }
     >
       <Show when={pools().length > 0} fallback={<Quiet>No pool is known. One appears once an agent has reported its limit.</Quiet>}>
-        <ul class="space-y-1.5">
+        {/* Side by side where there is room, and each row of them as high as its highest. */}
+        <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2">
           <Index each={pools()}>{(entry) => <Pool entry={entry()} now={props.now} />}</Index>
         </ul>
       </Show>
@@ -47,9 +48,12 @@ function Pool(props: { entry: QuotaPool; now: number }) {
       class={`px-2.5 py-1.5 ${TILE}`}
     >
       <div class="flex items-start justify-between gap-2">
-        <p class="min-w-0 text-sm leading-5 font-medium [overflow-wrap:anywhere]">
-          {providerName(pool().provider)}{" "}
-          <span class="text-xs font-normal text-muted-foreground">{pool().pool}</span>
+        <p class="flex min-w-0 items-center gap-2 text-sm leading-5 font-medium">
+          <ProviderIcon provider={pool().provider} size={18} decorative />
+          <span class="min-w-0 [overflow-wrap:anywhere]">
+            {providerName(pool().provider)}{" "}
+            <span class="text-xs font-normal text-muted-foreground">{pool().pool}</span>
+          </span>
         </p>
         <Pill look={QUOTA_LOOKS[props.entry.state]} />
       </div>

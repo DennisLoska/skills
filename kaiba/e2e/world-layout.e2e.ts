@@ -17,7 +17,7 @@ async function open(page: Page, path = "/world"): Promise<void> {
   await patchJson<WorldSnapshot>(page, "/api/world", (body) => ({ ...body, ...BUSY_WORLD }));
   await page.goto(path);
   await expect(page.locator("[data-job]")).toHaveCount(5);
-  await expect(page.locator("#world-gpu").getByText("Example dedicated GPU")).toBeVisible();
+  await expect(page.locator("[data-gpu]").first()).toBeVisible();
 }
 
 const heights = (page: Page) =>
@@ -58,13 +58,11 @@ test("what a card has no room for can be scrolled to", async ({ page }, testInfo
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   expect(await scrolling(page)).not.toEqual([]);
-  for (const last of ["[data-job]", "[data-workload]", "[data-quota]", "[data-lease]", "[data-emulator]"]) {
+  for (const last of ["[data-job]", "[data-workload]", "[data-lease]", "[data-emulator]"]) {
     const row = page.locator(last).last();
     await row.scrollIntoViewIfNeeded();
     await expect(row).toBeInViewport({ ratio: 0.9 });
   }
-  const host = page.getByRole("region", { name: "Host" });
-  await expect(host).toBeInViewport({ ratio: 0.9 });
 });
 
 test("an address leads to a part inside a card that scrolls", async ({ page }, testInfo) => {
@@ -110,15 +108,22 @@ test("on a phone it is one column, and only the page scrolls", async ({ page }, 
   await shot(page, testInfo, "world-busy");
 });
 
-test("the graphs of the host open and close", async ({ page }, testInfo) => {
+test("the graphs of the host close and open", async ({ page }, testInfo) => {
   await open(page);
+  await page.getByRole("tab", { name: "Host" }).click();
   const host = page.getByRole("region", { name: "Host" });
-  await expect(host.getByText("Example CPU")).toBeVisible();
-  await host.getByRole("button", { name: "Show graphs" }).click();
   await expect(host.getByRole("progressbar", { name: /Example dedicated GPU/ })).toBeVisible();
   await expect(host.getByText("Cached")).toBeVisible();
   await expectNoOverflow(page);
   await shot(page, testInfo, "world-graphs");
   await host.getByRole("button", { name: "Hide graphs" }).click();
   await expect(host.getByRole("button", { name: "Show graphs" })).toHaveAttribute("aria-expanded", "false");
+  await expect(host.getByText("Example CPU")).toBeVisible();
+  await expectNoOverflow(page);
+  await shot(page, testInfo, "world-tiles");
+  // It stays so on another tab and back.
+  await page.getByRole("tab", { name: "World" }).click();
+  await page.getByRole("tab", { name: "Host" }).click();
+  await host.getByRole("button", { name: "Show graphs" }).click();
+  await expect(host.getByText("Cached")).toBeVisible();
 });

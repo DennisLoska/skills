@@ -419,6 +419,7 @@ test("the page follows epic-gate from the first event to the summary, without a 
   await test.step("the world opens from the tab, and after a hard reload", async () => {
     await navLink(page, "World").click();
     await expect(page).toHaveURL(`${url}/world`);
+    await page.getByRole("tab", { name: "Host" }).click();
     const cpu = page.getByRole("region", { name: "Host" }).getByText("Load avg");
     await expect(cpu).toBeVisible();
     expect(loads).toBe(1);

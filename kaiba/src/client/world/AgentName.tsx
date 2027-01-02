@@ -18,14 +18,14 @@ export const EpicName = (props: { id: string; epicIds: ReadonlySet<string> }) =>
   </Show>
 );
 
-/** An agent, and below it its epic, or next to it where there is room. */
+/** An agent, and below it its epic. `flat`, the epic is next to it where there is room. */
 export const AgentName = (props: {
   agent: Pick<WorldWait, "owner" | "epic_id">;
   epicIds: ReadonlySet<string>;
   flat?: boolean;
 }) => (
   <span
-    class={`block min-w-0 text-xs leading-4 text-muted-foreground ${props.flat ? "md:flex md:flex-wrap md:items-baseline md:gap-x-1.5" : ""}`}
+    class={`block min-w-0 text-xs leading-4 text-muted-foreground ${props.flat ? "flex flex-wrap items-baseline gap-x-1.5" : ""}`}
   >
     <span class="block text-sm leading-5 font-medium break-all text-foreground">
       {props.agent.owner}

@@ -83,7 +83,7 @@ const WORDS: Record<Reason, string> = {
   device: "held by",
   full: "held by",
   space: "space held by",
-  "no-room": "memory held by",
+  "no-room": "VRAM held by",
   change: "changed by",
   loading: "being loaded by",
   "in-use": "used by",

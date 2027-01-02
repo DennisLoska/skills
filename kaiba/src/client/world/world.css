@@ -1,22 +1,35 @@
 /*
- * The World page: a centered page of cards. An open chat makes it narrower than the window, so the columns
- * depend on its own width. Where there is room for three of them, all of it fits on the screen, and what is
- * long scrolls in its card. Everywhere else the page scrolls as usual.
+ * The World page: a centered page of cards with a tab for each kind of them. The cards of the world are in
+ * columns, which depend on the width of the page: an open chat makes it narrower than the window. The last
+ * card of a column takes what is left of its height, so the columns end on one line. Where there is room for
+ * three of them, all of it fits on the screen, and what is long scrolls in its card. Everywhere else the page
+ * scrolls as usual.
  */
 .world {
   container: world / inline-size;
 }
 
+/* The tabs are the page, so they have its layout and not that of the kit. */
 .world-page {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   width: min(100% - 2rem, 88rem);
+  max-width: none;
   margin-inline: auto;
   padding-top: 0.75rem;
   > * {
     flex: none;
   }
+}
+
+/* Below the last part, also where the cards need more than the screen. */
+.world-page > :last-child {
+  padding-bottom: 0.75rem;
+}
+
+.world-page > [role="tabpanel"] {
+  margin-top: 0;
 }
 
 .world-columns {
@@ -26,18 +39,18 @@
 }
 
 .world-column {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  /* The cards share the height, and none gets more of it than it needs. */
-  grid-auto-rows: minmax(auto, max-content);
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
+  min-width: 0;
   min-height: 0;
-}
-
-/* Below the last part, also where the cards need more than the screen. */
-.world-page > :last-child {
-  padding-bottom: 0.75rem;
+  > .world-card {
+    flex: none;
+  }
+  /* The last card that has something to show is as high as the column needs it to be. */
+  > .world-card:not([data-slim]):not(:has(~ .world-card:not([data-slim]))) {
+    flex-grow: 1;
+  }
 }
 
 .world-host {
@@ -46,29 +59,50 @@
   gap: 0.75rem;
 }
 
+/* The tiles are side by side, so their columns are not. */
+.world-host-column {
+  display: contents;
+}
+
+.world-host-graphs {
+  align-items: start;
+  > .world-host-column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+}
+
 @container world (width >= 40rem) {
   .world-host {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container world (width >= 56rem) {
+@container world (width >= 44rem) {
   .world-page {
-    width: min(92%, 88rem);
+    width: min(100% - 2rem, 88rem);
   }
   .world-columns {
-    grid-template: "work limits" auto "hardware limits" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template: "work limits" auto "work hardware" 1fr / minmax(0, 1fr) minmax(0, 1fr);
   }
   .world-column:nth-child(1) { grid-area: work; }
   .world-column:nth-child(2) { grid-area: hardware; }
   .world-column:nth-child(3) { grid-area: limits; }
 }
 
+@container world (width >= 56rem) {
+  .world-page {
+    width: min(92%, 88rem);
+  }
+}
+
 @container world (width >= 76rem) {
   .world-columns {
     grid-template: "work hardware limits" auto / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   }
-  .world-host {
+  /* The tiles of the host are one row. */
+  .world-host:not(.world-host-graphs) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr) minmax(0, 1fr);
   }
 }
@@ -79,7 +113,7 @@
     scroll-padding-top: 4rem;
   }
   @container world (width >= 76rem) {
-    .world-page {
+    .world-page[data-tab="world"] {
       /* The header of Kaiba is above it. */
       height: calc(100dvh - 3.5625rem);
       /* The button that listens is next to it, so nothing has to stay free below. */
@@ -88,24 +122,39 @@
         margin-bottom: -3.5rem;
       }
     }
-    .world-page > .world-card {
-      max-height: 40%;
-    }
-    .world-columns {
+    .world-page[data-tab="world"] > [role="tabpanel"] {
+      display: flex;
       flex: 0 1 auto;
-      grid-template-rows: minmax(0, 1fr);
+      flex-direction: column;
       /* Below this the cards show too little, and then the page scrolls, too. */
       min-height: 26rem;
     }
-    .world-card[data-scrolls] {
+    .world-page[data-tab="world"] .world-columns {
+      flex: 0 1 auto;
+      grid-template-rows: minmax(0, 1fr);
       min-height: 0;
+    }
+    .world-column > .world-card[data-scrolls] {
+      flex-shrink: 1;
+      min-height: 7rem;
+      overflow: hidden;
       > .world-card-body {
+        min-height: 0;
         overflow-y: auto;
         scrollbar-width: thin;
         .world-part {
           scroll-margin-top: 0.25rem;
         }
       }
+    }
+    /* Who waits is the most urgent, so this gives up its height last. */
+    .world-column:first-child > .world-card[data-scrolls]:first-child {
+      flex-shrink: 0.25;
+      max-height: 60%;
+    }
+    /* The list at the end of a column gives up its height first. */
+    .world-column > .world-card[data-scrolls]:last-child {
+      flex-shrink: 4;
     }
   }
 }

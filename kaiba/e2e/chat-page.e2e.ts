@@ -515,7 +515,7 @@ test.describe("the state of this computer", () => {
     await expect(panel(page)).toHaveCount(0);
     await button(page).tap();
     await row(page).tap();
-    await expect(page).toHaveURL(/\/world#/);
+    await expect(page).toHaveURL("/world?tab=host#world-cpu");
     await page.goBack();
     await expect(log(page)).toBeVisible();
     await expect(panel(page)).toHaveCount(0);

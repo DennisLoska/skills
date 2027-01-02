@@ -78,8 +78,8 @@ test("shows one line for CPU, RAM, disk and each GPU, within 18rem", async ({ pa
     ["cpu", /^CPU\s*37%$/],
     ["ram", /^RAM\s*63%$/],
     ["disk", /^Disk\s*70%$/],
-    ["gpu:0", /^GPU\s*dedicated\s*40%$/],
-    ["gpu:1", /^GPU\s*integrated\s*60%$/],
+    ["gpu:0", /^GPU 1\s*40%$/],
+    ["gpu:1", /^GPU 2\s*60%$/],
   ] as const) {
     await expect(row(page, id)).toHaveText(text);
   }
@@ -129,11 +129,11 @@ test.describe("the list of rows opens", () => {
     else await button(page).click();
     await expect(menu(page).getByRole("menuitemcheckbox")).toHaveCount(EVERY_ROW.length);
     await expect(choice(page, "CPU")).toBeChecked();
-    await expect(choice(page, "Temp space")).not.toBeChecked();
+    await expect(choice(page, "/tmp")).not.toBeChecked();
     // It stays open for the next one.
-    await choice(page, "Temp space").click();
+    await choice(page, "/tmp").click();
     await choice(page, "CPU").click();
-    await expect(choice(page, "Temp space")).toBeChecked();
+    await expect(choice(page, "/tmp")).toBeChecked();
     await expect(row(page, "tmp")).toContainText("50%");
     await expect(row(page, "cpu")).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -226,7 +226,7 @@ test.describe("the list of rows opens", () => {
     await expect(menu(page)).toHaveCount(0);
     await row(page, "disk").focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL("/world#world-disk");
+    await expect(page).toHaveURL("/world?tab=host#world-disk");
   });
 
   for (const key of ["Shift+F10", "ContextMenu"]) {
@@ -244,7 +244,7 @@ test.describe("the list of rows opens", () => {
       // Back to where it was asked for.
       await expect(row(page, "disk")).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL("/world#world-disk");
+      await expect(page).toHaveURL("/world?tab=host#world-disk");
     });
   }
 });
@@ -409,14 +409,14 @@ test("uses the connections of the page, and opens none", async ({ page }) => {
 
 test("a row leads to its part of the World page", async ({ page }) => {
   await open(page, withEveryRow);
-  for (const [id, part] of [
-    ["ram", "world-ram"],
-    ["gpu-memory:1", "world-gpu-memory"],
-    ["quota", "world-quota"],
-    ["postgres", "world-postgres"],
+  for (const [id, part, query] of [
+    ["ram", "world-ram", "?tab=host"],
+    ["gpu-memory:1", "world-gpu-memory", ""],
+    ["quota", "world-quota", "?tab=models"],
+    ["postgres", "world-postgres", ""],
   ] as const) {
     await row(page, id).click();
-    await expect(page).toHaveURL(`/world#${part}`);
+    await expect(page).toHaveURL(`/world${query}#${part}`);
     const target = page.locator(`#${part}`);
     await expect(target).toBeFocused();
     await expect(target).toBeInViewport();

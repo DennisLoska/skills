@@ -208,15 +208,11 @@ test("a circle is above the rows, closes, and says who has to release what", asy
     const [first, last, line] = [await boxOf(0), await boxOf(1), await boxOf("line")];
     const isBetween = (value: number, from: number, size: number) =>
       value >= from && value <= from + size;
-    if (isMobile(testInfo)) {
-      expect(isBetween(line.y, first.y, first.height)).toBe(true);
-      expect(isBetween(line.y + line.height, last.y, last.height)).toBe(true);
-      expect(line.x).toBeGreaterThanOrEqual(first.x + first.width);
-    } else {
-      expect(isBetween(line.x, first.x, first.width)).toBe(true);
-      expect(isBetween(line.x + line.width, last.x, last.width)).toBe(true);
-      expect(line.y).toBeGreaterThanOrEqual(first.y + first.height);
-    }
+    // The card is a column, so one agent is below the other on every screen.
+    expect(last.y).toBeGreaterThanOrEqual(first.y + first.height);
+    expect(isBetween(line.y, first.y, first.height)).toBe(true);
+    expect(isBetween(line.y + line.height, last.y, last.height)).toBe(true);
+    expect(line.x).toBeGreaterThanOrEqual(first.x + first.width);
   });
   await expectNoOverflow(page);
   expect(await cut(page)).toEqual([]);
@@ -326,8 +322,15 @@ test("the header mentions a circle next to the readings of the host", async ({ p
   await page.goto("/epics");
   const strip = page.getByRole("banner").getByRole("link", { name: /^World, with the resources/ });
   await expect(strip).toContainText("GPU");
+  await expect(strip).toHaveAttribute("href", "/world?tab=host");
   await live.world({ ...base, ...CIRCLE });
   await expect(strip).toHaveAccessibleName(/Agents wait for each other$/);
   await live.world({ ...base, ts: new Date(NOW + 5_000).toISOString(), waits: [] });
   await expect(strip).not.toHaveAccessibleName(/Agents wait/);
+  // With a circle it leads to where the circle is.
+  await live.world({ ...base, ...CIRCLE, ts: new Date(NOW + 10_000).toISOString() });
+  await expect(strip).toHaveAccessibleName(/Agents wait for each other$/);
+  await strip.click();
+  await expect(page).toHaveURL("/world");
+  await expect(circle(page)).toBeVisible();
 });

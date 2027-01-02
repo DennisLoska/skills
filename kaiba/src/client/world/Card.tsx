@@ -32,6 +32,7 @@ export function Card(
       id={props.part && partId(props.part)}
       aria-labelledby={id}
       data-scrolls={props.scrolls && !props.slim ? "" : undefined}
+      data-slim={props.slim ? "" : undefined}
       class={cn(
         "world-card flex min-w-0 flex-col rounded-xl border border-border bg-card py-2.5 text-card-foreground shadow-sm",
         props.part && PART,

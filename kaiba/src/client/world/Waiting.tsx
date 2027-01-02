@@ -4,7 +4,7 @@ import CircleCheck from "lucide-solid/icons/circle-check";
 import Hourglass from "lucide-solid/icons/hourglass";
 import LockOpen from "lucide-solid/icons/lock-open";
 import OctagonAlert from "lucide-solid/icons/octagon-exclamation-point";
-import { createMemo, For, type JSX, type ParentProps, Show } from "solid-js";
+import { For, type JSX, type ParentProps, Show } from "solid-js";
 import type { WorldSnapshot } from "../../shared/contracts.ts";
 import { formatCountdown } from "../dashboard/time.ts";
 import { Pill, TINTS, WAIT_LOOKS } from "../inspector/looks.tsx";
@@ -55,7 +55,7 @@ export function Waiting(
       }
     >
       <Show when={count() > 0}>
-        <div class="space-y-1.5">
+        <div class="@container space-y-1.5">
           <For each={loops()}>
             {(loop) => <Loop loop={loop} now={props.now} epicIds={props.epicIds} />}
           </For>
@@ -72,7 +72,7 @@ export function Waiting(
   );
 }
 
-/** One chain from left to right, or from top to bottom on a phone. */
+/** One chain from left to right, or from top to bottom where the card is narrow. */
 function Row(props: Shared & { row: WaitingRow }) {
   const isLong = () => props.now - Date.parse(props.row.since) >= LONG_WAIT_MS;
   return (
@@ -84,10 +84,10 @@ function Row(props: Shared & { row: WaitingRow }) {
       <div
         role="group"
         aria-label={rowInWords(props.row, props.now)}
-        class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 md:items-center"
+        class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 @2xl:items-center"
       >
-        {/* On a phone only the agent is next to the time, and the rest has the whole width. */}
-        <div class="contents md:flex md:min-w-0 md:flex-wrap md:items-center md:gap-x-2.5 md:gap-y-1.5">
+        {/* Where it is narrow, only the agent is next to the time, and the rest has the whole width. */}
+        <div class="contents @2xl:flex @2xl:min-w-0 @2xl:flex-wrap @2xl:items-center @2xl:gap-x-2.5 @2xl:gap-y-1.5">
           <For each={props.row.links}>
             {(link, index) => (
               <>
@@ -108,7 +108,7 @@ function Row(props: Shared & { row: WaitingRow }) {
                   }
                 >
                   {(text) => (
-                    <p class="flex items-center gap-1.5 text-xs text-muted-foreground max-md:col-span-2">
+                    <p class="flex items-center gap-1.5 text-xs text-muted-foreground @max-2xl:col-span-2">
                       <CircleCheck class="size-3.5 shrink-0" aria-hidden="true" />
                       {text()}
                     </p>
@@ -118,7 +118,7 @@ function Row(props: Shared & { row: WaitingRow }) {
             )}
           </For>
         </div>
-        <div class="flex flex-col items-end gap-1 text-right md:flex-row-reverse md:items-center md:gap-3 max-md:col-start-2 max-md:row-start-1 text-xs text-muted-foreground tabular-nums">
+        <div class="flex flex-col items-end gap-1 text-right @2xl:flex-row-reverse @2xl:items-center @2xl:gap-3 @max-2xl:col-start-2 @max-2xl:row-start-1 text-xs text-muted-foreground tabular-nums">
           <Since ts={props.row.since} now={props.now} />
           <Show when={props.row.place}>
             {(place) => (
@@ -148,8 +148,8 @@ const Since = (props: { ts: string; now: number }) => (
 
 /** A word with an arrow, and what it leads to. Both stay together when a row wraps. */
 const Part = (props: ParentProps<{ word: string }>) => (
-  <div class="flex min-w-0 items-center gap-2.5 max-md:col-span-2">
-    <span class="inline-flex shrink-0 items-center justify-between gap-1 text-xs text-muted-foreground max-md:w-20">
+  <div class="flex min-w-0 items-center gap-2.5 @max-2xl:col-span-2">
+    <span class="inline-flex shrink-0 items-center justify-between gap-1 text-xs text-muted-foreground @max-2xl:w-20">
       {props.word}
       <ArrowRight class="size-3.5 shrink-0" aria-hidden="true" />
     </span>
@@ -159,7 +159,7 @@ const Part = (props: ParentProps<{ word: string }>) => (
 
 const Box = (props: { class?: string; children: JSX.Element }) => (
   <span
-    class={`block min-w-0 rounded-md border px-2 py-0.5 text-xs leading-4 md:flex md:flex-wrap md:items-baseline md:gap-x-1.5 ${props.class ?? "border-transparent bg-card"}`}
+    class={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 rounded-md border px-2 py-0.5 text-xs leading-4 ${props.class ?? "border-transparent bg-card"}`}
   >
     {props.children}
   </span>
@@ -193,19 +193,15 @@ const HolderName = (props: { holder: Holder; epicIds: ReadonlySet<string> }) => 
   </Box>
 );
 
-/** With more agents than this, a circle always goes from top to bottom. */
-const MAX_ACROSS = 4;
-
 /** Agents that wait for each other. A line leads from the last one back to the first. */
 function Loop(props: Shared & { loop: Circle }) {
   const steps = () => props.loop.steps;
-  const isAcross = createMemo(() => steps().length > 1 && steps().length <= MAX_ACROSS);
   return (
     <div
       role="group"
       aria-label={props.loop.sentence}
       data-circle={props.loop.id}
-      class="rise @container rounded-lg border border-destructive/45 bg-destructive/10 px-2.5 py-2"
+      class="rise rounded-lg border border-destructive/45 bg-destructive/10 px-2.5 py-2"
     >
       <div class="flex items-start justify-between gap-3">
         <div class="flex min-w-0 items-start gap-2">
@@ -223,11 +219,7 @@ function Loop(props: Shared & { loop: Circle }) {
         </div>
         <Since ts={props.loop.since} now={props.now} />
       </div>
-      <div
-        class="circle mt-2"
-        data-across={isAcross() ? "" : undefined}
-        style={{ "--agents": steps().length }}
-      >
+      <div class="circle mt-2">
         <ol>
           <For each={steps()}>
             {(step, index) => (

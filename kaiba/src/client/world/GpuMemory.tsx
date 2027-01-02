@@ -20,12 +20,12 @@ import { Card, TILE } from "./Card.tsx";
 import { WaitingCount } from "./WaitingCount.tsx";
 import { waitsForWorkload } from "./waiting.ts";
 
-/** What holds the memory of each card, and who has a claim on it. */
+/** What holds the VRAM of each card, and who has a claim on it. */
 export const GpuMemory = (props: {
   gpus: readonly WorldGpu[] | null;
   waits: readonly WorldWait[];
 }) => (
-  <Card title="GPU memory" part="gpu-memory" icon={MemoryStick} scrolls>
+  <Card title="GPU VRAM" part="gpu-memory" icon={MemoryStick} scrolls>
     <Show when={props.gpus} fallback={<Quiet>Unavailable</Quiet>}>
       {(gpus) => (
         <Show when={gpus().length > 0} fallback={<Quiet>No GPU found.</Quiet>}>
@@ -60,7 +60,7 @@ function Gpu(props: { gpu: WorldGpu; waits: readonly WorldWait[] }) {
       <Show when={used() !== null}>
         <div
           role="progressbar"
-          aria-label={`Used memory of ${props.gpu.name}`}
+          aria-label={`Used VRAM of ${props.gpu.name}`}
           aria-valuemin="0"
           aria-valuemax="100"
           aria-valuenow={Math.round((used() ?? 0) * 100)}
@@ -73,7 +73,7 @@ function Gpu(props: { gpu: WorldGpu; waits: readonly WorldWait[] }) {
       </Show>
       <Show when={!props.gpu.measured}>
         <p class="mt-1 text-xs text-muted-foreground">
-          The memory of single programs is unknown.
+          The VRAM of single programs is unknown.
         </p>
       </Show>
       <Show when={props.gpu.workloads.length > 0}>

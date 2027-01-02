@@ -1,6 +1,6 @@
 import { Popover } from "@kobalte/core/popover";
 import { buttonVariants, cn } from "@pelen/kit/ui";
-import Gauge from "lucide-solid/icons/gauge";
+import Globe from "lucide-solid/icons/globe";
 import { createSignal, onCleanup } from "solid-js";
 import { WorldPanel } from "../world-panel/index.tsx";
 
@@ -58,8 +58,8 @@ export function WorldCard() {
         ref={button}
         aria-label="World state"
         class={cn(
-          buttonVariants({ variant: "ghost", size: "sm" }),
-          "world-button gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground max-md:h-11 max-md:min-w-11",
+          buttonVariants({ variant: "ghost", size: "icon" }),
+          "world-button press rounded-lg text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground max-md:size-11",
         )}
         onClick={(event) => {
           isClick = true;
@@ -68,13 +68,12 @@ export function WorldCard() {
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
       >
-        <Gauge class="size-4" aria-hidden="true" />
-        <span class="world-button-name">World</span>
+        <Globe class="size-4.5" aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           aria-label="World state"
-          class="world-card-pop z-50 w-72 max-w-[calc(100vw-1rem)] outline-none"
+          class="world-card-pop z-50 outline-none"
           onPointerEnter={onPointerEnter}
           onPointerLeave={onPointerLeave}
           // Who chooses its rows goes on in a list next to it.
@@ -88,7 +87,11 @@ export function WorldCard() {
             if (isKept && (document.activeElement ?? document.body) === document.body) button?.focus();
           }}
         >
-          <WorldPanel open class="max-h-[var(--kb-popper-content-available-height)] w-full" />
+          {/* As narrow as its rows, so the chat below stays in sight. */}
+          <WorldPanel
+            open
+            class="max-h-[var(--kb-popper-content-available-height)] w-max max-w-[min(20rem,calc(100vw-1rem))] min-w-56"
+          />
         </Popover.Content>
       </Popover.Portal>
     </Popover>

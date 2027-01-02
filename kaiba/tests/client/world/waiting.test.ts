@@ -384,7 +384,7 @@ describe("a circle", () => {
     const [row, ...others] = waitingRows(golden);
     expect(others).toEqual([]);
     expect(row && rowInWords(row, NOW)).toBe(
-      "child:43 (example-app-42) has been waiting for 12.0 GiB on Example Dedicated GPU for example-upscale for 35m, memory held by child:45 (example-app-42) and example-batch.",
+      "child:43 (example-app-42) has been waiting for 12.0 GiB on Example Dedicated GPU for example-upscale for 35m, VRAM held by child:45 (example-app-42) and example-batch.",
     );
   });
 });

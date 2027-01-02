@@ -15,17 +15,24 @@ import { HOST_ID, partId } from "../world/parts.ts";
 import { useHost } from "./host.tsx";
 import { type HostReading, type HostTile, hostReadings } from "./readings.ts";
 
-const TILES: readonly { part: HostTile; icon: Icon; none: string }[] = [
-  { part: "cpu", icon: Cpu, none: "No CPU found." },
-  { part: "ram", icon: MemoryStick, none: "No memory found." },
-  { part: "gpu", icon: Gpu, none: "No GPU found." },
-  { part: "disk", icon: HardDrive, none: "No storage found." },
+/** In the order of the graphs: two columns, each with its own heights. */
+const COLUMNS: readonly (readonly { part: HostTile; icon: Icon; none: string; place?: string }[])[] = [
+  [
+    { part: "cpu", icon: Cpu, none: "No CPU found.", place: "min-h-63" },
+    { part: "ram", icon: MemoryStick, none: "No memory found.", place: "min-h-49.5" },
+  ],
+  [
+    { part: "gpu", icon: Gpu, none: "No GPU found.", place: "min-h-53" },
+    { part: "disk", icon: HardDrive, none: "No storage found." },
+  ],
 ];
 
-/** The readings of the host in a few lines. Their graphs are there for who asks. */
+/** It stays as somebody has left it, also when they look at another tab in between. */
+const [isOpen, setIsOpen] = createSignal(true);
+
+/** The readings of the host, with their graphs. Without them it is a few lines. */
 export function HostMonitors() {
   const { telemetry, status, lastReading } = useHost();
-  const [isOpen, setIsOpen] = createSignal(false);
   const readings = createMemo(() => {
     const snapshot = telemetry.snapshot();
     return snapshot && hostReadings(snapshot);
@@ -57,16 +64,26 @@ export function HostMonitors() {
           />
         }
       >
-        <div class="world-host transition-opacity" classList={{ "opacity-60": lost() }}>
-          <For each={TILES}>
-            {(tile) => (
-              <div id={partId(tile.part)} class={cn("grid min-w-0 grid-cols-1 rounded-xl", PART)}>
-                <Show
-                  when={isOpen()}
-                  fallback={<Tile icon={tile.icon} readings={readings()?.[tile.part]} none={tile.none} />}
-                >
-                  <SystemMetricCard metric={tile.part} telemetry={telemetry} />
-                </Show>
+        {/* One expression: a class that changes would drop those that a classList has added. */}
+        <div class={cn("world-host transition-opacity", isOpen() && "world-host-graphs", lost() && "opacity-60")}>
+          <For each={COLUMNS}>
+            {(column) => (
+              <div class="world-host-column">
+                <For each={column}>
+                  {(tile) => (
+                    <div
+                      id={partId(tile.part)}
+                      class={cn("grid min-w-0 grid-cols-1 rounded-xl", PART, isOpen() && tile.place)}
+                    >
+                      <Show
+                        when={isOpen()}
+                        fallback={<Tile icon={tile.icon} readings={readings()?.[tile.part]} none={tile.none} />}
+                      >
+                        <SystemMetricCard metric={tile.part} telemetry={telemetry} />
+                      </Show>
+                    </div>
+                  )}
+                </For>
               </div>
             )}
           </For>

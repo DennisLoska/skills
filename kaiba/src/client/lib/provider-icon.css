@@ -2,7 +2,7 @@
  * The order of the layers of Tailwind, said again, as this file can load before the one that says it. The
  * rules are components, so that a utility on the `class` of the icon wins.
  */
-@layer theme, base, components, utilities;
+@layer properties, theme, base, components, utilities;
 
 @layer components {
   /* The logo of a provider. Marks of one color take the color of the text around them. */

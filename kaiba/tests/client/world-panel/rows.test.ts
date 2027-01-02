@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { SystemSnapshot } from "@pelen/kit/system";
 import {
   type Choice,
-  gpuHints,
   isOffered,
   isShown,
   type PanelRow,
@@ -122,8 +121,8 @@ describe("what a row says", () => {
     expect(row("cpu")).toMatchObject({ value: "37%", percent: 37.4, detail: "61°C" });
     expect(row("ram")).toMatchObject({ value: "63%", detail: "80.0 GiB of 128 GiB" });
     expect(row("disk")).toMatchObject({ value: "70%", detail: "30 GiB free on /" });
-    expect(row("gpu:0")).toMatchObject({ name: "GPU", hint: "RTX 5090", value: "40%" });
-    expect(row("gpu-memory:1")).toMatchObject({ hint: "8060S", value: "25%" });
+    expect(row("gpu:0")).toMatchObject({ name: "GPU 1", value: "40%" });
+    expect(row("gpu-memory:1")).toMatchObject({ name: "GPU 2", hint: "VRAM", value: "25%" });
   });
 
   test("the fullest of several disks", () => {
@@ -206,7 +205,11 @@ describe("what a row says", () => {
   });
 
   test("all of it in one line", () => {
-    expect(rowInWords(row("gpu:0"), false)).toBe("GPU RTX 5090: 40%, NVIDIA GeForce RTX 5090");
+    // The full name of a card is only in the words, which are also the tooltip.
+    expect(rowInWords(row("gpu:0"), false)).toBe("GPU 1: 40%, NVIDIA GeForce RTX 5090");
+    expect(rowInWords(row("gpu-memory:1"), false)).toBe(
+      "GPU 2 VRAM: 25%, AMD Radeon 8060S Graphics, 8.0 GiB of 32 GiB",
+    );
     expect(rowInWords(row("leases"), true)).toBe("Leases: 4 held, 1 stale, old reading");
     expect(rowInWords(row("cpu", { host: undefined }), false)).toBe("CPU: loading");
     const hot = { ...host, cpu: { ...host.cpu, usagePercent: 99 } };
@@ -214,18 +217,18 @@ describe("what a row says", () => {
   });
 });
 
-describe("names of GPUs", () => {
-  test("a single one needs none, and the same one twice gets a number", () => {
-    expect(gpuHints(["NVIDIA GeForce RTX 5090"])).toEqual([undefined]);
-    expect(gpuHints(["NVIDIA RTX 6000", "NVIDIA RTX 6000"])).toEqual(["6000 1", "6000 2"]);
+describe("names of GPUs and of the temp space", () => {
+  const names = (change: Partial<Readings> = {}) =>
+    rowsOf(change)
+      .filter(({ id }) => id.startsWith("gpu") || id === "tmp")
+      .map(({ name, hint }) => (hint ? `${name} ${hint}` : name));
+
+  test("one GPU needs no number, and its memory is VRAM", () => {
+    expect(names({ host: { ...host, gpus: [gpu("NVIDIA GeForce RTX 5090")] } })).toEqual(["GPU", "GPU VRAM", "/tmp"]);
   });
 
-  test("words that all of them begin with are left out, but never the last one", () => {
-    expect(gpuHints(["Example dedicated GPU", "Example integrated GPU"])).toEqual(["dedicated", "integrated"]);
-    expect(gpuHints(["Arc A770", "Arc"])).toEqual(["Arc A770", "Arc"]);
-  });
-
-  test("a name of nothing but filler keeps its vendor", () => {
-    expect(gpuHints(["Tesla T4", "AMD Radeon GPU (GTT)"])).toEqual(["Tesla T4", "AMD"]);
+  test("more GPUs are numbered, and no row shows the name of a card", () => {
+    expect(names()).toEqual(["GPU 1", "GPU 2", "GPU 1 VRAM", "GPU 2 VRAM", "/tmp"]);
+    expect(names({ host: undefined, lastGpus: ["A", "B"] })).toEqual(names());
   });
 });

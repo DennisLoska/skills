@@ -89,17 +89,17 @@ function hostRows({ host, hostLost, lastGpus }: Readings): PanelRow[] {
     ...(hostLost ? { value: UNKNOWN } : {}),
     ...more,
   });
-  const gpuRows = (names: readonly string[], of: (index: number) => [load: object, memory: object] = () => [{}, {}]) => {
-    const hints = gpuHints(names);
+  const gpuRows = (names: readonly string[], of: (index: number) => [load: object, vram: object] = () => [{}, {}]) => {
     const rows = names.map((_, index) => {
-      const hint = hints[index];
-      const [load, memory] = of(index);
+      // More than one needs a number. The name of the card is in the words of the row, and so its tooltip.
+      const name = names.length > 1 ? `GPU ${index + 1}` : "GPU";
+      const [load, vram] = of(index);
       return [
-        row("gpu", "GPU", { id: `gpu:${index}`, hint, ...load }),
-        row("gpu-memory", "GPU memory", { id: `gpu-memory:${index}`, hint, ...memory }),
+        row("gpu", name, { id: `gpu:${index}`, ...load }),
+        row("gpu-memory", name, { id: `gpu-memory:${index}`, hint: "VRAM", ...vram }),
       ] as const;
     });
-    return [...rows.map(([load]) => load), ...rows.map(([, memory]) => memory)];
+    return [...rows.map(([load]) => load), ...rows.map(([, vram]) => vram)];
   };
   if (!host) {
     // Without a visit before, one GPU is the best guess. A host that cannot be read promises none.
@@ -167,7 +167,7 @@ function worldRows({ world, worldLost, tmp: tmpLevel, now }: Readings): PanelRow
     row("emulators", "Emulators", of(emulators)),
     row(
       "tmp",
-      "Temp space",
+      "/tmp",
       of(
         ({ tmp }) =>
           tmp && {
@@ -266,23 +266,4 @@ const warn = (level: LoadLevel | undefined, warning?: string): Partial<PanelRow>
 function load(percent: number): Partial<PanelRow> {
   const level = loadLevel(percent);
   return { ...percentage(percent), ...warn(level, level && LEVEL_WORDS[level]) };
-}
-
-/** Words that are in the name of every card of a vendor. */
-const FILLER = /\((?:r|tm|gtt)\)|\b(?:nvidia|geforce|amd|ati|radeon|intel|graphics|gpu)\b/gi;
-
-/** What tells the GPUs of a host apart, as short as possible. A single one needs no name. */
-export function gpuHints(names: readonly string[]): (string | undefined)[] {
-  if (names.length < 2) return names.map(() => undefined);
-  const words = names.map((name) => {
-    const all = name.split(/\s+/).filter(Boolean);
-    const own = name.replace(FILLER, " ").split(/\s+/).filter(Boolean);
-    return own.length > 0 ? own : all.slice(0, 1);
-  });
-  // What they begin with is the first to be seen, and tells nothing apart.
-  while (words.every((own) => own.length > 1 && own[0] === words[0]?.[0])) for (const own of words) own.shift();
-  const short = words.map((own) => own.join(" "));
-  return short.map((name, index) =>
-    name === "" || short.indexOf(name) !== short.lastIndexOf(name) ? `${name} ${index + 1}`.trim() : name,
-  );
 }

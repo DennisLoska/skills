@@ -29,9 +29,8 @@ import { serverTime } from "../dashboard/world.ts";
 import { useEpics } from "../lib/epics.tsx";
 import { sameItems, useLive } from "../lib/live.tsx";
 import { AppLink } from "../lib/navigation.ts";
-import { WORLD_PATH } from "../lib/route.ts";
 import { useHost } from "../resources/host.tsx";
-import { partId } from "../world/parts.ts";
+import { worldHref } from "../world/tabs.ts";
 import { isOffered, isShown, type PanelRow, panelRows, type RowKind, rowInWords } from "./rows.ts";
 import { panelState } from "./state.ts";
 import "./world-panel.css";
@@ -299,7 +298,7 @@ function Row(props: { row: PanelRow; isOld: boolean }) {
   return (
     <li>
       <AppLink
-        href={`${WORLD_PATH}#${partId(props.row.kind)}`}
+        href={worldHref(props.row.kind)}
         aria-label={words()}
         title={words()}
         data-row={props.row.id}
